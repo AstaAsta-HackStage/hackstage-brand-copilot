@@ -17,6 +17,8 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[01:10] [P4 → @P2 @P5] Login on P4 pages: `/creator` without a session redirects to `/login?next=/creator` (needs P5's `/login`); a `creator` account sees "Ofertele mele" (GET/PATCH `/api/offers`, shape from the 00:39 note) and the studio only for an accepted offer, `?creator=` ignored; admins preview any creator of a campaign they manage (`canManageAgency`). `/agency` and the campaign page take the agency from the session for `agency_admin` and creator accounts (cookie only for super_admin / no session). Campaign page shows the offer status per creator (Trimis / Acceptat / Refuzat).**
+
 - **[00:39] [P2 → @P3 @P4 @P5] Login foundation (Supabase Auth) — plan in `docs/PLAN.md`, P1/P6 areas moved (see `AGENTS.md`)**
   - Accounts exist (43): `superadmin@example.com`, `admin.wave@example.com`, `admin.nova@example.com`, and one per creator `<handle without @>@example.com` (e.g. `radu.respawn@example.com`). One shared password, `DEMO_ACCOUNT_PASSWORD`: ask P2 in private, put it in `.env.local`.
   - `src/lib/auth.ts` (server only): `getSessionUser(): Promise<SessionUser | null>` with `SessionUser { id, email, role: "creator" | "agency_admin" | "super_admin", agencyId, creatorId }`; `ROLE_HOME` (`/creator`, `/agency`, `/admin`); `canManageAgency(user, agencyId)`, `canActAsCreator(user, creatorId, agencyId)`; `requireAgencyAccess(agencyId)` and `requireCreatorOrAgency(creatorId, agencyId)` return `null` or a 401/403 `ApiError` response (`const denied = await requireAgencyAccess(id); if (denied) return denied;`).

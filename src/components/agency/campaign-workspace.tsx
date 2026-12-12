@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useEffect, useMemo, useState } from "react";
 import { cn, formatCompact, formatEur } from "@/lib/utils";
-import type { CampaignDetail, CampaignStatus, MatchResponse, OverlapGraphData } from "@/types/schema";
+import type { CampaignDetail, CampaignStatus, MatchResponse, OfferStatus, OverlapGraphData } from "@/types/schema";
 import { KpiStrip } from "./kpi-strip";
 import { AiBadge } from "./ai-badge";
 import { NICHE_LABEL, STATUS_LABEL, STATUS_TONE, card, display, eyebrow, creatorInitials, withAgency } from "./labels";
@@ -99,6 +99,13 @@ function useAutoMatch(campaign: CampaignDetail) {
     },
   };
 }
+
+/** The creator's answer to the offer (Ofertele mele); "pending" is not shown: it hasn't been sent yet. */
+const OFFER_BADGE: Partial<Record<OfferStatus, { text: string; tone: string }>> = {
+  sent: { text: "Trimis", tone: "border-white/[0.12] bg-white/[0.05] text-white/70" },
+  accepted: { text: "Acceptat", tone: "border-[#16A34A]/30 bg-[#16A34A]/15 text-[#4ADE80]" },
+  declined: { text: "Refuzat", tone: "border-[#DC2626]/30 bg-[#DC2626]/15 text-[#F87171]" },
+};
 
 export function CampaignWorkspace({ campaign, agencySlug }: { campaign: CampaignDetail; agencySlug?: string }) {
   const [tab, setTab] = useQueryState("tab", parseAsStringLiteral(TABS).withDefault("deal"));
@@ -258,6 +265,8 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
                 {shownIds.map((id) => {
                   const c = graph.nodes.find((n) => n.id === id);
                   if (!c) return null;
+                  const offerStatus = campaign.creators.find((cc) => cc.creatorId === id)?.offerStatus;
+                  const badge = offerStatus && OFFER_BADGE[offerStatus];
                   return (
                     <li key={id} className="flex items-center gap-3 py-2.5">
                       <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[11px] font-semibold text-[color-mix(in_oklab,var(--brand),white_45%)]">
@@ -265,7 +274,12 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
                       </span>
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className={cn(display, "truncate text-sm font-medium")}>{c.label}</span>
-                        <span className="text-xs text-white/55">{NICHE_LABEL[c.niche]}</span>
+                        <span className="flex items-center gap-2 text-xs text-white/55">
+                          {NICHE_LABEL[c.niche]}
+                          {badge && (
+                            <span className={cn("whitespace-nowrap rounded-full border px-2 py-px text-[11px] font-medium", badge.tone)}>{badge.text}</span>
+                          )}
+                        </span>
                       </span>
                       <span className="flex flex-col items-end">
                         <span className="font-[family-name:var(--font-ls-mono)] text-sm tabular-nums">{formatEur(c.rateEur)}</span>
