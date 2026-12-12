@@ -13,7 +13,7 @@
  */
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Building2, Check, ChevronsUpDown, Clapperboard, Tag, X, type LucideIcon } from "lucide-react";
 import { MOCK_AGENCIES, getCampaign } from "@/lib/mock-data";
 import { agencyThemeCss, findAgency, readAgencyCookieClient, writeAgencyCookie } from "./agency-theme";
@@ -28,10 +28,6 @@ const ROLES: { role: Role; label: string; icon: LucideIcon }[] = [
   { role: "brand", label: "Brand", icon: Tag },
 ];
 
-// Inlined at build time (must stay a direct `process.env.NEXT_PUBLIC_…` reference).
-// Low-stakes demo guard, not auth — see .env.example.
-const DEMO_RESET_SECRET = process.env.NEXT_PUBLIC_DEMO_RESET_SECRET;
-
 const RESET_CONFIRM_MS = 4000;
 
 const demoSafeListeners = new Set<() => void>();
@@ -40,11 +36,14 @@ const subscribeDemoSafe = (l: () => void) => {
   return () => demoSafeListeners.delete(l);
 };
 
-export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
+/** `presenter`: the server verified the httpOnly hs_presenter cookie (GET /api/demo/unlock); only then is the reset dot rendered. */
+export function Topbar({ cookieAgencySlug, presenter = false }: { cookieAgencySlug?: string; presenter?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const params = useSearchParams();
   const demoSafe = useSyncExternalStore(subscribeDemoSafe, readDemoSafeClient, () => false);
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
+  const logoRef = useRef<HTMLImageElement>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const urlAgency = findAgency(params.get(QUERY_KEYS.agency));
 
@@ -60,11 +59,20 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
     return () => clearTimeout(t);
   }, [confirmReset]);
 
+  // An SSR'd <img> can fail before hydration, when onError isn't attached yet: check after mount and on agency change.
+  const logoAgencyKey = `${urlAgency?.slug ?? ""}|${cookieAgencySlug ?? ""}`;
+  useEffect(() => {
+    const img = logoRef.current;
+    if (img && img.complete && img.naturalWidth === 0) setFailedLogo(img.getAttribute("src"));
+  }, [logoAgencyKey]);
+
   if (pathname.startsWith("/pitch")) return null;
 
   const activeRole = roleFromPath(pathname);
   const agency = urlAgency ?? findAgency(cookieAgencySlug) ?? MOCK_AGENCIES[0];
   const campaign = getCampaign(params.get(QUERY_KEYS.campaign) ?? "");
+  // Logo with name fallback: a logo URL that failed to load is remembered so the bar shows dot + name instead.
+  const showLogo = Boolean(agency.logoUrl) && failedLogo !== agency.logoUrl;
   // Never label the bar with another tenant's campaign (Wave + ?campaign=<Trotix> renders Wave's own room).
   const contextCampaign = campaign && campaign.agencyId === agency.id ? campaign : null;
 
@@ -89,10 +97,8 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
 
   const resetDemo = async () => {
     setConfirmReset(false);
-    await fetch("/api/demo/reset", {
-      method: "POST",
-      headers: DEMO_RESET_SECRET ? { "x-demo-secret": DEMO_RESET_SECRET } : undefined,
-    });
+    // Auth = the httpOnly hs_presenter cookie (same-origin, sent automatically); no secret in the bundle.
+    await fetch("/api/demo/reset", { method: "POST" });
     router.refresh();
   };
 
@@ -103,11 +109,27 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
 
       {/* Agency switcher — native select overlaid for a11y + native mobile picker */}
       <div className="relative inline-flex h-11 min-w-11 max-w-full items-center gap-2 justify-self-start rounded-full px-1.5 transition-colors hover:bg-white/[0.06] focus-within:ring-2 focus-within:ring-brand/40 sm:px-2">
-        <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: "var(--agency-accent)" }} />
-        {/* 390 px: first word only ("Wave", "Nova") so the name never ends in "…" next to the role pills. */}
-        <span className="truncate text-[13px] font-medium tracking-[-0.02em] sm:hidden">{agency.name.split(" ")[0]}</span>
-        <span className="hidden truncate text-sm font-medium tracking-[-0.02em] sm:inline">{agency.name}</span>
-        <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-white/50" />
+        {showLogo ? (
+          // White-label logo (P6 on-dark SVG, 320×96): 32 px tall ≈ 107 px wide. Falls back to dot + name if it fails.
+          // eslint-disable-next-line @next/next/no-img-element -- tiny static SVG, next/image adds nothing here
+          <img
+            ref={logoRef}
+            src={agency.logoUrl!}
+            alt={agency.name}
+            width={107}
+            height={32}
+            className="h-8 w-auto shrink-0"
+            onError={() => setFailedLogo(agency.logoUrl)}
+          />
+        ) : (
+          <>
+            <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: "var(--agency-accent)" }} />
+            {/* 390 px: first word only ("Wave", "Nova") so the name never ends in "…" next to the role pills. */}
+            <span className="truncate text-[13px] font-medium tracking-[-0.02em] sm:hidden">{agency.name.split(" ")[0]}</span>
+            <span className="hidden truncate text-sm font-medium tracking-[-0.02em] sm:inline">{agency.name}</span>
+          </>
+        )}
+        <ChevronsUpDown aria-hidden className="hidden size-3.5 shrink-0 text-white/50 sm:block" />
         <select
           aria-label="Agenție activă"
           className="absolute inset-0 cursor-pointer appearance-none bg-surface-2 text-white opacity-0 focus-visible:outline-none"
@@ -152,8 +174,8 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
         })}
       </nav>
 
-      {/* Context + demo controls. -mr-2.5: the 44px reset hit area eats into the bar padding so the dot keeps its old spot. */}
-      <div className="-mr-2.5 flex shrink-0 items-center gap-0 justify-self-end sm:min-w-0 sm:gap-3">
+      {/* Context + demo controls. -mr-2.5 (presenter only): the 44px reset hit area eats into the bar padding so the dot keeps its old spot. */}
+      <div className={cn("flex shrink-0 items-center gap-0 justify-self-end sm:min-w-0 sm:gap-3", presenter && "-mr-2.5")}>
         {contextCampaign && (
           <span className="hidden max-w-[12rem] truncate font-mono text-xs tracking-[0.04em] text-white/50 uppercase tabular-nums lg:inline">
             {contextCampaign.brandName}
@@ -185,7 +207,7 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
           <span className={cn("hidden sm:inline", demoSafe && "text-white")}>Demo Safe</span>
         </button>
         {/* Hidden-in-plain-sight reset: 8px dot (44px hit area) → inline "Reset demo? ✓ ✕" (44px each, 24px visual circle) */}
-        {confirmReset ? (
+        {!presenter ? null : confirmReset ? (
           <span role="group" aria-label="Confirmă resetarea demo-ului" className="inline-flex items-center text-xs">
             <span className="hidden pr-1 text-white/55 min-[400px]:inline">Resetezi demo-ul?</span>
             <button
