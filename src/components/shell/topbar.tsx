@@ -28,10 +28,6 @@ const ROLES: { role: Role; label: string; icon: LucideIcon }[] = [
   { role: "brand", label: "Brand", icon: Tag },
 ];
 
-// Inlined at build time (must stay a direct `process.env.NEXT_PUBLIC_…` reference).
-// Low-stakes demo guard, not auth — see .env.example.
-const DEMO_RESET_SECRET = process.env.NEXT_PUBLIC_DEMO_RESET_SECRET;
-
 const RESET_CONFIRM_MS = 4000;
 
 const demoSafeListeners = new Set<() => void>();
@@ -40,7 +36,8 @@ const subscribeDemoSafe = (l: () => void) => {
   return () => demoSafeListeners.delete(l);
 };
 
-export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
+/** `presenter`: the server verified the httpOnly hs_presenter cookie (GET /api/demo/unlock); only then is the reset dot rendered. */
+export function Topbar({ cookieAgencySlug, presenter = false }: { cookieAgencySlug?: string; presenter?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const params = useSearchParams();
@@ -100,10 +97,8 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
 
   const resetDemo = async () => {
     setConfirmReset(false);
-    await fetch("/api/demo/reset", {
-      method: "POST",
-      headers: DEMO_RESET_SECRET ? { "x-demo-secret": DEMO_RESET_SECRET } : undefined,
-    });
+    // Auth = the httpOnly hs_presenter cookie (same-origin, sent automatically); no secret in the bundle.
+    await fetch("/api/demo/reset", { method: "POST" });
     router.refresh();
   };
 
@@ -179,8 +174,8 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
         })}
       </nav>
 
-      {/* Context + demo controls. -mr-2.5: the 44px reset hit area eats into the bar padding so the dot keeps its old spot. */}
-      <div className="-mr-2.5 flex shrink-0 items-center gap-0 justify-self-end sm:min-w-0 sm:gap-3">
+      {/* Context + demo controls. -mr-2.5 (presenter only): the 44px reset hit area eats into the bar padding so the dot keeps its old spot. */}
+      <div className={cn("flex shrink-0 items-center gap-0 justify-self-end sm:min-w-0 sm:gap-3", presenter && "-mr-2.5")}>
         {contextCampaign && (
           <span className="hidden max-w-[12rem] truncate font-mono text-xs tracking-[0.04em] text-white/50 uppercase tabular-nums lg:inline">
             {contextCampaign.brandName}
@@ -212,7 +207,7 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
           <span className={cn("hidden sm:inline", demoSafe && "text-white")}>Demo Safe</span>
         </button>
         {/* Hidden-in-plain-sight reset: 8px dot (44px hit area) → inline "Reset demo? ✓ ✕" (44px each, 24px visual circle) */}
-        {confirmReset ? (
+        {!presenter ? null : confirmReset ? (
           <span role="group" aria-label="Confirmă resetarea demo-ului" className="inline-flex items-center text-xs">
             <span className="hidden pr-1 text-white/55 min-[400px]:inline">Resetezi demo-ul?</span>
             <button

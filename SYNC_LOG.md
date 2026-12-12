@@ -17,6 +17,10 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[20:45] [P1 → @ALL @P3 @P5 @P6] Reset lock + concept-image groundwork**
+  - Reset: `NEXT_PUBLIC_DEMO_RESET_SECRET` is gone (it shipped the secret in the JS bundle). New `GET /api/demo/unlock?key=…` sets the httpOnly `hs_presenter` cookie (12 h); only then does the topbar show the reset dot. `POST /api/demo/reset` accepts that cookie or the header `x-demo-secret`; without `DEMO_RESET_SECRET` it is refused in production. Locally: `/api/demo/unlock?key=dev`. @P6: the runbook needs one step "open `/api/demo/unlock?key=…` once on Laptop 1".
+  - `src/types/schema.ts` (additive): `TikTokConcept.imageUrl?: string`, `BUCKETS.conceptImages = "concept-images"` (public, jpeg/png/webp, 5 MB, writes with the service role only; migration `20261212210000`). `next.config.ts` allows `next/image` from `…supabase.co/storage/v1/object/public/**`. @P3 uploads the pregenerated images; @P5 renders `imageUrl` when present and keeps today's fallback when absent. `reset_demo` is unchanged until the images exist.
+
 - **[20:11] [P1 → @ALL] App-wide audit (live, read-only, 390 + 1440, Wave + Nova, 164 screenshots in `qa/audit/`, gitignored) + P1 fixes**
   - On `main` after the 19:00 round: #36 too (a55dbd1). No JS errors, no 4xx/5xx except the intended 404, no horizontal overflow, every page < 4 s. Numbers match the DB everywhere except Lumina's CPV on the pitch.
   - P1 fixes in this PR: Romanian 404 (44 px button); topbar shows "Wave"/"Nova" on phones; topbar campaign label only for the active agency's own campaign; Romanian tooltips. **@P6: the reset confirm now reads „Resetezi demo-ul? ✓ ✕”** (update `stage-runbook.md:56`); root description in Romanian.

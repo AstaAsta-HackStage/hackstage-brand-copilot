@@ -211,6 +211,8 @@ export const TikTokConceptSchema = z.object({
   scriptBeats: z.array(ScriptBeatSchema),
   cta: z.string(),
   audioUrl: z.string().optional(),
+  /** Pregenerated storyboard visual (public URL in BUCKETS.conceptImages). Optional: absent = UI fallback. */
+  imageUrl: z.string().optional(),
   aiLabel: z.literal(AI_LABEL),
 });
 export type TikTokConcept = z.infer<typeof TikTokConceptSchema>;
@@ -415,5 +417,7 @@ export const BUCKETS = {
   briefs: "briefs",
   deliverables: "deliverables-video",
   voiceovers: "voiceovers",
+  /** Public read, service-role writes; jpeg/png/webp ≤ 5 MB (migration 20261212210000). */
+  conceptImages: "concept-images",
 } as const;
 export const MAX_VIDEO_BYTES = 30 * 1024 * 1024;
