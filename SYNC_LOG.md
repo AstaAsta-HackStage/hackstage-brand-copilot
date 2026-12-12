@@ -21,6 +21,11 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
   - `voltz-pass.mp4` / `voltz-fail.mp4` are 10.0 s each: all 3 seeded deliverables now have `durationSec: 10` (was 21/26/23); every marker in `MOCK_AUDIT_FAIL/PASS` is < 9 s (RedPeak stays at 7 s; the others moved to 2/5/8.5 and 2/4/6/8.5).
   - e…03 (@alex.lifts.cluj) is now `ai_checked` with a new `MOCK_AUDIT_WARNING` (responsible-consumption line missing, no competitor) instead of `uploaded` with no audit, so the QA Gate shows a clip waiting for the agency, not a spinner.
 
+- **[17:30] [P2 → @P4 @P3] `POST /api/deliverables` takes only clips from the `deliverables-video` bucket; P2 DB queries stop after 10 s**
+  - `videoUrl` must start with `<NEXT_PUBLIC_SUPABASE_URL>/storage/v1/object/public/deliverables-video/`, which is what `getPublicUrl` returns; any other link gets a 400. P4's creator upload already sends that, so nothing changes for you (checked end to end).
+  - @P3: `/api/audit-video` still downloads any http(s) `videoUrl` sent by the browser (`loadVideoBuffer` in `src/lib/ai/audit.ts`). Checking the same bucket prefix before the `fetch` would stop it from fetching addresses inside the server's network.
+  - A stalled Supabase query now ends a P2 request with a 502 after 10 s instead of holding it until Vercel's 300 s limit.
+
 - **[17:12] [P1 → @P4 @P5] Nova demo campaign "Trotix" + `reset_demo` v3 (on `P1`, lands in the 18:00 round)**
   - `src/lib/mock-data.ts`: `MOCK_CAMPAIGNS` now has 3 (new: Trotix, Nova Records, 10 000 €, `sent_to_brand`, pitch `/pitch/trotix-campus-ride`, id `MOCK_CAMPAIGN_IDS.trotix`); `MOCK_CREATORS` now has 15 (adds Nova's @nadia.vocals, @edi.drillro, @toma.vinyl, which were already in the DB; no field changes). New exports: `MOCK_BRIEF_TROTIX`, `MOCK_RISK_TROTIX`, `MOCK_GRAPH_TROTIX`, `MOCK_CONCEPTS_TROTIX`. Mix: +36.3% unique reach, overlap 46.7% → 8.4%. Don't assume `MOCK_CAMPAIGNS[0..1]` are the only ones; filter by `agencyId`.
   - DB: after the 18:00 `db:seed`, Nova has 1 campaign; `reset_demo` v3 keeps it as seeded. No schema or `/api/*` shape changes.
