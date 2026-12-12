@@ -173,11 +173,11 @@ function checkRoster(r: Report, d: SeedData) {
     d.agencies.length === 2 &&
       wave?.slug === "wave-talent-lab" &&
       wave.name === "Wave Talent Lab" &&
-      wave.primaryColor === "#0EA5E9" &&
+      wave.primaryColor === "#2563EB" &&
       nova?.slug === "nova-records" &&
       nova.name === "Nova Records" &&
-      nova.primaryColor === "#F97316",
-    "2 agencies with the fixed ids / slugs / colors (Wave #0EA5E9, Nova #F97316)",
+      nova.primaryColor === "#E11D48",
+    "2 agencies with the fixed ids / slugs / colors (Wave #2563EB, Nova #E11D48)",
   );
 
   const expectedIds = Array.from({ length: 40 }, (_, i) => creatorId(i + 1));
