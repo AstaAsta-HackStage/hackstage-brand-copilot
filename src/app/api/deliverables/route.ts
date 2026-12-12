@@ -88,6 +88,11 @@ export async function POST(request: NextRequest) {
     const parsed = CreateFromUrlSchema.safeParse(body);
     if (!parsed.success) return badRequest("Invalid deliverable", z.flattenError(parsed.error).fieldErrors);
     ({ videoUrl, durationSec, ...fields } = parsed.data);
+    // The AI audit downloads this link on the server, so only clips uploaded to our bucket are accepted.
+    const bucketUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${BUCKETS.deliverables}/`;
+    if (!URL.parse(videoUrl)?.href.startsWith(bucketUrl)) {
+      return badRequest(`videoUrl must be a file uploaded to the ${BUCKETS.deliverables} bucket`);
+    }
   }
 
   let supabase: ReturnType<typeof createAdminSupabase> | undefined;
