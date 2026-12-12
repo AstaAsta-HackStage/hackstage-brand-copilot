@@ -2,12 +2,12 @@
  * Seed data (owner: P1) — pure data, no I/O. Validated by `npm run db:seed:dry`.
  *
  *  - 2 agencies (fixed ids)
- *  - 40 FICTIONAL creators (GDPR Art. 9.5): c…01–12 ARE mock-data's MOCK_CREATORS (UI mock === DB),
- *    c…13–40 are defined below (grouped by niche in NICHES order). 26 Wave / 14 Nova, 6–7 per niche.
- *  - overlap matrix: every same-agency pair once (a < b). Pairs among c…01–12 keep the
+ *  - 40 FICTIONAL creators (GDPR Art. 9.5): c…01–12 and c…15–17 ARE mock-data's MOCK_CREATORS (UI mock === DB),
+ *    the other 25 (c…13, 14, 18–40) are defined below (grouped by niche in NICHES order). 26 Wave / 14 Nova, 6–7 per niche.
+ *  - overlap matrix: every same-agency pair once (a < b). Pairs among the mock creators keep the
  *    MOCK_OVERLAPS value; all others are drawn from the niche-pair ranges in ./overlaps.ts
  *    with a seeded PRNG (deterministic).
- *  - 2 demo campaigns (+ campaign_creators + deliverables) taken 1:1 from MOCK_CAMPAIGNS.
+ *  - 3 demo campaigns (VOLTZ + Lumina for Wave, Trotix for Nova) + children, taken 1:1 from MOCK_CAMPAIGNS.
  *
  * Unique reach model (shared with P3): uniqueReach = Σ followers − Σ_pairs overlap × min(f_a, f_b)
  *
@@ -32,6 +32,8 @@ import {
   MOCK_CAMPAIGNS,
   MOCK_CREATORS,
   MOCK_OVERLAPS,
+  TROTIX_NAIVE_IDS,
+  TROTIX_OPTIMIZED_IDS,
   VOLTZ_NAIVE_IDS,
   VOLTZ_OPTIMIZED_IDS,
 } from "@/lib/mock-data";
@@ -46,6 +48,7 @@ export const AGENCY_IDS = {
 export const DEMO_CAMPAIGN_IDS = {
   voltz: "d0000000-0000-4000-8000-000000000001", // Gen-Z energy drink, 15.000 €
   lumina: "d0000000-0000-4000-8000-000000000002", // Lumina Skin, beauty, 9.000 €
+  trotix: "d0000000-0000-4000-8000-000000000003", // Trotix (Nova), e-scooter sharing, 10.000 €
 } as const;
 
 /** c0000000-0000-4000-8000-0000000000NN (NN = 1..40, decimal, zero-padded to 12 digits). */
@@ -94,45 +97,6 @@ export const EXTRA_CREATORS: CreatorProfile[] = [
     brandSafetyScore: 85,
     bioSummary:
       "House DJ filming booth-cam transitions and festival-season diaries from the Black Sea coast to Bucharest clubs. Followed by 18–24 party-goers hunting for the next weekend line-up.",
-  }),
-  extra(15, "nova", "music", {
-    handle: "@nadia.vocals",
-    fullName: "Nadia Crăciun",
-    tone: "soulful, polished, heartfelt big-sister warmth",
-    followers: 486_200,
-    avgViews: 126_400,
-    engagementRate: 0.063,
-    rateEur: 3_900,
-    audienceClusters: ["pop_rnb_listeners", "bucharest_genz_music", "singing_hobbyists", "festival_goers"],
-    brandSafetyScore: 93,
-    bioSummary:
-      "Pop and R&B vocalist posting one-take covers, harmony stacks and songwriting diaries from her home studio. Her audience is mostly young women who sing along and send in song requests.",
-  }),
-  extra(16, "nova", "music", {
-    handle: "@edi.drillro",
-    fullName: "Eduard Manole",
-    tone: "raw, confrontational, street-smart punchlines",
-    followers: 342_700,
-    avgViews: 82_300,
-    engagementRate: 0.057,
-    rateEur: 2_900,
-    audienceClusters: ["romanian_trap_fans", "drill_rap_fans", "constanta_18_24", "nightlife_18_24"],
-    brandSafetyScore: 68,
-    bioSummary:
-      "Drill rapper from Constanța known for Friday freestyles over viewer-picked beats and behind-the-scenes clips from video shoots. Edgy lyrics and a loyal 18–24 rap audience.",
-  }),
-  extra(17, "nova", "music", {
-    handle: "@toma.vinyl",
-    fullName: "Toma Gheorghiu",
-    tone: "laid-back, crate-digger geek, dry humour",
-    followers: 208_300,
-    avgViews: 49_900,
-    engagementRate: 0.069,
-    rateEur: 1_950,
-    audienceClusters: ["vinyl_collectors", "house_techno_fans", "timisoara_students"],
-    brandSafetyScore: 86,
-    bioSummary:
-      "Timișoara selector digging through flea-market vinyl and mixing forgotten Romanian disco into modern electronic sets. Attracts music nerds, students and after-hours club regulars.",
   }),
 
   // ---- comedy (vlogs / sketches) ----
@@ -445,8 +409,10 @@ export const EXTRA_CREATORS: CreatorProfile[] = [
   }),
 ];
 
-/** 40 creators: c…01–12 = MOCK_CREATORS (identical objects), c…13–40 = EXTRA_CREATORS. */
-export const SEED_CREATORS: CreatorProfile[] = [...MOCK_CREATORS, ...EXTRA_CREATORS];
+/** 40 creators in id order: MOCK_CREATORS (c…01–12, 15–17, identical objects) + EXTRA_CREATORS. */
+export const SEED_CREATORS: CreatorProfile[] = [...MOCK_CREATORS, ...EXTRA_CREATORS].sort((p, q) =>
+  p.id < q.id ? -1 : p.id > q.id ? 1 : 0,
+);
 
 /* ================================================================== */
 /* Overlap matrix                                                     */
@@ -505,4 +471,5 @@ export const SEED_DELIVERABLES: DeliverableItem[] = MOCK_CAMPAIGNS.flatMap((c) =
 export const DEMO_MIXES = {
   voltz: { naive: [...VOLTZ_NAIVE_IDS] as string[], optimized: [...VOLTZ_OPTIMIZED_IDS] as string[] },
   lumina: { naive: [...LUMINA_NAIVE_IDS] as string[], optimized: [...LUMINA_OPTIMIZED_IDS] as string[] },
+  trotix: { naive: [...TROTIX_NAIVE_IDS] as string[], optimized: [...TROTIX_OPTIMIZED_IDS] as string[] },
 } as const;
