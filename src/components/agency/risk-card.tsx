@@ -57,7 +57,7 @@ export function RiskCard({ risk }: { risk: BrandRiskReport | null }) {
               target="_blank"
               rel="noreferrer"
               title={s.title}
-              className="inline-flex items-center gap-1 font-[family-name:var(--font-ls-mono)] text-[11px] text-white/55 hover:text-[color-mix(in_oklab,var(--brand),white_45%)]"
+              className="inline-flex min-h-10 items-center gap-1 self-start font-[family-name:var(--font-ls-mono)] text-[11px] text-white/55 hover:text-[color-mix(in_oklab,var(--brand),white_45%)]"
             >
               {host(s.url)}
               <ExternalLink className="size-3" />

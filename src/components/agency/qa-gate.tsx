@@ -114,7 +114,7 @@ function ClipRow({
             {issues.length > 0 ? (
               <ul className="flex flex-col gap-1.5">
                 {issues.slice(0, 3).map((m) => (
-                  <li key={`${m.timestampSec}-${m.label}`} className="flex items-start gap-2 text-[13px] leading-snug">
+                  <li key={`${m.timestampSec}-${m.label}`} className="flex items-center gap-2 text-[13px] leading-snug">
                     <button
                       type="button"
                       title="Sari la secunda asta"
@@ -124,7 +124,7 @@ function ClipRow({
                         v.currentTime = m.timestampSec;
                         void v.play().catch(() => {});
                       }}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-white/[0.06] px-1.5 py-0.5 font-[family-name:var(--font-ls-mono)] text-[11px] tabular-nums hover:bg-white/15"
+                      className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-white/[0.06] px-3 font-[family-name:var(--font-ls-mono)] text-[12px] tabular-nums hover:bg-white/15"
                     >
                       <span className={cn("size-1.5 rounded-full", SEVERITY[m.severity].dot)} />
                       {mmss(m.timestampSec)}

@@ -131,8 +131,8 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
     <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-6 px-4 py-6 sm:px-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <Link href={withAgency("/agency", agencySlug)} className="inline-flex items-center gap-1 text-xs text-white/55 hover:text-white">
-            <ArrowLeft className="size-3.5" /> Campanii
+          <Link href={withAgency("/agency", agencySlug)} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-full px-2 text-sm text-white/60 hover:text-white">
+            <ArrowLeft className="size-4" /> Campanii
           </Link>
           <div className="flex items-center gap-3">
             <h1 className={cn(display, "text-3xl font-semibold")}>{campaign.brandName}</h1>
@@ -140,20 +140,20 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
           </div>
           {campaign.brief && <p className="max-w-2xl text-sm text-white/70">{campaign.brief.objective}</p>}
         </div>
-        <nav className="flex gap-1 rounded-lg bg-[#15161C] p-1 text-sm" aria-label="Secțiuni campanie">
+        <nav className="flex w-full gap-1 rounded-full bg-[#15161C] p-1 text-sm sm:w-auto" aria-label="Secțiuni campanie">
           {TABS.map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => setTab(t)}
               className={cn(
-                "flex items-center gap-2 rounded-md px-3 py-1.5 transition-colors",
+                "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full px-4 transition-colors sm:flex-none",
                 tab === t ? "bg-white/95 font-medium text-black" : "text-white/70 hover:text-white",
               )}
             >
               {t === "deal" ? "Deal & Overlap" : "QA Gate"}
               {t === "qa" && toReview > 0 && (
-                <span className="rounded-full bg-brand px-1.5 font-[family-name:var(--font-ls-mono)] text-[10px] text-brand-foreground tabular-nums">{toReview}</span>
+                <span className="rounded-full bg-brand px-1.5 font-[family-name:var(--font-ls-mono)] text-[11px] text-brand-foreground tabular-nums">{toReview}</span>
               )}
             </button>
           ))}
@@ -201,7 +201,7 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
                   setBudget(Number(e.target.value));
                   setView("optimized");
                 }}
-                className="h-8 min-w-[140px] flex-1 accent-[var(--brand)]"
+                className="h-11 min-w-[140px] flex-1 accent-[var(--brand)]"
               />
               <span className="hidden w-16 shrink-0 font-[family-name:var(--font-ls-mono)] text-[11px] tabular-nums text-white/55 sm:inline">{formatEur(maxBudget)}</span>
               <span className="w-24 shrink-0 text-right font-[family-name:var(--font-ls-mono)] text-sm font-medium tabular-nums">{formatEur(budget)}</span>
@@ -214,14 +214,14 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className={eyebrow}>Suprapunere audiență între creatori</p>
-              <div className="flex gap-1 rounded-lg bg-white/[0.06] p-0.5 text-xs" role="group" aria-label="Mix afișat">
+              <div className="flex gap-1 rounded-full bg-white/[0.06] p-0.5 text-xs" role="group" aria-label="Mix afișat">
                 {(["naive", "optimized"] as const).map((v) => (
                   <button
                     key={v}
                     type="button"
                     aria-pressed={view === v}
                     onClick={() => setView(v)}
-                    className={cn("rounded-md px-2.5 py-1", view === v ? "bg-white/95 font-medium text-black" : "text-white/55")}
+                    className={cn("min-h-10 rounded-full px-3", view === v ? "bg-white/95 font-medium text-black" : "text-white/60 hover:text-white")}
                   >
                     {v === "naive" ? "Clasic · cei mai mari" : "Optimizat · reach unic"}
                   </button>
