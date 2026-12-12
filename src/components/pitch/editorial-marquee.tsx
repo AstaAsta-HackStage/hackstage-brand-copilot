@@ -65,11 +65,11 @@ export function EditorialMarquee({
     <div className="flex shrink-0 items-center gap-6 pr-6">
       {items.map((text, idx) => (
         <div key={`${keyPrefix}-${idx}`} className="flex items-center gap-6 whitespace-nowrap">
-          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#F4EFE6]/90">
+          <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-white/65">
             {text}
           </span>
-          <span aria-hidden="true" className="text-xs text-[#C6A87D]">
-            ◆
+          <span aria-hidden="true" className="text-xs text-white/30">
+            •
           </span>
         </div>
       ))}
@@ -80,7 +80,7 @@ export function EditorialMarquee({
     <div
       ref={containerRef}
       aria-label="Metrici cheie campanie"
-      className="relative w-full overflow-hidden border-y border-[#141413]/12 bg-[#141413] py-3.5 text-[#F4EFE6] print:hidden"
+      className="relative w-full overflow-hidden border-y border-white/[0.08] bg-black py-3.5 text-white print:hidden"
     >
       <div ref={trackRef} className="flex w-max will-change-transform">
         {renderSequence("a")}

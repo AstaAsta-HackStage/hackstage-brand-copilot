@@ -18,16 +18,20 @@ interface Pitch3DStageProps {
   accentColor: string;
 }
 
-function createRadialShadowTexture(): THREE.CanvasTexture {
+function createBrandFloorGlowTexture(accentColor: string): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
   if (ctx) {
-    const grad = ctx.createRadialGradient(128, 128, 10, 128, 128, 122);
-    grad.addColorStop(0, "rgba(20, 20, 19, 0.34)");
-    grad.addColorStop(0.5, "rgba(20, 20, 19, 0.14)");
-    grad.addColorStop(1, "rgba(20, 20, 19, 0)");
+    const col = new THREE.Color(accentColor);
+    const r = Math.round(col.r * 255);
+    const g = Math.round(col.g * 255);
+    const b = Math.round(col.b * 255);
+    const grad = ctx.createRadialGradient(128, 128, 8, 128, 128, 124);
+    grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.34)`);
+    grad.addColorStop(0.5, `rgba(${r}, ${g}, ${b}, 0.12)`);
+    grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 256, 256);
   }
@@ -244,6 +248,7 @@ function createLuminaLabelTexture(): THREE.CanvasTexture {
 function drawPolaroidCanvas(
   canvas: HTMLCanvasElement,
   card: StageCreatorCard,
+  accentColor: string,
   img?: HTMLImageElement | null,
 ) {
   const ctx = canvas.getContext("2d");
@@ -252,20 +257,20 @@ function drawPolaroidCanvas(
   const W = canvas.width;
   const H = canvas.height;
 
-  // Warm archival paper frame
-  ctx.fillStyle = "#FCFBF8";
+  // Studio Noir obsidian monolith card (#0B0C10 surface + crisp hairline)
+  ctx.fillStyle = "#0B0C10";
   ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = "#DED8CE";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
   ctx.lineWidth = 4;
   ctx.strokeRect(2, 2, W - 4, H - 4);
 
-  const pad = 26;
+  const pad = 22;
   const imgW = W - pad * 2;
-  const imgH = H - 148;
+  const imgH = H - 144;
 
   ctx.save();
   ctx.beginPath();
-  ctx.rect(pad, pad, imgW, imgH);
+  ctx.roundRect(pad, pad, imgW, imgH, 16);
   ctx.clip();
 
   if (img && img.naturalWidth > 0) {
@@ -276,28 +281,28 @@ function drawPolaroidCanvas(
     const dy = pad + (imgH - dh) * 0.12;
     ctx.drawImage(img, dx, dy, dw, dh);
   } else {
-    ctx.fillStyle = "#171B26";
+    ctx.fillStyle = "#15161C";
     ctx.fillRect(pad, pad, imgW, imgH);
-    ctx.fillStyle = "#C6A87D";
+    ctx.fillStyle = "#FFFFFF";
     ctx.textAlign = "center";
-    ctx.font = "600 64px Georgia, serif";
+    ctx.font = '600 60px "Manrope", system-ui, sans-serif';
     ctx.fillText(card.fullName.slice(0, 2).toUpperCase(), W / 2, pad + imgH / 2 + 20);
   }
   ctx.restore();
 
-  // Bottom handwritten/editorial Polaroid caption
+  // Crisp Studio Noir caption
   ctx.textAlign = "left";
-  ctx.fillStyle = "#141413";
-  ctx.font = "600 28px Georgia, serif";
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = '600 26px "Manrope", system-ui, sans-serif';
   ctx.fillText(card.fullName, pad, H - 72);
 
-  ctx.fillStyle = "#6C675E";
-  ctx.font = "500 22px monospace";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+  ctx.font = '500 20px "IBM Plex Mono", monospace';
   ctx.fillText(card.handle, pad, H - 34);
 
   ctx.textAlign = "right";
-  ctx.fillStyle = "#2563EB";
-  ctx.font = "700 24px monospace";
+  ctx.fillStyle = accentColor;
+  ctx.font = '600 22px "IBM Plex Mono", monospace';
   ctx.fillText(card.reachLabel, W - pad, H - 34);
 }
 
@@ -344,17 +349,21 @@ export function Pitch3DStage({
     scene.environment = envTarget.texture;
     roomEnv.dispose();
 
-    // Studio key, rim, and soft fill lights
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xd8cfc2, 0.72);
+    // Studio Noir lighting: sharp overhead key + agency-accent --brand rim + chrome fill
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x15161c, 0.58);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.85);
-    keyLight.position.set(4.5, 6.2, 5.0);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+    keyLight.position.set(4.2, 6.0, 5.2);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xc8dcff, 1.15);
-    rimLight.position.set(-5.0, 2.5, -3.5);
-    scene.add(rimLight);
+    const brandRimLight = new THREE.DirectionalLight(new THREE.Color(accentColor), 2.8);
+    brandRimLight.position.set(-4.8, 2.2, -2.2);
+    scene.add(brandRimLight);
+
+    const chromeFill = new THREE.DirectionalLight(0xdce8ff, 1.4);
+    chromeFill.position.set(3.0, -1.5, -3.5);
+    scene.add(chromeFill);
 
     const stageGroup = new THREE.Group();
     scene.add(stageGroup);
@@ -367,22 +376,22 @@ export function Pitch3DStage({
     const materials: THREE.Material[] = [];
     const textures: THREE.Texture[] = [];
 
-    // Grounded soft contact shadow
-    const shadowTex = createRadialShadowTexture();
-    textures.push(shadowTex);
-    const shadowGeo = new THREE.PlaneGeometry(3.8, 3.8);
-    const shadowMat = new THREE.MeshBasicMaterial({
-      map: shadowTex,
+    // Subtle brand-colored studio floor glow on #000000
+    const glowTex = createBrandFloorGlowTexture(accentColor);
+    textures.push(glowTex);
+    const glowGeo = new THREE.PlaneGeometry(4.2, 4.2);
+    const glowMat = new THREE.MeshBasicMaterial({
+      map: glowTex,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.85,
       depthWrite: false,
     });
-    geometries.push(shadowGeo);
-    materials.push(shadowMat);
-    const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-    shadowMesh.rotation.x = -Math.PI / 2;
-    shadowMesh.position.y = -1.78;
-    stageGroup.add(shadowMesh);
+    geometries.push(glowGeo);
+    materials.push(glowMat);
+    const glowMesh = new THREE.Mesh(glowGeo, glowMat);
+    glowMesh.rotation.x = -Math.PI / 2;
+    glowMesh.position.y = -1.82;
+    stageGroup.add(glowMesh);
 
     if (variant === "voltz") {
       // Sculpted 330ml slim energy beverage can: sleek r=0.60 cylinder wrap + anodized aluminum caps
@@ -561,9 +570,9 @@ export function Pitch3DStage({
     const cardCount = Math.min(4, creators.length);
     const cardMeshes: THREE.Mesh[] = [];
     const cardPaperMat = new THREE.MeshStandardMaterial({
-      color: 0xfaf8f4,
-      roughness: 0.68,
-      metalness: 0.02,
+      color: 0x15161c,
+      roughness: 0.4,
+      metalness: 0.25,
     });
     materials.push(cardPaperMat);
 
@@ -577,7 +586,7 @@ export function Pitch3DStage({
       const cardCanvas = document.createElement("canvas");
       cardCanvas.width = 420;
       cardCanvas.height = 540;
-      drawPolaroidCanvas(cardCanvas, cardData, null);
+      drawPolaroidCanvas(cardCanvas, cardData, accentColor, null);
 
       const cardTex = new THREE.CanvasTexture(cardCanvas);
       cardTex.colorSpace = THREE.SRGBColorSpace;
@@ -586,8 +595,8 @@ export function Pitch3DStage({
 
       const frontMat = new THREE.MeshStandardMaterial({
         map: cardTex,
-        roughness: 0.52,
-        metalness: 0.04,
+        roughness: 0.36,
+        metalness: 0.14,
       });
       materials.push(frontMat);
 
@@ -606,7 +615,7 @@ export function Pitch3DStage({
       const img = new window.Image();
       img.crossOrigin = "anonymous";
       img.onload = () => {
-        drawPolaroidCanvas(cardCanvas, cardData, img);
+        drawPolaroidCanvas(cardCanvas, cardData, accentColor, img);
         cardTex.needsUpdate = true;
       };
       img.src = cardData.portraitUrl;
