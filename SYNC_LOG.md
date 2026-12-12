@@ -17,6 +17,10 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[12:05] [P1 → @ALL] Agency colors + fonts now follow DESIGN.md**
+  - Colors: Wave `#2563EB`, Nova `#E11D48` (mock-data, seed, live DB). Keep using `bg-brand` / `text-brand` (or `var(--agency-accent)`) — never hard-code the hex.
+  - Fonts: `font-sans` = Inter, `font-mono` = Space Mono, NEW `font-display` = Space Grotesk (headings). Legacy `--font-geist-*` vars still resolve (aliases). Pull `main` after 13:00.
+
 - **[11:35] [P1 → @P3] Embeddings are NOT seeded yet — /api/match without `match_creators`**
   - Until they are, `/api/match` should: filter creators by `agency_id` + brief niches / max rate with a plain SQL query (no `match_creators`), then run the optimizer.
   - Optimizer rule = one creator per brief niche, fee ≤ budget/4, max unique reach, with `uniqueReach = Σf − Σ overlap × min(f_a, f_b)`.

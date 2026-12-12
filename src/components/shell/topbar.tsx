@@ -11,8 +11,8 @@
  */
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useSyncExternalStore } from "react";
-import { Building2, ChevronsUpDown, Clapperboard, Tag, type LucideIcon } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { Building2, Check, ChevronsUpDown, Clapperboard, Tag, X, type LucideIcon } from "lucide-react";
 import { MOCK_AGENCIES, getCampaign } from "@/lib/mock-data";
 import { readDemoSafeClient, writeDemoSafeClient } from "@/lib/demo";
 import { QUERY_KEYS, ROLE_ROUTES, roleFromPath } from "@/lib/routes";
@@ -30,6 +30,7 @@ const ROLES: { role: Role; label: string; icon: LucideIcon }[] = [
 const DEMO_RESET_SECRET = process.env.NEXT_PUBLIC_DEMO_RESET_SECRET;
 
 const HEX_RE = /^#[0-9a-f]{3,8}$/i;
+const RESET_CONFIRM_MS = 4000;
 
 const demoSafeListeners = new Set<() => void>();
 const subscribeDemoSafe = (l: () => void) => {
@@ -42,6 +43,14 @@ export function Topbar() {
   const router = useRouter();
   const params = useSearchParams();
   const demoSafe = useSyncExternalStore(subscribeDemoSafe, readDemoSafeClient, () => false);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  // Inline reset confirm auto-cancels after 4s
+  useEffect(() => {
+    if (!confirmReset) return;
+    const t = setTimeout(() => setConfirmReset(false), RESET_CONFIRM_MS);
+    return () => clearTimeout(t);
+  }, [confirmReset]);
 
   if (pathname.startsWith("/pitch")) return null;
 
@@ -69,7 +78,7 @@ export function Topbar() {
   };
 
   const resetDemo = async () => {
-    if (!window.confirm("Reset demo data?")) return;
+    setConfirmReset(false);
     await fetch("/api/demo/reset", {
       method: "POST",
       headers: DEMO_RESET_SECRET ? { "x-demo-secret": DEMO_RESET_SECRET } : undefined,
@@ -158,16 +167,41 @@ export function Topbar() {
           </span>
           <span className={cn("hidden sm:inline", demoSafe && "text-foreground")}>Demo Safe</span>
         </button>
-        {/* Hidden-in-plain-sight reset: 8px dot, 24px hit area */}
-        <button
-          type="button"
-          aria-label="Reset demo"
-          title="Reset demo"
-          onClick={resetDemo}
-          className="group inline-flex size-6 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
-        >
-          <span className="size-2 rounded-full bg-muted-foreground/25 transition-colors group-hover:bg-muted-foreground/60" />
-        </button>
+        {/* Hidden-in-plain-sight reset: 8px dot (24px hit area) → inline "Reset demo? ✓ ✕" */}
+        {confirmReset ? (
+          <span role="group" aria-label="Confirm demo reset" className="inline-flex items-center gap-0.5 text-xs">
+            <span className="hidden pr-1 text-muted-foreground min-[400px]:inline">Reset demo?</span>
+            <button
+              type="button"
+              aria-label="Confirm reset"
+              title="Reset demo"
+              onClick={resetDemo}
+              className="inline-flex size-6 items-center justify-center rounded-full text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+            >
+              <Check aria-hidden className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Cancel reset"
+              title="Cancel"
+              autoFocus
+              onClick={() => setConfirmReset(false)}
+              className="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+            >
+              <X aria-hidden className="size-3.5" />
+            </button>
+          </span>
+        ) : (
+          <button
+            type="button"
+            aria-label="Reset demo"
+            title="Reset demo"
+            onClick={() => setConfirmReset(true)}
+            className="group inline-flex size-6 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+          >
+            <span className="size-2 rounded-full bg-muted-foreground/25 transition-colors group-hover:bg-muted-foreground/60" />
+          </button>
+        )}
       </div>
     </header>
   );
