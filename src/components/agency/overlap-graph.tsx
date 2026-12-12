@@ -1,0 +1,141 @@
+"use client";
+/**
+ * A2 · Interactive audience-overlap graph (@xyflow/react).
+ * Brand in the centre, candidate creators on a ring. Edges between creators in the active mix
+ * are coloured by shared-audience % (green < 10 %, amber < 25 %, red ≥ 25 %).
+ */
+import { Background, Handle, Position, ReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import { useMemo } from "react";
+import { cn, formatCompact, formatPct } from "@/lib/utils";
+import type { OverlapGraphData } from "@/types/schema";
+import { NICHE_LABEL, display, initials, overlapColor } from "./labels";
+
+type CreatorData = { label: string; niche: string; followers: number; rateEur: number; active: boolean };
+type BrandData = { label: string };
+type CreatorNode = Node<CreatorData, "creator">;
+type BrandNode = Node<BrandData, "brand">;
+
+const hidden = { opacity: 0, left: "50%", top: "50%", width: 1, height: 1, minWidth: 0, minHeight: 0, border: 0 };
+
+function CentreHandles() {
+  return (
+    <>
+      <Handle type="source" position={Position.Top} style={hidden} isConnectable={false} />
+      <Handle type="target" position={Position.Top} style={hidden} isConnectable={false} />
+    </>
+  );
+}
+
+function CreatorCard({ data }: NodeProps<CreatorNode>) {
+  return (
+    <div
+      className={cn(
+        "relative flex w-[196px] items-center gap-2.5 rounded-xl border bg-white px-3 py-2 transition-all duration-300",
+        data.active ? "border-brand shadow-[0_6px_16px_-6px_rgba(43,38,32,0.25)]" : "border-[#E4E4E7] opacity-45",
+      )}
+    >
+      {data.active && (
+        <span className="absolute -top-1 -right-1 flex size-2.5">
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand opacity-60" />
+          <span className="relative inline-flex size-2.5 rounded-full bg-brand" />
+        </span>
+      )}
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[11px] font-semibold text-brand">
+        {initials(data.label)}
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className={cn(display, "truncate text-[13px] font-medium")}>{data.label}</span>
+        <span className="truncate font-mono text-[10px] tabular-nums text-[#71717A]">
+          {NICHE_LABEL[data.niche as keyof typeof NICHE_LABEL]} · {formatCompact(data.followers)} urmăritori
+        </span>
+      </span>
+      <CentreHandles />
+    </div>
+  );
+}
+
+function BrandBadge({ data }: NodeProps<BrandNode>) {
+  return (
+    <div className="flex size-[88px] items-center justify-center rounded-full bg-[#09090B] p-2 text-center text-[12px] leading-tight font-semibold text-white ring-4 ring-brand/25">
+      <span className={display}>{data.label}</span>
+      <CentreHandles />
+    </div>
+  );
+}
+
+const nodeTypes = { creator: CreatorCard, brand: BrandBadge };
+
+const RADIUS_X = 330;
+const RADIUS_Y = 175;
+
+export function OverlapGraph({ graph, brandName, activeIds }: { graph: OverlapGraphData; brandName: string; activeIds: string[] }) {
+  const active = useMemo(() => new Set(activeIds), [activeIds]);
+
+  const nodes = useMemo<(CreatorNode | BrandNode)[]>(() => {
+    const ring: CreatorNode[] = graph.nodes.map((n, i) => {
+      const angle = (2 * Math.PI * i) / graph.nodes.length - Math.PI / 2;
+      return {
+        id: n.id,
+        type: "creator",
+        position: { x: RADIUS_X * Math.cos(angle) - 98, y: RADIUS_Y * Math.sin(angle) - 24 },
+        data: { label: n.label, niche: n.niche, followers: n.followers, rateEur: n.rateEur, active: active.has(n.id) },
+      };
+    });
+    return [{ id: "brand", type: "brand", position: { x: -44, y: -44 }, data: { label: brandName }, draggable: false }, ...ring];
+  }, [graph.nodes, brandName, active]);
+
+  const edges = useMemo<Edge[]>(() => {
+    const overlap: Edge[] = graph.edges
+      .filter((e) => e.overlapPct >= 0.03)
+      .map((e) => {
+        const on = active.has(e.source) && active.has(e.target);
+        const color = overlapColor(e.overlapPct);
+        return {
+          id: e.id,
+          source: e.source,
+          target: e.target,
+          type: "straight",
+          style: on ? { stroke: color, strokeWidth: 1.5 + e.overlapPct * 10 } : { stroke: "#E4E4E7", strokeWidth: 1 },
+          label: on ? formatPct(e.overlapPct) : undefined,
+          labelStyle: { fill: color, fontFamily: "var(--font-geist-mono)", fontSize: 11, fontWeight: 600 },
+          labelBgStyle: { fill: "#FFFFFF" },
+          labelBgPadding: [4, 2] as [number, number],
+          labelBgBorderRadius: 4,
+        };
+      });
+    const spokes: Edge[] = graph.nodes
+      .filter((n) => active.has(n.id))
+      .map((n) => ({
+        id: `brand-${n.id}`,
+        source: "brand",
+        target: n.id,
+        type: "straight",
+        animated: true,
+        style: { stroke: "var(--brand)", strokeOpacity: 0.35, strokeWidth: 1 },
+      }));
+    return [...spokes, ...overlap];
+  }, [graph.edges, graph.nodes, active]);
+
+  return (
+    <div className="h-[420px] w-full">
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        className="light"
+        fitView
+        fitViewOptions={{ padding: 0.12 }}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        elementsSelectable={false}
+        zoomOnScroll={false}
+        preventScrolling={false}
+        minZoom={0.5}
+        maxZoom={1.5}
+      >
+        <Background gap={24} size={1} color="rgba(0,0,0,0.06)" />
+      </ReactFlow>
+    </div>
+  );
+}
