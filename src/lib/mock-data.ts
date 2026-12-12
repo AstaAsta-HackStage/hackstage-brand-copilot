@@ -802,7 +802,7 @@ export const MOCK_AUDIT_FAIL: VideoAuditReport = {
       fixSuggestion: "Say the line in the voiceover (or add it as a caption) before the final clutch at ~15s.",
     },
     {
-      timestampSec: 19,
+      timestampSec: 17,
       category: "brief",
       severity: "warning",
       label: "Responsible-consumption line missing (18+, pregnancy, caffeine sensitivity)",
