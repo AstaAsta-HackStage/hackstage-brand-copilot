@@ -17,6 +17,12 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[20:11] [P1 → @ALL] App-wide audit (live, read-only, 390 + 1440, Wave + Nova, 164 screenshots in `qa/audit/`, gitignored) + P1 fixes**
+  - On `main` after the 19:00 round: #36 too (a55dbd1). No JS errors, no 4xx/5xx except the intended 404, no horizontal overflow, every page < 4 s. Numbers match the DB everywhere except Lumina's CPV on the pitch.
+  - P1 fixes in this PR: Romanian 404 (44 px button); topbar shows "Wave"/"Nova" on phones; topbar campaign label only for the active agency's own campaign; Romanian tooltips. **@P6: the reset confirm now reads „Resetezi demo-ul? ✓ ✕”** (update `stage-runbook.md:56`); root description in Romanian.
+  - Blockers for others: @P5 creator photos pick a gender from a name-prefix list (`pitch-fallback-data.ts:574-640`): Nadia/Bianca get a man, Toma/Petru/Luca/Mihnea/Cezar/Șerban/Tibi a woman, and one face repeats up to 7× per page; Trotix hero prints "Trotix" twice with no visual; hard-coded safety chips ("18+" on Lumina/Trotix, "Zero riscuri"). @P4: `/agency/campaigns/[id]` opens other tenants' campaigns; Nova `/agency` shows Wave's VOLTZ/Lumina demo chips and the 42% sphere caption.
+  - Data waiting for @P1 + SQL (not changed): `avatar_url`/gender per creator, Lumina/Trotix have 1 concept per creator (VOLTZ 3), short Trotix bios, "Watch this." in a VOLTZ concept. Prod state is dirty: Alexandra's clip is `agency_approved` (seed: `ai_checked`) and McDonald's/Bucovina test campaigns are live; the 00:41 reset clears both.
+
 - **[20:40] [P4 → @P2 @ALL] `/agency/campaigns/[id]` opens only under its own agency (`?agency` > `hs_agency` cookie > Wave); another tenant's id shows the not-found screen. @P2: `GET /api/campaigns/[id]` still answers any id, so the same check is needed there (or an `agencyId` query param). Also: Nova `/agency` has no Wave demo buttons and shows its own overlap; demos are pinned on top of "Campanii recente" and "campanii active" skips drafts; the overlap graph is a list below 768 px.**
 
 - **[20:05] [P4 → @P2] Brief intake reads `x-brief-fallback`: `demo-safe` shows a neutral note ("Demo Safe e pornit"), `limit` says the live limit was reached, `save-failed` / `live-failed` keep the warning. `/agency` "Campanii recente" pages 4 at a time ("Mai multe" / "Restrânge").**

@@ -8,7 +8,7 @@
 > | `pitch-media/creator-*.jpg`, `pitch-media/story-*.jpg` | portrete creatori și story-uri în pitch / vitrină (P5) |
 > | `public/demo-samples/*.mp4` | QA Gate, Delivery Room: `voltz-fail` / `voltz-pass` (demo live, @radu.respawn), `voltz-pass-alexandra` (@alex.lifts.cluj), `lumina-pass-eliza` (@eliza.glowup), `voltz-pass-mara` / `-anca`, `voltz-fail-tudor` (fallback pitch). Toate generate cu AI → etichetă EU AI Act. |
 >
-> SVG-urile de mai jos sunt din v1 (obsidian + Cormorant + GSAP 2.5D) și **nu mai sunt folosite** în `src/`. Logo-urile pot fi legate prin `agency.logoUrl` (P1), dar pe fundal negru au nevoie de variantă albă.
+> SVG-urile de mai jos sunt din v1 (obsidian + Cormorant + GSAP 2.5D) și **nu mai sunt folosite** în `src/`. Logo-urile se leagă prin `agency.logoUrl` (P1): pe fundalul negru folosiți variantele `*-on-dark.svg`.
 
 Toate sunt desenate manual (SVG), originale, fără material terț (Art. 9.1). Nu sunt generate AI, deci nu au nevoie de eticheta EU AI Act; dacă le înlocuiești cu imagini Nano Banana 3 / Ideogram, adaugă eticheta în UI și listează tool-ul în README.
 
@@ -16,6 +16,8 @@ Toate sunt desenate manual (SVG), originale, fără material terț (Art. 9.1). N
 |---|---|---|
 | `logo-wave-talent-lab.svg` | `agency.logoUrl`, topbar (tenant 1) | fundal transparent, albastru cobalt `#2563EB` |
 | `logo-nova-records.svg` | `agency.logoUrl`, topbar (tenant 2) | fundal transparent, vermilion `#E11D48` |
+| `logo-wave-talent-lab-on-dark.svg` | **pentru Studio Noir (fundal negru)**: `agency.logoUrl` Wave | text alb, val `#3B82F6`, Manrope + IBM Plex Mono. Afișează la înălțime ≥ 32 px (sub asta „TALENT LAB” devine ilizibil) |
+| `logo-nova-records-on-dark.svg` | **pentru Studio Noir (fundal negru)**: `agency.logoUrl` Nova | inele albe, stea `#F43F5E`, Manrope + IBM Plex Mono. Înălțime ≥ 32 px |
 | `hero-voltz.svg` | hero `/pitch/[slug]` (VOLTZ Zero), 1600×900 | compus: grilă + inele aurii + doză + titlu |
 | `hero-voltz-bg.svg` | strat 1 GSAP (fundal, parallax lent) | obsidian + grilă 5 coloane + inele |
 | `hero-voltz-can.svg` | strat 2 GSAP (doza, parallax mediu) | transparent, 400×640 |
