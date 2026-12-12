@@ -1,12 +1,10 @@
-import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { BriefIntake } from "@/components/agency/brief-intake";
 import { HeroSpheres } from "@/components/agency/hero-spheres";
 import { IntroLoader, LineReveal, Reveal, RollingCounter } from "@/components/agency/lusion-fx";
 import { RecentCampaigns } from "@/components/agency/recent-campaigns";
-import { AGENCY_COOKIE } from "@/lib/routes";
 import { loadCampaigns } from "@/components/agency/live-data";
-import { MOCK_AGENCIES, getAgency } from "@/lib/mock-data";
+import { resolveActiveAgency } from "@/components/agency/active-agency";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -23,9 +21,8 @@ export default function AgencyHome({ searchParams }: { searchParams: SearchParam
 
 async function AgencyHomeContent({ searchParams }: { searchParams: SearchParams }) {
   const { agency: slug } = await searchParams;
-  // Precedence (SYNC_LOG 12:50): ?agency > hs_agency cookie > Wave
-  const agencySlug = typeof slug === "string" ? slug : (await cookies()).get(AGENCY_COOKIE)?.value;
-  const agency = (agencySlug && getAgency(agencySlug)) || MOCK_AGENCIES[0];
+  // agency_admin: the session's agency; super_admin / no session: ?agency > hs_agency cookie > Wave
+  const { agency } = await resolveActiveAgency(typeof slug === "string" ? slug : undefined);
   const { campaigns } = await loadCampaigns(agency.id);
   // Hero spheres show this agency's own numbers: the newest campaign that has a match (sent ones first)
   const matched = campaigns.filter((c) => c.matchSummary);
@@ -63,7 +60,7 @@ async function AgencyHomeContent({ searchParams }: { searchParams: SearchParams 
         <BriefIntake agency={agency} />
       </Reveal>
       <Reveal>
-        <RecentCampaigns campaigns={campaigns} agencySlug={agencySlug} />
+        <RecentCampaigns campaigns={campaigns} agencySlug={agency.slug} />
       </Reveal>
     </>
   );
