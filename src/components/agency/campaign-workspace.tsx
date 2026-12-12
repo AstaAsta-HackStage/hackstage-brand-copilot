@@ -5,17 +5,17 @@
  */
 import { ArrowLeft, ExternalLink, Loader2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
-import { useMemo, useState } from "react";
-import { computeCreatorUniqueReach, getCreator } from "@/lib/mock-data";
+import { useEffect, useMemo, useState } from "react";
 import { cn, formatCompact, formatEur } from "@/lib/utils";
-import type { CampaignDetail, CampaignStatus } from "@/types/schema";
+import type { CampaignDetail, CampaignStatus, MatchResponse, OverlapGraphData } from "@/types/schema";
 import { KpiStrip } from "./kpi-strip";
 import { NICHE_LABEL, STATUS_LABEL, STATUS_TONE, card, display, eyebrow, initials, withAgency } from "./labels";
 import { OverlapGraph } from "./overlap-graph";
 import { QaGate } from "./qa-gate";
 import { RiskCard } from "./risk-card";
-import { simulateMix } from "./simulate-mix";
+import { graphCreatorReach, simulateMix } from "./simulate-mix";
 import { useQaDeliverables } from "./use-qa-deliverables";
 
 const TABS = ["deal", "qa"] as const;
@@ -31,6 +31,55 @@ async function sendToBrand(id: string): Promise<CampaignStatus> {
   return "sent_to_brand";
 }
 
+/** A fresh draft from /api/brief has no graph yet: run P3's optimizer once and persist it (creators + concepts). */
+function useAutoMatch(campaign: CampaignDetail) {
+  const router = useRouter();
+  const needed = !campaign.matchSummary && Boolean(campaign.brief);
+  const [graph, setGraph] = useState<OverlapGraphData | null>(campaign.matchSummary);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!needed || !campaign.brief) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/match", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            agencyId: campaign.agencyId,
+            campaignId: campaign.id,
+            brief: campaign.brief,
+            budgetEur: campaign.budgetEur,
+            maxCreators: 4,
+            persist: true,
+          }),
+        });
+        if (!res.ok) throw new Error(`match ${res.status}`);
+        const data = (await res.json()) as MatchResponse;
+        if (cancelled) return;
+        setGraph(data.graph);
+        router.refresh(); // reload creators + concepts the route just saved
+      } catch {
+        if (!cancelled) setError("Nu am putut calcula mixul de creatori. Încearcă din nou.");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [needed, attempt, campaign.id, campaign.agencyId, campaign.brief, campaign.budgetEur, router]);
+
+  return {
+    graph: campaign.matchSummary ?? graph,
+    error,
+    retry: () => {
+      setError(null);
+      setAttempt((a) => a + 1);
+    },
+  };
+}
+
 export function CampaignWorkspace({ campaign, agencySlug }: { campaign: CampaignDetail; agencySlug?: string }) {
   const [tab, setTab] = useQueryState("tab", parseAsStringLiteral(TABS).withDefault("deal"));
   const [view, setView] = useState<View>("optimized");
@@ -39,7 +88,8 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
 
-  const graph = campaign.matchSummary;
+  const match = useAutoMatch(campaign);
+  const graph = match.graph;
   const mix = useMemo(() => (graph ? simulateMix(graph, campaign.budgetEur, budget) : null), [graph, campaign.budgetEur, budget]);
   const shownIds = view === "naive" ? (graph?.naiveMix.creatorIds ?? []) : (mix?.creatorIds ?? []);
   const qa = useQaDeliverables(campaign.id, campaign.deliverables, (c) => setStatus(c.status));
@@ -97,7 +147,20 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
         <QaGate items={qa.items} creators={campaign.creators} live={qa.live} freshIds={qa.freshIds} onSetStatus={qa.setStatus} />
       ) : !graph || !mix ? (
         <section className={cn(card, "flex items-center gap-3 p-8 text-sm text-[#52525B]")}>
-          <Loader2 className="size-4 animate-spin text-brand" /> Calculăm mixul de creatori…
+          {!campaign.brief ? (
+            "Campania nu are încă un brief."
+          ) : match.error ? (
+            <>
+              <span className="text-[#DC2626]">{match.error}</span>
+              <button type="button" onClick={match.retry} className="text-brand hover:underline">
+                Reîncearcă
+              </button>
+            </>
+          ) : (
+            <>
+              <Loader2 className="size-4 animate-spin text-brand" /> Calculăm mixul de creatori fără audiență dublată… (~10–20 s)
+            </>
+          )}
         </section>
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[62fr_38fr]">
@@ -166,21 +229,21 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
               </div>
               <ul className="flex flex-col divide-y divide-[#F4F4F5]">
                 {mix.creatorIds.map((id) => {
-                  const c = getCreator(id);
+                  const c = graph.nodes.find((n) => n.id === id);
                   if (!c) return null;
                   return (
                     <li key={id} className="flex items-center gap-3 py-2.5">
                       <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[11px] font-semibold text-brand">
-                        {initials(c.handle)}
+                        {initials(c.label)}
                       </span>
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className={cn(display, "truncate text-sm font-medium")}>{c.handle}</span>
+                        <span className={cn(display, "truncate text-sm font-medium")}>{c.label}</span>
                         <span className="text-xs text-[#71717A]">{NICHE_LABEL[c.niche]}</span>
                       </span>
                       <span className="flex flex-col items-end">
                         <span className="font-mono text-sm tabular-nums">{formatEur(c.rateEur)}</span>
                         <span className="font-mono text-[11px] tabular-nums text-[#71717A]">
-                          {formatCompact(computeCreatorUniqueReach(id, mix.creatorIds))} unici
+                          {formatCompact(graphCreatorReach(graph, id, mix.creatorIds))} unici
                         </span>
                       </span>
                     </li>
