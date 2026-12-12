@@ -29,7 +29,7 @@ export function KpiStrip({ mix, naive }: { mix: MixMetrics; naive: MixMetrics })
     },
     {
       label: "Cost / vizualizare",
-      value: mix.cpvEur > 0 ? `${(mix.cpvEur * 100).toFixed(1)}¢` : "–",
+      value: mix.cpvEur > 0 ? `${mix.cpvEur.toFixed(3).replace(".", ",")} €` : "–",
       delta: `${cpvChange <= 0 ? "" : "+"}${formatPct(cpvChange)} CPV`,
       good: cpvChange <= 0,
     },
@@ -42,9 +42,9 @@ export function KpiStrip({ mix, naive }: { mix: MixMetrics; naive: MixMetrics })
   ];
 
   return (
-    <div className="grid grid-cols-4 divide-x divide-white/[0.08] border-y border-white/[0.08]">
+    <div className="grid grid-cols-2 border-y border-white/[0.08] sm:grid-cols-4 sm:divide-x sm:divide-white/[0.08]">
       {items.map((it) => (
-        <div key={it.label} className="flex flex-col gap-1.5 px-4 py-3 first:pl-0">
+        <div key={it.label} className="flex min-w-0 flex-col gap-1.5 py-3 pr-3 sm:px-4 sm:first:pl-0">
           <span className={eyebrow}>{it.label}</span>
           <span className={cn(display, "text-2xl font-semibold tabular-nums")}>{it.value}</span>
           <span className={cn("font-[family-name:var(--font-ls-mono)] text-[11px] tabular-nums", it.good ? "text-[#4ADE80]" : "text-[#F87171]")}>{it.delta}</span>

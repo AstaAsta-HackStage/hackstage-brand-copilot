@@ -67,8 +67,8 @@ function ClipRow({
   };
 
   return (
-    <li className={cn(card, "flex gap-5 p-4", fresh && "animate-in fade-in slide-in-from-top-2 ring-2 ring-brand/40 duration-500")}>
-      <div className="relative aspect-[9/16] w-[132px] shrink-0 overflow-hidden rounded-lg bg-[#09090B]">
+    <li className={cn(card, "flex flex-col gap-5 p-4 sm:flex-row", fresh && "animate-in fade-in slide-in-from-top-2 ring-2 ring-brand/40 duration-500")}>
+      <div className="relative mx-auto aspect-[9/16] w-[132px] shrink-0 sm:mx-0 overflow-hidden rounded-lg bg-[#09090B]">
         {videoError ? (
           <div className="flex size-full flex-col items-center justify-center gap-2 text-white/40">
             <VideoOff className="size-5" />
@@ -146,12 +146,12 @@ function ClipRow({
       </div>
 
       {pending && (
-        <div className="flex w-[190px] shrink-0 flex-col justify-center gap-2">
+        <div className="flex w-full shrink-0 flex-col justify-center gap-2 sm:w-[190px]">
           <button
             type="button"
             disabled={busy !== null}
             onClick={() => decide("agency_approved")}
-            className="flex h-10 items-center justify-center gap-2 rounded-full bg-brand text-sm font-medium text-brand-foreground disabled:opacity-50"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand text-sm font-medium text-brand-foreground disabled:opacity-50"
           >
             {busy === "agency_approved" ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
             Aprobă pentru Brand
@@ -160,7 +160,7 @@ function ClipRow({
             type="button"
             disabled={busy !== null}
             onClick={() => decide("agency_rejected")}
-            className="flex h-10 items-center justify-center gap-2 rounded-lg border border-white/[0.08] bg-[#0B0C10] text-sm font-medium hover:border-white/30 disabled:opacity-50"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.06] text-sm font-medium hover:border-white/30 disabled:opacity-50"
           >
             {busy === "agency_rejected" ? <Loader2 className="size-4 animate-spin" /> : <Undo2 className="size-4" />}
             Trimite înapoi

@@ -106,7 +106,9 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
   const match = useAutoMatch(campaign);
   const graph = match.graph;
   const mix = useMemo(() => (graph ? simulateMix(graph, campaign.budgetEur, budget) : null), [graph, campaign.budgetEur, budget]);
-  const shownIds = view === "naive" ? (graph?.naiveMix.creatorIds ?? []) : (mix?.creatorIds ?? []);
+  // the Clasic/Optimizat toggle drives the KPIs, the graph and the creator list together
+  const shown = view === "naive" ? (graph?.naiveMix ?? null) : mix;
+  const shownIds = shown?.creatorIds ?? [];
   const qa = useQaDeliverables(campaign.id, campaign.deliverables, (c) => setStatus(c.status));
   const toReview = qa.items.filter((d) => d.status === "uploaded" || d.status === "ai_checked").length;
 
@@ -126,7 +128,7 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-6 px-8 py-6">
+    <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-6 px-4 py-6 sm:px-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <Link href={withAgency("/agency", agencySlug)} className="inline-flex items-center gap-1 text-xs text-white/55 hover:text-white">
@@ -181,13 +183,13 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[62fr_38fr]">
           {/* ---------- Left: KPI + graph + budget ---------- */}
           <section className={cn(card, "flex flex-col gap-4 p-5")}>
-            <KpiStrip mix={mix} naive={graph.naiveMix} />
+            <KpiStrip mix={shown ?? mix} naive={graph.naiveMix} />
             {/* Budget simulator sits right under the KPIs it drives, so it stays above the fold at 1440×900 */}
-            <div className="flex items-center gap-4 rounded-lg bg-[#15161C] px-3 py-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[20px] bg-[#15161C] px-3 py-2">
               <label htmlFor="budget" className={cn(eyebrow, "shrink-0")}>
                 Simulare buget live
               </label>
-              <span className="w-16 shrink-0 text-right font-[family-name:var(--font-ls-mono)] text-[11px] tabular-nums text-white/40">{formatEur(minBudget)}</span>
+              <span className="hidden w-16 shrink-0 text-right font-[family-name:var(--font-ls-mono)] text-[11px] tabular-nums text-white/55 sm:inline">{formatEur(minBudget)}</span>
               <input
                 id="budget"
                 type="range"
@@ -199,9 +201,9 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
                   setBudget(Number(e.target.value));
                   setView("optimized");
                 }}
-                className="h-8 min-w-0 flex-1 accent-[var(--brand)]"
+                className="h-8 min-w-[140px] flex-1 accent-[var(--brand)]"
               />
-              <span className="w-16 shrink-0 font-[family-name:var(--font-ls-mono)] text-[11px] tabular-nums text-white/40">{formatEur(maxBudget)}</span>
+              <span className="hidden w-16 shrink-0 font-[family-name:var(--font-ls-mono)] text-[11px] tabular-nums text-white/55 sm:inline">{formatEur(maxBudget)}</span>
               <span className="w-24 shrink-0 text-right font-[family-name:var(--font-ls-mono)] text-sm font-medium tabular-nums">{formatEur(budget)}</span>
               {budget !== campaign.budgetEur && (
                 <button type="button" onClick={() => setBudget(campaign.budgetEur)} className="shrink-0 text-xs text-[color-mix(in_oklab,var(--brand),white_45%)] hover:underline">
@@ -210,7 +212,7 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
               )}
             </div>
 
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className={eyebrow}>Suprapunere audiență între creatori</p>
               <div className="flex gap-1 rounded-lg bg-white/[0.06] p-0.5 text-xs" role="group" aria-label="Mix afișat">
                 {(["naive", "optimized"] as const).map((v) => (
@@ -239,11 +241,11 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
               <div className="flex items-baseline justify-between">
                 <p className={eyebrow}>Creatori selectați</p>
                 <span className="font-[family-name:var(--font-ls-mono)] text-xs tabular-nums text-white/55">
-                  {formatEur(mix.totalCostEur)} / {formatEur(budget)}
+                  {formatEur((shown ?? mix).totalCostEur)} / {formatEur(budget)}
                 </span>
               </div>
               <ul className="flex flex-col divide-y divide-white/[0.06]">
-                {mix.creatorIds.map((id) => {
+                {shownIds.map((id) => {
                   const c = graph.nodes.find((n) => n.id === id);
                   if (!c) return null;
                   return (
@@ -258,13 +260,13 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
                       <span className="flex flex-col items-end">
                         <span className="font-[family-name:var(--font-ls-mono)] text-sm tabular-nums">{formatEur(c.rateEur)}</span>
                         <span className="font-[family-name:var(--font-ls-mono)] text-[11px] tabular-nums text-white/55">
-                          {formatCompact(graphCreatorReach(graph, id, mix.creatorIds))} unici
+                          {formatCompact(graphCreatorReach(graph, id, shownIds))} unici
                         </span>
                       </span>
                     </li>
                   );
                 })}
-                {mix.creatorIds.length === 0 && <li className="py-3 text-sm text-white/55">Bugetul nu acoperă niciun creator.</li>}
+                {shownIds.length === 0 && <li className="py-3 text-sm text-white/55">Bugetul nu acoperă niciun creator.</li>}
               </ul>
             </section>
 

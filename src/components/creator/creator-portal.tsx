@@ -46,7 +46,7 @@ export function CreatorPortal({ campaign, offer, previous }: { campaign: Campaig
               aria-current={c.creatorId === offer.creatorId ? "true" : undefined}
               ref={c.creatorId === offer.creatorId ? (el) => el?.scrollIntoView({ block: "nearest", inline: "nearest" }) : undefined}
               className={cn(
-                "flex min-h-[44px] shrink-0 items-center rounded-full border px-3.5 text-xs",
+                "flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full border px-3.5 text-xs",
                 c.creatorId === offer.creatorId ? "border-brand bg-brand/25 text-white" : "border-white/[0.08] bg-[#0B0C10] text-white/70",
               )}
             >
