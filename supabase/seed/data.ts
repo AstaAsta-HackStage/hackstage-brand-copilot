@@ -462,7 +462,7 @@ export const SEED_CAMPAIGN_CREATORS: Omit<CampaignCreator, "creator">[] = MOCK_C
   })),
 );
 
-/** deliverables rows e0000000-… (VOLTZ: one failing audit, one approved, one fresh upload). */
+/** deliverables rows e0000000-… (VOLTZ: one failing audit, one approved, one AI-checked warning waiting for the agency). */
 export const SEED_DELIVERABLES: DeliverableItem[] = MOCK_CAMPAIGNS.flatMap((c) => c.deliverables);
 
 /* ================================================================== */

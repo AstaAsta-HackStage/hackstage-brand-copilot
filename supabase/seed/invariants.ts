@@ -40,6 +40,7 @@ import {
 } from "@/lib/supabase/mappers";
 import { MOCK_CREATORS, MOCK_OVERLAPS } from "@/lib/mock-data";
 import { AGENCY_IDS, DEMO_CAMPAIGN_IDS, DEMO_MIXES, creatorId } from "./data";
+import { publicVideoDurationSec } from "./mp4";
 import { overlapRange, type GeneratedOverlap } from "./overlaps";
 import { computeMix, overlapLookup, pairKey, pickBestAny, pickNaive, pickOnePerNiche, type SeedOverlap } from "./reach";
 import {
@@ -420,6 +421,22 @@ function checkCampaigns(r: Report, d: SeedData) {
           d.campaignCreators.some((cc) => cc.campaignId === x.campaignId && cc.creatorId === x.creatorId),
       ),
     `${d.deliverables.length} deliverables: campaign exists, creator is on the campaign, video_url set`,
+  );
+  const durations = d.deliverables.map((x) => ({ x, real: publicVideoDurationSec(x.videoUrl) }));
+  r.must(
+    durations.every(({ x, real }) => real !== null && x.durationSec !== undefined && Math.abs(x.durationSec - real) < 0.5),
+    "every seeded deliverable's duration_sec = the real MP4 duration (public/, mvhd)",
+    durations.map(({ x, real }) => `${x.id.slice(-2)} ${x.durationSec ?? "∅"}s vs file ${real === null ? "missing" : real.toFixed(2) + "s"}`).join(" · "),
+  );
+  r.must(
+    d.deliverables.every((x) => !x.audit || x.audit.markers.every((m) => m.timestampSec >= 0 && m.timestampSec < (x.durationSec ?? 0) - 1)),
+    "every audit marker sits in [0, duration − 1s)",
+    d.deliverables.map((x) => `${x.id.slice(-2)} max ${x.audit ? Math.max(...x.audit.markers.map((m) => m.timestampSec)) : "–"}s`).join(" · "),
+  );
+  r.must(
+    d.deliverables.every((x) => x.status !== "uploaded" && x.audit !== undefined),
+    "no seeded deliverable is stuck before its AI check (none `uploaded`, every one has an audit)",
+    d.deliverables.map((x) => `${x.id.slice(-2)} ${x.status}${x.audit ? "/" + x.audit.overallStatus : ""}`).join(" · "),
   );
   r.must(
     d.campaignCreators.every((cc) => cc.concepts.every((k) => k.creatorId === cc.creatorId)),
