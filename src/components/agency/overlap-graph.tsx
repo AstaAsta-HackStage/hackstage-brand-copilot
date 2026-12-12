@@ -4,7 +4,19 @@
  * Brand in the centre, candidate creators on a ring. Edges between creators in the active mix
  * are coloured by shared-audience % (green < 10 %, amber < 25 %, red ≥ 25 %).
  */
-import { Background, Handle, Position, ReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
+import {
+  Background,
+  BaseEdge,
+  EdgeLabelRenderer,
+  Handle,
+  Position,
+  ReactFlow,
+  getStraightPath,
+  type Edge,
+  type EdgeProps,
+  type Node,
+  type NodeProps,
+} from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useMemo } from "react";
 import { cn, formatCompact, formatPct } from "@/lib/utils";
@@ -66,6 +78,31 @@ function BrandBadge({ data }: NodeProps<BrandNode>) {
 
 const nodeTypes = { creator: CreatorCard, brand: BrandBadge };
 
+type OverlapEdgeData = { pct: number; on: boolean };
+type OverlapEdgeType = Edge<OverlapEdgeData, "overlap">;
+
+/** Straight edge whose % label is an HTML chip in React Flow's label layer, lifted above the node cards. */
+function OverlapEdge({ sourceX, sourceY, targetX, targetY, style, data }: EdgeProps<OverlapEdgeType>) {
+  const [path, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY });
+  return (
+    <>
+      <BaseEdge path={path} style={style} />
+      {data?.on && (
+        <EdgeLabelRenderer>
+          <span
+            className="pointer-events-none absolute rounded-full border border-white/10 bg-[#0B0C10] px-1.5 py-px font-[family-name:var(--font-ls-mono)] text-[11px] font-semibold tabular-nums"
+            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`, color: overlapColor(data.pct), zIndex: 1001 }}
+          >
+            {formatPct(data.pct)}
+          </span>
+        </EdgeLabelRenderer>
+      )}
+    </>
+  );
+}
+
+const edgeTypes = { overlap: OverlapEdge };
+
 const RADIUS_X = 330;
 const RADIUS_Y = 175;
 
@@ -86,7 +123,7 @@ export function OverlapGraph({ graph, brandName, activeIds }: { graph: OverlapGr
   }, [graph.nodes, brandName, active]);
 
   const edges = useMemo<Edge[]>(() => {
-    const overlap: Edge[] = graph.edges
+    const overlap: OverlapEdgeType[] = graph.edges
       .filter((e) => e.overlapPct >= 0.03)
       .map((e) => {
         const on = active.has(e.source) && active.has(e.target);
@@ -95,13 +132,9 @@ export function OverlapGraph({ graph, brandName, activeIds }: { graph: OverlapGr
           id: e.id,
           source: e.source,
           target: e.target,
-          type: "straight",
+          type: "overlap",
+          data: { pct: e.overlapPct, on },
           style: on ? { stroke: color, strokeWidth: 2.5 + e.overlapPct * 10 } : { stroke: "rgba(255,255,255,0.22)", strokeWidth: 1.25 },
-          label: on ? formatPct(e.overlapPct) : undefined,
-          labelStyle: { fill: color, fontFamily: "var(--font-ls-mono)", fontSize: 11, fontWeight: 600 },
-          labelBgStyle: { fill: "#0B0C10" },
-          labelBgPadding: [4, 2] as [number, number],
-          labelBgBorderRadius: 4,
         };
       });
     const spokes: Edge[] = graph.nodes
@@ -123,6 +156,7 @@ export function OverlapGraph({ graph, brandName, activeIds }: { graph: OverlapGr
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         className="dark"
         fitView
         fitViewOptions={{ padding: 0.2 }}

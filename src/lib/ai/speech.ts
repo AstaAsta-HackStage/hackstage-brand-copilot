@@ -1,42 +1,42 @@
 export const HUMANIZED_CONCEPT_SCRIPTS: Record<string, string> = {
   "concept-1":
-    "Pot să construiesc un ritm întreg doar din sunetul unei doze? Ascultă ce iese. Din deschidere scot sunetul înalt, bat de două ori în aluminiu pentru tobă și adaug un bas cald peste linia melodică. Volț Zero nu are zahăr, așa că merge ușor în nopțile lungi de studio. Răspunde cu varianta ta.",
+    "[sighs] E aproape unu noaptea în studio și refrenul ăsta tot nu vrea să iasă cum trebuie. Deschid un Volț Zero rece, fără zahăr, iau căștile din nou și mai încerc o singură variantă pe bas. [chuckles] Și exact varianta aia a rămas pe piesă. Vă las fragmentul aici, spuneți-mi dacă merită scoasă.",
   "concept-2":
-    "E opt fără douăzeci și solistul e deja pe drum, iar eu încă termin negativul. Deschid repede un Volț Zero din frigider, fără zahăr, ca să rămân trează și atentă în studio. Pun tobele, adaug linia principală și reglez sunetul pe fugă. Când intră pe ușă, piesa e gata și sună exact cum trebuie.",
+    "[sighs] Mai am douăzeci de minute să închid un mix și artistul deja urcă scările. Îmi iau un Volț Zero rece din frigider, fără zahăr, pun tobele la punct și fix când intră pe ușă dau play. A dat din cap din primele trei secunde.",
   "concept-3":
-    "Îți las prima jumătate din piesă și tu o continui pe a doua, iar cea mai bună variantă apare la mine pe pagină. Opt măsuri făcute doar din sunetele trase cu o doză de Volț Zero. Fără zahăr, doar ritm curat la pupitru. Arată-mi ce poți să scoți.",
+    "Am făcut un negativ nou în studio și am lăsat un loc liber pe refren fix pentru voi. [chuckles] L-am lucrat toată seara cu un Volț Zero rece lângă pupitru, fără zahăr, ca să rămân cu urechea proaspătă. Intrați cu vocea voastră peste, iar cea mai tare variantă apare la mine pe pagină.",
   "concept-4":
-    "Runda decisivă, unu contra patru, și scorul e egal. Iau o gură de Volț Zero, fără zahăr, ca să nu-mi pierd concentrarea chiar acum. Elimin trei adversari pe rând, iar ultimul cade la limită. Am închis meciul curat.",
+    "Unu contra patru, runda decisivă, și bineînțeles că toată echipa tace brusc pe Discord. [chuckles] Iau o gură de Volț Zero rece, fără zahăr, să rămân cu mintea limpede. Primul pică pe mid, al doilea în short, ultimul scapă la milimetru... și gata, am luat meciul la secundă.",
   "concept-5":
-    "Tot biroul ăsta costă cam trei mii de lei, dar ce stă lângă maus contează cel mai mult. Ecran rapid la două sute patruzeci de herți, tastatură mecanică, căști ușoare și o doză rece de Volț Zero pentru meciurile de seară. Nu are zahăr și nu te agită inutil. Tu ce ai pe birou acum?",
+    "Toți mă întrebați ce am pe birou. Monitor rapid, tastatură mecanică, căști wireless... și sincer, chestia care chiar mă salvează după zece seara e doza asta de Volț Zero. Zero zahăr, fără agitație aiurea.",
   "concept-6":
-    "Chiar joci mai bine dacă ai mai multe cadre pe secundă? Am încercat șapte zile la rând ca să văd pe bune. De la prima zi la a șaptea reacțiile par mai rapide, dar fără minte limpede degeaba ai calculator scump. Pe mine mă ajută un Volț Zero rece, fără zahăr. Tu pe câte cadre joci?",
+    "Toată lumea crede că un monitor mai rapid te face automat mai bun. [chuckles] Am testat o săptămână. Ajută, clar, dar după două ore contează cât de odihnit ești. Un Volț Zero rece, fără zahăr, și reacția rămâne bună.",
   "concept-7":
-    "Zi de picioare la șapte dimineața, uite ce pun în geantă ca să duc antrenamentul până la capăt. Centură, magneziu, sticla cu apă și un Volț Zero fără zahăr. Știu că nimic nu ține loc de somn sau de mâncare bună, dar înainte de seriile grele prinde bine un impuls curat. Tu ce iei la sală?",
+    "Azi am antrenament greu la sală de la șapte dimineața și abia m-am trezit. Îmi pun în geantă apa, magneziul și un Volț Zero rece, fără zahăr. Îți dă exact impulsul ăla curat înainte de seriile grele, fără să te încarce cu zahăr inutil.",
   "concept-8":
-    "Suntem la kilometrul cinci din zece pe malul Someșului și deja se simte oboseala în grup. Facem o pauză scurtă la apă, împărțim câte un Volț Zero fără zahăr și plecăm din nou într-un ritm constant. Ajungem toți la linia de sosire. Vii cu noi duminică?",
+    "Duminica dimineața ieșim la alergare cu grupul și mereu pe la jumătate se simte oboseala. Facem o pauză scurtă la apă, luăm câte un Volț Zero rece, fără zahăr, și ducem ritmul lejer până la final. Hai și tu cu noi data viitoare.",
   "concept-9":
-    "Mulți cred că orice băutură energizantă e plină de zahăr. Hai să ne uităm pe etichetă împreună. La Volț Zero ai zero zahăr, deci zvonul pică din prima. Totuși, cofeina rămâne cofeină, așa că bei cel mult o doză pe zi și dormi la timp. Ce alt zvon vrei să verificăm?",
+    "Mă întreabă multă lume ce beau înainte de sală fără să bag zahăr aiurea. Uite pe eticheta de la Volț Zero, chiar are zero grame de zahăr. O singură doză înainte de antrenament îți ajunge din plin, simplu și responsabil.",
   "concept-10":
-    "Am cincizeci de lei în buzunar și o seară prin Centrul Vechi, hai să vedem cât pot mânca din ei. Încep cu covrigi calzi la șase lei și patru mici la optsprezece lei. Opresc la chioșc pentru un Volț Zero fără zahăr ca să-mi revin după plimbare, iar la final îmi ajung banii și de papanași, cu doi lei rest.",
+    "După trei ore de mers prin Centrul Vechi cu camera în mână, am oprit la colț pentru niște covrigi calzi și un Volț Zero rece, fără zahăr. [chuckles] Sincer, pauza asta de cinci minute ne-a salvat seara, mai aveam încă două locuri de filmat.",
   "concept-11":
-    "Mi-ați scris în comentarii să încerc mici cu Volț Zero, așa că azi gustăm combinația asta pe bune. Sincer, merge surprinzător de bine. Încerc și cu șaorma imediat, iar pentru că Volț Zero nu are zahăr, gustul rămâne ușor și curat. Ce altă combinație ciudată să mai încerc?",
+    "După o seară de stat în oraș cu gașca, ne-a lovit foamea și am comandat pizza fierbinte la miezul nopții. [chuckles] În loc de sucuri pline de zahăr, am scos câte un Volț Zero rece din frigider. E super fresh, merge surprinzător de bine și ne-a ținut treji până am terminat filmul.",
   "concept-12":
-    "Rulota asta cu mâncare are coadă de patruzeci de minute în fiecare seară, hai să vedem dacă merită așteptarea. Cât stăm la rând scot din rucsac un Volț Zero rece, fără zahăr, să treacă timpul mai ușor. Când ajunge sandvișul cald, prima mușcătură chiar convinge, primește nouă din zece.",
+    "Prietenii mei m-au scos la o plimbare prin oraș după o zi lungă și chiar nu mai aveam energie de nimic. Ne-am oprit la un chioșc, am luat un Volț Zero rece, fără zahăr, și am mai stat pe afară încă două ore. Uneori chiar n-ai nevoie de cafea la nouă seara.",
   "concept-13":
-    "Am ten sensibil și am folosit serul acesta patru săptămâni la rând, la lumină naturală, fără niciun filtru. Are niacinamidă zece la sută, nu conține parfum și este testat dermatologic. Seara fac doar trei pași simpli: curățare, ser și cremă hidratantă. După o lună zilnică diferența se vede clar.",
+    "Patru săptămâni cu Lumina Glow Serum, la lumină naturală, fără niciun filtru. Zece la sută niacinamidă, fără parfum, testat dermatologic. Seara păstrez rutina simplă: curățare blândă, două picături de ser și cremă hidratantă. Pielea arată mai calmă și mai uniformă.",
   "concept-14":
-    "După sală, transpirația și tenul sensibil nu se înțeleg deloc bine, dar rezolvi rapid în vestiar. Mă spăl pe față, aplic serul Lumina fără parfum, care nu mă ustură deloc, apoi pun crema cu protecție solară chiar și iarna. În șaizeci de secunde sunt gata de plecare.",
+    "Imediat după sală, pielea sensibilă se irită foarte ușor dacă o încarci cu prea multe produse. Curățare rapidă în vestiar, câteva picături de Lumina Glow Serum fără parfum, care se așază blând pe ten, și protecție solară înainte să ies pe ușă. Simplu, curat, în șaizeci de secunde.",
   "concept-15":
-    "Colega mea de cameră tot spune că serul meu de față e doar apă scumpă. Îi citesc eticheta cap-coadă: niacinamidă zece la sută, fără parfum, testat dermatologic. Peste patru săptămâni o prind că își pune pe ascuns din sticluța mea. Acum cine folosește apa scumpă?",
+    "Nu cred în rutine cu zece pași pe care le abandonezi după trei zile. Lumina Glow Serum are zece la sută niacinamidă, zero parfum și e testat dermatologic. Îl folosesc zilnic de o lună și se vede exact acel glow discret, natural.",
   "concept-voltz-mara-1":
-    "Toată lumea bea cafea rece la miezul nopții la probele de sunet, eu deschid un Volț Zero rece și fără zahăr. Îți ține ritmul sus la pupitru până dimineața, fără căderea aia grea de după dulciuri. Ia-ți o doză din campus și dăm drumul la muzică.",
+    "[sighs] Toată lumea bea cafea rece la miezul nopții la probele de sunet, eu deschid un Volț Zero rece, fără zahăr. Îmi ține ritmul sus la pupitru până dimineața, fără căderea aia grea de după dulciuri. Hai, dăm drumul la muzică.",
   "concept-voltz-tudor-1":
-    "Când e doisprezece la unsprezece pe hartă și mai ai douăzeci de secunde din rundă, nu vrei să îți scadă energia brusc. Am lăsat sucurile cu zahăr și țin un Volț Zero pe birou ca să rămân concentrat tot meciul. Încearcă înainte de următorul joc cu prietenii.",
+    "Când e doisprezece la unsprezece pe hartă și mai ai douăzeci de secunde din rundă, nu vrei să-ți scadă energia brusc. [chuckles] Am lăsat sucurile cu zahăr și țin un Volț Zero rece pe birou ca să rămân concentrat tot meciul.",
   "concept-voltz-anca-1":
-    "Nu sar peste alergarea de dimineață nici când am opt ore de cursuri după ea. La șase și jumătate sunt în Herăstrău pentru opt kilometri, iar la pauză beau un Volț Zero fără zahăr adăugat, exact cât trebuie ca să duc ritmul până la sosire.",
+    "Nu sar peste alergarea de dimineață nici când am opt ore de cursuri după ea. La pauză beau un Volț Zero rece, fără zahăr adăugat, exact cât trebuie ca să duc ritmul ușor până la final.",
   "concept-voltz-rares-1":
-    "Îi provocăm pe studenții din Regie să ghicească dacă băutura asta are zahăr sau nu. Facem întrebarea rapidă cu microfonul chiar în fața căminului, iar după prima gură reacțiile spun tot: gust plin și zero zahăr cu Volț Zero.",
+    "[chuckles] I-am provocat pe colegii din cămin să ghicească dacă băutura asta are zahăr sau nu. După prima gură, reacțiile au spus tot: gust fresh și zero zahăr cu Volț Zero.",
 };
 
 function tokenizeNormalized(sentence: string): string[] {

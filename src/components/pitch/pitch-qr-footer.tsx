@@ -22,6 +22,7 @@ export function PitchQrFooter({
 }: PitchQrFooterProps) {
   const [copied, setCopied] = useState(false);
   const [approving, setApproving] = useState(false);
+  const [approveError, setApproveError] = useState<string | null>(null);
 
   const isAlreadyApproved =
     currentStatus === "approved_by_brand" ||
@@ -48,6 +49,7 @@ export function PitchQrFooter({
 
   const handleApproveCampaign = async () => {
     if (isAlreadyApproved || approving) return;
+    setApproveError(null);
     setApproving(true);
     try {
       const res = await fetch(`/api/campaigns/${campaign.id}/status`, {
@@ -55,16 +57,29 @@ export function PitchQrFooter({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "approved_by_brand" }),
       });
-      if (res.ok) {
-        onApproved("approved_by_brand");
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
+        setApproveError(
+          errJson?.error || "Aprobarea nu a putut fi procesată de server.",
+        );
         return;
       }
+
+      const res2 = await fetch(`/api/campaigns/${campaign.id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "sent_to_creators" }),
+      });
+      if (res2.ok) {
+        onApproved("sent_to_creators");
+      } else {
+        onApproved("approved_by_brand");
+      }
     } catch {
-      // Optimistic demo fallback while P2 deploys /api/campaigns/[id]/status
+      setApproveError("Eroare de rețea. Încearcă din nou.");
     } finally {
       setApproving(false);
     }
-    onApproved("approved_by_brand");
   };
 
   return (
@@ -152,33 +167,40 @@ export function PitchQrFooter({
               </p>
             </div>
 
-            <button
-              type="button"
-              disabled={isAlreadyApproved || approving}
-              onClick={handleApproveCampaign}
-              style={
-                !isAlreadyApproved
-                  ? { backgroundColor: accentColor, color: "#FFFFFF" }
-                  : undefined
-              }
-              className={`group mt-6 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium transition-opacity sm:w-auto ${
-                isAlreadyApproved
-                  ? "border border-[#16A34A]/30 bg-[#16A34A]/15 text-[#4ADE80]"
-                  : "hover:opacity-90"
-              }`}
-            >
-              {isAlreadyApproved && <CheckCircle2 className="size-4" />}
-              <span>
-                {approving
-                  ? "Se trimite aprobarea..."
-                  : isAlreadyApproved
-                    ? "Campanie aprobată de Brand"
-                    : "Aprobă Campania & Trimite la Creatori"}
-              </span>
-              {!isAlreadyApproved && (
-                <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:rotate-45" />
+            <div className="mt-6">
+              <button
+                type="button"
+                disabled={isAlreadyApproved || approving}
+                onClick={handleApproveCampaign}
+                style={
+                  !isAlreadyApproved
+                    ? { backgroundColor: accentColor, color: "#FFFFFF" }
+                    : undefined
+                }
+                className={`group inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium transition-opacity sm:w-auto ${
+                  isAlreadyApproved
+                    ? "border border-[#16A34A]/30 bg-[#16A34A]/15 text-[#4ADE80]"
+                    : "hover:opacity-90"
+                }`}
+              >
+                {isAlreadyApproved && <CheckCircle2 className="size-4" />}
+                <span>
+                  {approving
+                    ? "Se trimite aprobarea..."
+                    : isAlreadyApproved
+                      ? "Campanie aprobată de Brand"
+                      : "Aprobă Campania & Trimite la Creatori"}
+                </span>
+                {!isAlreadyApproved && (
+                  <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:rotate-45" />
+                )}
+              </button>
+              {approveError && (
+                <div className="mt-3 rounded-[16px] border border-[#DC2626]/30 bg-[#DC2626]/15 px-4 py-2.5 text-xs text-[#F87171]">
+                  {approveError}
+                </div>
               )}
-            </button>
+            </div>
           </div>
         </div>
       </div>

@@ -499,8 +499,7 @@ export const FALLBACK_CAMPAIGNS: CampaignDetail[] = [
 export function getPublicCreators(agencyId?: string | null): CreatorProfile[] {
   const source = MOCK_CREATORS.length > 0 ? MOCK_CREATORS : VOLTZ_CREATORS;
   if (!agencyId) return source;
-  const scoped = source.filter((c) => c.agencyId === agencyId);
-  return scoped.length > 0 ? scoped : source;
+  return source.filter((c) => c.agencyId === agencyId);
 }
 
 export function getAllFallbackCampaigns(): CampaignDetail[] {
@@ -514,6 +513,10 @@ export function getAllFallbackCampaigns(): CampaignDetail[] {
       creator: cc.creator ?? byId.get(cc.creatorId),
     })),
   }));
+}
+
+export function getFallbackCampaignsByAgency(agencyId: string): CampaignDetail[] {
+  return getAllFallbackCampaigns().filter((c) => c.agencyId === agencyId);
 }
 
 export function resolveCampaignClient(slugOrId?: string | null): CampaignDetail {
