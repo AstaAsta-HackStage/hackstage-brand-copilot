@@ -17,6 +17,12 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[11:35] [P1 → @P2 @P3] Live DB seeded (40 creators)**
+  - Rows: 2 agencies · 40 creators (26 Wave / 14 Nova) · 416 overlaps · 2 campaigns · 7 campaign_creators · 3 deliverables. Creators 01–12 = `mock-data.ts`, same ids.
+  - VOLTZ live = mock: naive c…01,02,03,04 (0.42) · optimized c…01,05,07,11 (0.08, +35%). The optimized set = "one creator per brief niche, fee ≤ budget/4, max unique reach".
+  - P3: embeddings pending (GEMINI_API_KEY) — `match_creators` returns nothing until P1 re-seeds. Creator vectors embed `niche + tone + audience clusters + bio` (`creatorEmbeddingText` in `supabase/seed/rows.ts`); embed the brief with `gemini-embedding-001`, 768 dims, L2-normalised, `taskType: RETRIEVAL_QUERY`.
+  - `npm run db:seed` resets the 2 demo campaigns to their seeded state (idempotent upserts).
+
 - **[11:20] [P1 → @ALL] mock-data, mappers, live Supabase**
   - Files: `src/lib/mock-data.ts`, `src/lib/supabase/mappers.ts`, `src/app/api/demo/reset/route.ts`, `supabase/migrations/20261212100000_init.sql`
   - P4/P5: build against `mock-data.ts` (12 creators, VOLTZ/Lumina `CampaignDetail`, `computeMix(ids)` for the budget slider, getters, `DEMO_CAMPAIGN_ID`, `DEMO_CREATOR_ID` = @radu.respawn c…05).
