@@ -205,31 +205,51 @@ export async function loadVideoBuffer(
     return null;
   }
 
-  const response = await fetch(videoUrl, {
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!response.ok) {
-    return null;
-  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch(videoUrl, {
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (!response.ok) {
+        if (attempt === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          continue;
+        }
+        return null;
+      }
 
-  const contentLength = Number(response.headers.get("content-length") ?? "0");
-  if (Number.isFinite(contentLength) && contentLength > MAX_VIDEO_BYTES) {
-    throw new PayloadTooLargeError("Video exceeds 30 MB limit");
-  }
+      const contentLength = Number(response.headers.get("content-length") ?? "0");
+      if (Number.isFinite(contentLength) && contentLength > MAX_VIDEO_BYTES) {
+        throw new PayloadTooLargeError("Video exceeds 30 MB limit");
+      }
 
-  const arrayBuffer = await response.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
-  if (buffer.byteLength === 0) {
-    return null;
-  }
-  if (buffer.byteLength > MAX_VIDEO_BYTES) {
-    throw new PayloadTooLargeError("Video exceeds 30 MB limit");
-  }
+      const arrayBuffer = await response.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+      if (buffer.byteLength === 0) {
+        if (attempt === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          continue;
+        }
+        return null;
+      }
+      if (buffer.byteLength > MAX_VIDEO_BYTES) {
+        throw new PayloadTooLargeError("Video exceeds 30 MB limit");
+      }
 
-  return {
-    buffer,
-    mimeType: detectVideoMimeType(response.headers.get("content-type"), videoUrl),
-  };
+      return {
+        buffer,
+        mimeType: detectVideoMimeType(response.headers.get("content-type"), videoUrl),
+      };
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) throw err;
+      if (attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        continue;
+      }
+      return null;
+    }
+  }
+  return null;
 }
 
 function buildAuditPrompt(brief: BriefExtracted): string {
@@ -247,24 +267,21 @@ function buildAuditPrompt(brief: BriefExtracted): string {
     "Analizează videoclipul cadru cu cadru și audio și verifică riguros:",
     "1) ANPC / CNA: există marcaj vizual clar (#ad, #parteneriat, #publicitate, Paid Partnership) pe ecran sau mențiune verbală explicită de parteneriat plătit în primele secunde? Setează anpcCompliant=false și adaugă marker category='anpc' severity='fail' DOAR dacă lipsește.",
     `2) Concurenți: verifică atât brandurile din lista de concurenți, cât și ORICE alt produs/doză/sticlă rivală (ex. BlitzVolt, Thunder Rush, RedPeak) care NU este produsul oficial al clientului (${brandAliases}). Dacă apare un produs rival, adaugă-l în competitorsDetected cu marker category='competitor' severity='fail' și timestampSec exact. Dacă nu apare niciun rival, competitorsDetected=[] și adaugă un marker category='competitor' severity='pass'.`,
-    "3) Brief: marchează 'pass' dacă produsul oficial al clientului este prezentat pozitiv fără a încălca forbiddenTopics. Pentru un clip scurt (<15s), dacă lipsește doar un disclaimer secundar (ex. 18+ sau formulare exactă), pune cel mult severity='warning' (NU 'fail') ca clipurile curate ANPC să rămână valide.",
+    "3) Brief: marchează un marker category='brief' cu severity='pass' dacă produsul oficial al clientului este prezentat pozitiv fără a încălca forbiddenTopics. IMPORTANT: cerințele care țin de descrierea/caption-ul postării TikTok/Reels (ex: mențiunea „in caption”, hashtaguri de descriere precum #VOLTZZero în caption sau disclaimerul scris de consum responsabil 18+ din descriere) NU pot fi verificate într-un fișier video .mp4/.mov brut și NU trebuie să scadă statusul sau scorul sub 'pass' — nu genera markere cu severity='warning' sau 'fail' pentru elemente de caption! Dacă clipul are ANPC valid, zero concurenți și respectă brief-ul video, setează overallStatus='pass' și briefScore între 92 și 100 (poți aminti opțional detaliile de caption în fixSuggestion al markerului 'pass').",
     "Returnează timestampSec ca număr real în secunde (ex: 7), label concis în română și fixSuggestion concret.",
   ].join("\n");
 }
 
 function buildAuditThinkingConfig(model: string): ThinkingConfig | undefined {
-  if (model.includes("gemini-4-neon")) {
-    return { thinkingLevel: ThinkingLevel.MEDIUM };
-  }
-  if (model.includes("gemini-4-hydrogen")) {
+  if (model.includes("gemini-4")) {
     return { thinkingLevel: ThinkingLevel.LOW };
   }
   return undefined;
 }
 
 function getAuditTimeoutMs(model: string): number {
-  if (model.includes("neon")) return 26_000;
-  if (model.includes("hydrogen")) return 16_000;
+  if (model.includes("neon")) return 24_000;
+  if (model.includes("hydrogen")) return 18_000;
   return 10_000;
 }
 
