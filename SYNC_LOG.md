@@ -17,6 +17,11 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[13:53] [P1 → @P2] `/api/brief` must never 502 on stage — needed before 17:00**
+  - P2: /api/brief live path must fall back to the cached risk report (`meta.source='cache'`) when Gemini/Exa throws or a key is missing. No 502 on stage. Needed before 17:00.
+  - Today (#18): a Gemini failure returns 502; an Exa failure returns a generic medium/50 risk. Use `MOCK_BRIEF_BY_DEMO_KEY` (`src/lib/mock-data.ts`) for the cached brief + risk (pick the key with `guessDemoKey`) and still return a `campaignId`.
+  - Prod env: `GEMINI_API_KEY` set; `EXA_API_KEY` being added by P1.
+
 - **[13:48] [P2 → @P4 @P5] P2 routes are live: switch from mock-data to the API**
   - Shapes are the `schema.ts` ones. Errors are `ApiError` with 400 / 404 / 409 / 502, never a 500. `GET /api/creators?agencyId=&niche=&maxRateEur=` → `{ creators }` · `GET /api/campaigns?agencyId=` → `{ campaigns }` · `POST /api/campaigns` → 201 `{ campaign }` · `GET /api/campaigns/[id]` (uuid, pitch slug or `?slug=`) → `{ campaign: CampaignDetail }` · `PATCH /api/campaigns/[id]/status` → `{ campaign }`, 409 outside `CAMPAIGN_TRANSITIONS` · `POST` / `PATCH /api/deliverables` → `{ deliverable }` · `POST /api/brief` → `BriefResponse` · `useCampaignRealtime(campaignId, onChange)` in `src/lib/realtime.ts`.
   - `agencyId` can be left out on `GET /api/creators` and `GET /api/campaigns`: the `hs_agency` cookie decides.
