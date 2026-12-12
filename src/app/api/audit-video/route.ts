@@ -88,7 +88,7 @@ async function persistAuditResult(
         status: "ai_checked",
       })
       .eq("id", deliverableId)
-      .eq("status", "uploaded")
+      .in("status", ["uploaded", "ai_checked", "revision_requested"])
       .select("id")
       .maybeSingle();
     return !error && Boolean(data);
