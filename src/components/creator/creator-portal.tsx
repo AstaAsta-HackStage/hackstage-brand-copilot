@@ -2,6 +2,9 @@
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
+import { useCampaignRealtime } from "@/lib/realtime";
 import { display, initials } from "@/components/agency/labels";
 import { cn, formatCompact } from "@/lib/utils";
 import type { CampaignCreator, CampaignDetail, DeliverableItem } from "@/types/schema";
@@ -15,6 +18,7 @@ const TAB_LABEL: Record<(typeof TABS)[number], string> = { offer: "Ofertă", ide
 export function CreatorPortal({ campaign, offer, previous }: { campaign: CampaignDetail; offer: CampaignCreator; previous?: DeliverableItem }) {
   const [tab, setTab] = useQueryState("tab", parseAsStringLiteral(TABS).withDefault("offer"));
   const creator = offer.creator;
+  useLiveRefresh(campaign.id, offer.creatorId);
   const next =
     tab === "offer" && canFilm(campaign)
       ? { to: "ideas" as const, label: "Vezi cele 3 idei" }
@@ -104,4 +108,21 @@ export function CreatorPortal({ campaign, offer, previous }: { campaign: Campaig
       </section>
     </div>
   );
+}
+
+/**
+ * Live status for the creator: when the brand approves the campaign or the agency / brand decides on this
+ * creator's clip, re-read the page's server data (debounced, one refresh per burst of changes).
+ */
+function useLiveRefresh(campaignId: string, creatorId: string) {
+  const router = useRouter();
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+  useCampaignRealtime(campaignId, (change) => {
+    if (change.type === "deliverable" && change.event !== "DELETE" && change.data.creatorId !== creatorId) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => router.refresh(), 400);
+  });
 }
