@@ -65,7 +65,7 @@ export function EditorialMarquee({
     <div className="flex shrink-0 items-center gap-6 pr-6">
       {items.map((text, idx) => (
         <div key={`${keyPrefix}-${idx}`} className="flex items-center gap-6 whitespace-nowrap">
-          <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-white/65">
+          <span className="font-mono text-xs uppercase tracking-[0.08em] text-white/65">
             {text}
           </span>
           <span aria-hidden="true" className="text-xs text-white/30">

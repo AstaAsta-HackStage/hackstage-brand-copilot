@@ -8,6 +8,8 @@
  *   ShellTopbar themes --brand on the server from it, this <style> re-applies it when ?agency overrides.
  * - Hidden on /pitch/* so the brand Magic Link feels bespoke (DESIGN.md §1).
  * - Mobile (390px): role pills are icon-only, labels from `sm` up; Demo Safe label from `sm` up.
+ * - A11y: every control is a ≥44×44 hit area (h-11/min-w-11/size-11); small visuals (36px pills, 24px circles,
+ *   8px reset dot) sit inside as spans so the look is unchanged. No text below 12px.
  */
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -98,13 +100,13 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
       <style>{agencyThemeCss(agency)}</style>
 
       {/* Agency switcher — native select overlaid for a11y + native mobile picker */}
-      <div className="relative inline-flex h-9 min-w-0 max-w-full items-center gap-2 justify-self-start rounded-full px-1.5 transition-colors hover:bg-white/[0.06] focus-within:ring-2 focus-within:ring-brand/40 sm:px-2">
+      <div className="relative inline-flex h-11 min-w-11 max-w-full items-center gap-2 justify-self-start rounded-full px-1.5 transition-colors hover:bg-white/[0.06] focus-within:ring-2 focus-within:ring-brand/40 sm:px-2">
         <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: "var(--agency-accent)" }} />
         <span className="truncate text-[13px] font-medium tracking-[-0.02em] sm:text-sm">{agency.name}</span>
         <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-white/50" />
         <select
           aria-label="Agenție activă"
-          className="absolute inset-0 cursor-pointer appearance-none bg-surface-2 text-white opacity-0"
+          className="absolute inset-0 cursor-pointer appearance-none bg-surface-2 text-white opacity-0 focus-visible:outline-none"
           value={agency.slug}
           onChange={(e) => switchAgency(e.target.value)}
         >
@@ -117,7 +119,8 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
       </div>
 
       {/* Role switcher */}
-      <nav aria-label="Rol" className="flex shrink-0 items-center gap-0.5 rounded-full border border-hairline bg-surface-2 p-1">
+      {/* Links are the 44px-tall hit areas (px-1 only: they fill the group's height); the 36px pill is the inner span */}
+      <nav aria-label="Rol" className="flex shrink-0 items-center gap-0.5 rounded-full border border-hairline bg-surface-2 px-1">
         {ROLES.map(({ role, label, icon: Icon }) => {
           const active = activeRole === role;
           return (
@@ -127,24 +130,28 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
               aria-current={active ? "page" : undefined}
               aria-label={label}
               title={label}
-              className={cn(
-                "inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-2.5 text-[13px] transition-colors sm:px-3.5",
-                active
-                  ? "bg-white font-medium text-black"
-                  : "text-white/55 hover:text-white",
-              )}
+              className="group inline-flex h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-none"
             >
-              <Icon aria-hidden className={cn("size-4 shrink-0", active && "text-brand")} />
-              <span className="hidden sm:inline">{label}</span>
+              <span
+                className={cn(
+                  "inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full px-2.5 text-[13px] transition-colors group-focus-visible:ring-2 group-focus-visible:ring-brand/40 sm:px-3.5",
+                  active
+                    ? "bg-white font-medium text-black"
+                    : "text-white/55 group-hover:text-white",
+                )}
+              >
+                <Icon aria-hidden className={cn("size-4 shrink-0", active && "text-brand")} />
+                <span className="hidden sm:inline">{label}</span>
+              </span>
             </Link>
           );
         })}
       </nav>
 
-      {/* Context + demo controls */}
-      <div className="flex shrink-0 items-center gap-1.5 justify-self-end sm:min-w-0 sm:gap-3">
+      {/* Context + demo controls. -mr-2.5: the 44px reset hit area eats into the bar padding so the dot keeps its old spot. */}
+      <div className="-mr-2.5 flex shrink-0 items-center gap-0 justify-self-end sm:min-w-0 sm:gap-3">
         {campaign && (
-          <span className="hidden max-w-[12rem] truncate font-mono text-[11px] tracking-[0.04em] text-white/50 uppercase tabular-nums lg:inline">
+          <span className="hidden max-w-[12rem] truncate font-mono text-xs tracking-[0.04em] text-white/50 uppercase tabular-nums lg:inline">
             {campaign.brandName}
           </span>
         )}
@@ -155,7 +162,7 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
           aria-label="Demo Safe Mode"
           title="Demo Safe Mode — AI routes answer from cache"
           onClick={toggleDemoSafe}
-          className="inline-flex h-9 items-center gap-2 rounded-full px-1 font-mono text-[11px] tracking-[0.04em] text-white/55 uppercase transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+          className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-full px-1 font-mono text-xs tracking-[0.04em] text-white/55 uppercase transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
         >
           <span
             aria-hidden
@@ -173,18 +180,20 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
           </span>
           <span className={cn("hidden sm:inline", demoSafe && "text-white")}>Demo Safe</span>
         </button>
-        {/* Hidden-in-plain-sight reset: 8px dot (24px hit area) → inline "Reset demo? ✓ ✕" */}
+        {/* Hidden-in-plain-sight reset: 8px dot (44px hit area) → inline "Reset demo? ✓ ✕" (44px each, 24px visual circle) */}
         {confirmReset ? (
-          <span role="group" aria-label="Confirm demo reset" className="inline-flex items-center gap-0.5 text-xs">
+          <span role="group" aria-label="Confirm demo reset" className="inline-flex items-center text-xs">
             <span className="hidden pr-1 text-white/55 min-[400px]:inline">Reset demo?</span>
             <button
               type="button"
               aria-label="Confirm reset"
               title="Reset demo"
               onClick={resetDemo}
-              className="inline-flex size-6 items-center justify-center rounded-full text-white hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+              className="group inline-flex size-11 shrink-0 items-center justify-center rounded-full text-white focus-visible:outline-none"
             >
-              <Check aria-hidden className="size-3.5" />
+              <span className="inline-flex size-6 items-center justify-center rounded-full transition-colors group-hover:bg-white/10 group-focus-visible:ring-2 group-focus-visible:ring-brand/40">
+                <Check aria-hidden className="size-3.5" />
+              </span>
             </button>
             <button
               type="button"
@@ -192,9 +201,11 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
               title="Cancel"
               autoFocus
               onClick={() => setConfirmReset(false)}
-              className="inline-flex size-6 items-center justify-center rounded-full text-white/55 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+              className="group inline-flex size-11 shrink-0 items-center justify-center rounded-full text-white/55 focus-visible:outline-none"
             >
-              <X aria-hidden className="size-3.5" />
+              <span className="inline-flex size-6 items-center justify-center rounded-full transition-colors group-hover:bg-white/10 group-focus-visible:ring-2 group-focus-visible:ring-brand/40">
+                <X aria-hidden className="size-3.5" />
+              </span>
             </button>
           </span>
         ) : (
@@ -203,9 +214,11 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
             aria-label="Reset demo"
             title="Reset demo"
             onClick={() => setConfirmReset(true)}
-            className="group inline-flex size-6 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+            className="group inline-flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-none"
           >
-            <span className="size-2 rounded-full bg-white/20 transition-colors group-hover:bg-white/50" />
+            <span className="inline-flex size-6 items-center justify-center rounded-full group-focus-visible:ring-2 group-focus-visible:ring-brand/40">
+              <span className="size-2 rounded-full bg-white/20 transition-colors group-hover:bg-white/50" />
+            </span>
           </button>
         )}
       </div>

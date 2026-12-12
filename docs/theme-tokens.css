@@ -68,12 +68,10 @@
   --color-destructive-line: var(--destructive-line);
   --color-warning-soft: var(--warning-soft);
   --color-warning-line: var(--warning-line);
-  --font-display: var(--font-cormorant), Georgia, serif;   /* Pitch (P5) */
-  --font-heading: var(--font-space-grotesk), system-ui, sans-serif;
-  --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-mono: var(--font-space-mono), ui-monospace, monospace;
+  --font-sans: var(--font-ls), ui-sans-serif, system-ui, sans-serif;     /* Manrope */
+  --font-display: var(--font-ls), ui-sans-serif, system-ui, sans-serif;  /* Manrope */
+  --font-mono: var(--font-ls-mono), ui-monospace, monospace;             /* IBM Plex Mono */
 }
 
-/* Fonturi (layout.tsx, P1): Cormorant_Garamond 400/500/600 (--font-cormorant),
-   Space_Grotesk 500/600/700 (--font-space-grotesk), Inter 400/500/600 (--font-inter),
-   Space_Mono 400/700 (--font-space-mono). Cifre: tabular-nums pe slider/KPI/timestamp. */
+/* Fonturi (DESIGN.md v2 §3, next/font/google): Manrope 400–700 (--font-ls, display + UI),
+   IBM Plex Mono 400/500 (--font-ls-mono, etichete, cifre). Cifre: tabular-nums pe slider/KPI/timestamp. */
