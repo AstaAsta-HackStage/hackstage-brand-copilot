@@ -49,7 +49,7 @@ export function BrandSafetyProof({
       <div className="mx-auto max-w-6xl px-4 sm:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+            <span className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
               Siguranță &amp; Conformitate • {brandName}
             </span>
             <h2 className="mt-2 text-[clamp(30px,3.6vw,48px)] font-medium leading-[0.98] tracking-[-0.04em]">
@@ -58,7 +58,7 @@ export function BrandSafetyProof({
           </div>
 
           <div className="flex flex-col items-start gap-2 sm:items-end">
-            <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+            <span className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
               Brand Safety ……… (04)
             </span>
             <div className="flex items-center gap-2.5 rounded-full border border-[#16A34A]/30 bg-[#16A34A]/15 px-4 py-1.5">
@@ -76,7 +76,7 @@ export function BrandSafetyProof({
           {/* Pillar 01: Audited Creators */}
           <div className="flex flex-col justify-between rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-7">
             <div>
-              <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+              <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                 (01) • Audit Creatori
               </div>
               <div className="mt-3 text-4xl font-medium tabular-nums tracking-[-0.03em] text-white">
@@ -92,7 +92,7 @@ export function BrandSafetyProof({
                 return (
                   <span
                     key={cc.id}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#15161C] px-2.5 py-1 font-mono text-[11px] text-white/80"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#15161C] px-2.5 py-1 font-mono text-xs text-white/80"
                   >
                     <span>{c.handle}</span>
                     <span className="font-semibold tabular-nums text-[#4ADE80]">
@@ -107,7 +107,7 @@ export function BrandSafetyProof({
           {/* Pillar 02: ANPC Pre-Check */}
           <div className="flex flex-col justify-between rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-7">
             <div>
-              <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+              <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                 (02) • Pre-Check ANPC
               </div>
               <div
@@ -125,7 +125,7 @@ export function BrandSafetyProof({
                 (tag) => (
                   <span
                     key={tag}
-                    className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/15 px-2.5 py-1 font-mono text-[11px] text-[#4ADE80]"
+                    className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/15 px-2.5 py-1 font-mono text-xs text-[#4ADE80]"
                   >
                     ✓ {tag}
                   </span>
@@ -137,7 +137,7 @@ export function BrandSafetyProof({
           {/* Pillar 03: Competitors Blocked */}
           <div className="flex flex-col justify-between rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-7">
             <div>
-              <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+              <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                 (03) • Concurență Blocată
               </div>
               <div className="mt-3 text-4xl font-medium tabular-nums tracking-[-0.03em] text-white">
@@ -152,13 +152,13 @@ export function BrandSafetyProof({
                 competitors.map((comp) => (
                   <span
                     key={comp}
-                    className="rounded-full border border-[#DC2626]/30 bg-[#DC2626]/15 px-2.5 py-1 font-mono text-[11px] text-[#F87171]"
+                    className="rounded-full border border-[#DC2626]/30 bg-[#DC2626]/15 px-2.5 py-1 font-mono text-xs text-[#F87171]"
                   >
                     ✕ {comp}
                   </span>
                 ))
               ) : (
-                <span className="rounded-full bg-[#15161C] px-2.5 py-1 font-mono text-[11px] text-white/70">
+                <span className="rounded-full bg-[#15161C] px-2.5 py-1 font-mono text-xs text-white/70">
                   0 rivali în cadru
                 </span>
               )}
