@@ -34,8 +34,10 @@
 - Need a contract change? Ask P1 — `schema.ts` is frozen after 10:45.
 
 ## Workflow
-- Branch `feat/pN-<topic>` → PR to `main`. P1 merges every 2h (13:00, 15:00, 17:00…).
+- One branch per role: `P1` … `P6`. Work on your own branch, open a PR into `main`. P1 merges every 2h (13:00, 15:00, 17:00…).
+- Stay current: `git checkout PN && git pull origin main` after every merge round.
 - Before pushing: `npm run typecheck`.
+- Supabase is live; the migration is applied; `schema.ts` is frozen — ask P1 for changes.
 - Additive contracts first: when adding fields to `src/types/schema.ts` or `/api/*` payloads, prefer optional fields (`field?: type`) so teammates are never broken mid-sprint.
 - Cross-agent sync (`@SYNC_LOG.md`): whenever modifying `src/types/schema.ts`, `/api/*` payload shapes, or `DESIGN.md`, append a 1-line tagged note in `SYNC_LOG.md` (`[HH:MM] [PN → @PX] ...`).
 - After every `git pull origin main`, read `@SYNC_LOG.md` and run `npm run typecheck` to reconcile cross-role updates cleanly.
