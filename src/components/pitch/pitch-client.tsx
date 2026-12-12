@@ -6,7 +6,7 @@ import { parseAsInteger, parseAsStringLiteral, useQueryState } from "nuqs";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { ArrowLeft, CheckCircle2, Film, Layers } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Film, Layers, RotateCw } from "lucide-react";
 import type { CampaignDetail, CampaignStatus } from "@/types/schema";
 import { ROUTES } from "@/lib/routes";
 import {
@@ -31,10 +31,11 @@ interface PitchClientProps {
 }
 
 const TABS = ["proposal", "deliverables"] as const;
+const RETRY_DELAYS_MS = [400, 900] as const;
 
 export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
   const [campaign, setCampaign] = useState<CampaignDetail | null>(() => findCampaignClient(slug));
-  const [loadState, setLoadState] = useState<"ready" | "loading" | "not_found">(() =>
+  const [loadState, setLoadState] = useState<"ready" | "loading" | "not_found" | "error">(() =>
     findCampaignClient(slug) ? "ready" : "loading",
   );
   const [statusOverride, setStatusOverride] = useState<CampaignStatus | null>(null);
@@ -53,35 +54,56 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
     parseAsInteger.withDefault(campaign?.budgetEur || 15000),
   );
 
-  const fetchLiveCampaign = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/campaigns/${encodeURIComponent(slug)}?slug=${encodeURIComponent(slug)}`);
-      if (!res.ok) {
-        if (!findCampaignClient(slug)) setLoadState("not_found");
-        return;
+  const fetchLiveCampaign = useCallback(
+    async (signal?: AbortSignal) => {
+      const hasLocalFallback = Boolean(findCampaignClient(slug));
+      const url = `/api/campaigns/${encodeURIComponent(slug)}?slug=${encodeURIComponent(slug)}`;
+
+      for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+        if (signal?.aborted) return;
+        try {
+          const res = await fetch(url, { signal });
+          if (res.status === 404) {
+            if (!hasLocalFallback && !signal?.aborted) {
+              setLoadState("not_found");
+            }
+            return;
+          }
+          if (res.ok) {
+            const json = (await res.json()) as { campaign?: CampaignDetail };
+            if (json.campaign && !signal?.aborted) {
+              setCampaign(json.campaign);
+              setLoadState("ready");
+              return;
+            }
+          }
+        } catch (err) {
+          if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+            return;
+          }
+        }
+
+        const delayMs = RETRY_DELAYS_MS[attempt];
+        if (delayMs !== undefined && !signal?.aborted) {
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+        }
       }
-      const json = (await res.json()) as { campaign?: CampaignDetail };
-      if (json.campaign) {
-        setCampaign(json.campaign);
-        setLoadState("ready");
-      } else if (!findCampaignClient(slug)) {
-        setLoadState("not_found");
+
+      if (!hasLocalFallback && !signal?.aborted) {
+        setLoadState("error");
       }
-    } catch {
-      if (!findCampaignClient(slug)) {
-        setLoadState("not_found");
-      }
-    }
-  }, [slug]);
+    },
+    [slug],
+  );
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     const init = async () => {
-      if (active) await fetchLiveCampaign();
+      await fetchLiveCampaign(controller.signal);
     };
-    init();
+    void init();
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [fetchLiveCampaign]);
 
@@ -144,6 +166,44 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
       return (
         <div className="flex min-h-screen items-center justify-center bg-black font-mono text-xs text-white/60">
           Se încarcă propunerea interactivă...
+        </div>
+      );
+    }
+
+    if (loadState === "error") {
+      return (
+        <div className="flex min-h-screen items-center justify-center bg-black px-4 text-white">
+          <div className="w-full max-w-md rounded-[28px] border border-white/[0.08] bg-[#0B0C10] p-8 text-center">
+            <div className="font-mono text-xs uppercase tracking-[0.06em] text-white/50">
+              Eroare temporară de încărcare
+            </div>
+            <h1 className="mt-3 text-3xl font-medium tracking-[-0.03em] text-white">
+              Nu am putut încărca propunerea
+            </h1>
+            <p className="mt-2.5 text-sm leading-relaxed text-white/65">
+              Conexiunea sau serverul nu au răspuns la timp. Reîncearcă în câteva secunde.
+            </p>
+            <div className="mt-7 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setLoadState("loading");
+                  void fetchLiveCampaign();
+                }}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-medium text-black transition-opacity hover:opacity-90"
+              >
+                <RotateCw className="size-4" />
+                <span>Reîncearcă</span>
+              </button>
+              <Link
+                href={ROUTES.brand}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/10 bg-[#15161C] px-5 py-2.5 font-mono text-xs text-white transition-colors hover:bg-white hover:text-black"
+              >
+                <ArrowLeft className="size-4" />
+                <span>Portal Client</span>
+              </Link>
+            </div>
+          </div>
         </div>
       );
     }
