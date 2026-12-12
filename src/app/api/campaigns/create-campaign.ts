@@ -1,6 +1,7 @@
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { fromCreateCampaignRequest, toCampaign, type CampaignRow } from "@/lib/supabase/mappers";
 import type { Campaign, CreateCampaignRequest } from "@/types/schema";
+import { dbDeadline } from "./db-deadline";
 
 const PG_UNIQUE_VIOLATION = "23505";
 const PG_FOREIGN_KEY_VIOLATION = "23503";
@@ -21,6 +22,7 @@ export async function createCampaign(req: CreateCampaignRequest): Promise<Campai
       .from("campaigns")
       .insert({ ...fromCreateCampaignRequest(req), pitch_slug: pitchSlug(req.brandName) })
       .select("*")
+      .abortSignal(dbDeadline())
       .single();
 
     if (error?.code === PG_UNIQUE_VIOLATION) continue;
