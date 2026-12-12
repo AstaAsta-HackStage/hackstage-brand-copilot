@@ -1,0 +1,294 @@
+"use client";
+
+import { useRef, useState } from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
+import type { AgencyTenant, CampaignDetail } from "@/types/schema";
+import { AI_LABEL } from "@/types/schema";
+import type { BudgetSimulation } from "./pitch-fallback-data";
+
+gsap.registerPlugin(useGSAP);
+
+interface PitchHeroProps {
+  campaign: CampaignDetail;
+  agency: AgencyTenant;
+  simulation: BudgetSimulation;
+  soundEnabled?: boolean;
+  onJumpToBudget?: () => void;
+}
+
+const HOTSPOTS = [
+  {
+    id: "anpc",
+    x: "66%",
+    y: "26%",
+    label: "Pre-Check ANPC & Concurență",
+    detail: "Fiecare clip trece prin audit video automat pentru marcaj #ad și excluderea brandurilor rivale.",
+  },
+  {
+    id: "reach",
+    x: "56%",
+    y: "50%",
+    label: "Audiență unică fără dubluri",
+    detail: "Optimizare matematică pe nișe complementare (Muzică, Gaming, Fitness, Street) ca să nu plătești aceiași fani.",
+  },
+  {
+    id: "safety",
+    x: "52%",
+    y: "76%",
+    label: "Brand-Safety Creatori",
+    detail: "Fiecare creator din mix este auditat pe istoricul de postări pentru aliniere de ton și zero riscuri de imagine.",
+  },
+];
+
+function formatCompact(num: number): string {
+  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(2)}M`;
+  if (num >= 1_000) return `${Math.round(num / 1_000)}K`;
+  return String(num);
+}
+
+export function playSoftClickTone() {
+  if (typeof window === "undefined") return;
+  try {
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(520, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(320, ctx.currentTime + 0.06);
+    gain.gain.setValueAtTime(0.035, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.065);
+  } catch {
+    // Ignore autoplay restrictions
+  }
+}
+
+export function PitchHero({
+  campaign,
+  agency,
+  simulation,
+  soundEnabled = false,
+  onJumpToBudget,
+}: PitchHeroProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [activeSpot, setActiveSpot] = useState(HOTSPOTS[1]);
+
+  const isLumina =
+    campaign.pitchSlug?.includes("lumina") ||
+    campaign.brandName.toLowerCase().includes("lumina");
+  const heroImageSrc = isLumina ? "/assets/lumina-hero.jpg" : "/assets/voltz-hero.jpg";
+
+  useGSAP(
+    () => {
+      if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        return;
+      }
+      gsap.from(".hero-stagger", {
+        y: 16,
+        opacity: 0,
+        duration: 0.7,
+        stagger: 0.07,
+        ease: "power3.out",
+        clearProps: "transform",
+      });
+
+      const handleMove = (e: PointerEvent) => {
+        const el = containerRef.current;
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
+        const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
+        gsap.to(".hero-layer-back", { x: nx * -12, y: ny * -8, duration: 0.6, ease: "power2.out" });
+        gsap.to(".hero-layer-front", { x: nx * 14, y: ny * 10, duration: 0.6, ease: "power2.out" });
+      };
+
+      const node = containerRef.current;
+      node?.addEventListener("pointermove", handleMove);
+      return () => node?.removeEventListener("pointermove", handleMove);
+    },
+    { scope: containerRef },
+  );
+
+  const brief = campaign.brief;
+  const selectedPool =
+    simulation.selectedCreatorIds.length > 0
+      ? campaign.creators.filter((cc) => simulation.selectedCreatorIds.includes(cc.creatorId))
+      : campaign.creators;
+  const scoredPool = (selectedPool.length > 0 ? selectedPool : campaign.creators).filter(
+    (cc) => cc.creator,
+  );
+  const safetyScore =
+    scoredPool.length > 0
+      ? Math.round(
+          scoredPool.reduce((sum, cc) => sum + (cc.creator?.brandSafetyScore ?? 96), 0) /
+            scoredPool.length,
+        )
+      : 96;
+
+  return (
+    <section
+      id="pitch-hero"
+      ref={containerRef}
+      className="relative overflow-hidden bg-[#070B14] text-[#F4EFE6] print:break-inside-avoid"
+    >
+      {/* Subtle SVG film-grain texture binding photography + typography */}
+      <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.03]">
+        <filter id="pitch-grain">
+          <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="3" stitchTiles="stitch" />
+        </filter>
+        <rect width="100%" height="100%" filter="url(#pitch-grain)" />
+      </svg>
+
+      {/* Architectural vertical hairlines */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 mx-auto grid max-w-6xl grid-cols-5 px-4 sm:px-8"
+      >
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className="border-r border-[#F4EFE6]/[0.05] first:border-l" />
+        ))}
+      </div>
+
+      <div className="relative mx-auto max-w-6xl px-4 pb-12 pt-10 sm:px-8 sm:pt-14">
+        {/* 2-Column Editorial Hero + Interactive Product Stage */}
+        <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
+          <div className="min-w-0 lg:col-span-6">
+            <p className="hero-stagger mb-3 text-sm text-[#C6A87D]">
+              Propunere de campanie {agency.name} pentru {campaign.brandName}
+            </p>
+            <h1 className="hero-stagger break-words font-serif text-[2.15rem] font-medium leading-[1.04] tracking-tight text-[#F4EFE6] sm:text-5xl lg:text-6xl">
+              {campaign.brandName}: audiență reală fără suprapuneri plătite dublu.
+            </h1>
+            <p className="hero-stagger mt-5 max-w-xl text-base leading-relaxed text-[#9BA3B4] sm:text-lg">
+              {brief?.objective ??
+                "Selecție optimizată matematic pentru a atinge cât mai mulți spectatori unici din bugetul campaniei."}
+            </p>
+
+            <div className="hero-stagger mt-8 flex flex-wrap items-center gap-5">
+              <button
+                type="button"
+                onClick={() => {
+                  if (soundEnabled) playSoftClickTone();
+                  onJumpToBudget?.();
+                }}
+                className="inline-flex min-h-11 items-center gap-2 rounded-[2px] bg-[#F4EFE6] px-6 py-3 text-xs font-semibold uppercase tracking-[0.08em] text-[#070B14] transition-opacity hover:opacity-90"
+              >
+                Simulează bugetul live
+              </button>
+              <span className="font-mono text-xs tabular-nums text-[#D4A36A]">
+                +{simulation.efficiencyGainPct}% reach unic față de selecția standard
+              </span>
+            </div>
+          </div>
+
+          {/* 2.5D Layered Bespoke Studio Visual + Grounded Hotspots */}
+          <div className="hero-stagger min-w-0 lg:col-span-6">
+            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14]">
+              <img
+                src={heroImageSrc}
+                alt={`${campaign.brandName} studio key visual`}
+                className="hero-layer-back absolute inset-[-3%] h-[106%] w-[106%] object-cover object-center opacity-95"
+              />
+
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070B14] via-[#070B14]/25 to-transparent"
+              />
+
+              <svg
+                viewBox="0 0 360 225"
+                className="hero-layer-front pointer-events-none relative h-full w-full opacity-45"
+                aria-hidden="true"
+              >
+                <circle cx="215" cy="112" r="84" fill="none" stroke="rgba(198,168,125,0.28)" strokeDasharray="3 5" />
+              </svg>
+
+              {/* Subtle Art. 9.2 EU AI Act credit */}
+              <div className="absolute right-3 top-3 rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14]/75 px-2 py-0.5 font-mono text-[10px] text-[#9BA3B4] backdrop-blur-sm">
+                {AI_LABEL}
+              </div>
+
+              {/* Grounded pulsing hotspots on the product */}
+              {HOTSPOTS.map((spot) => {
+                const isActive = activeSpot.id === spot.id;
+                return (
+                  <button
+                    key={spot.id}
+                    type="button"
+                    onClick={() => {
+                      if (soundEnabled) playSoftClickTone();
+                      setActiveSpot(spot);
+                    }}
+                    style={{ left: spot.x, top: spot.y }}
+                    aria-label={spot.label}
+                    className="group absolute -translate-x-1/2 -translate-y-1/2 p-2"
+                  >
+                    <span
+                      className={`block size-3.5 rounded-full border transition-transform ${
+                        isActive
+                          ? "scale-125 border-[#F4EFE6] bg-[#C6A87D] shadow-[0_0_0_6px_rgba(198,168,125,0.24)]"
+                          : "border-[#F4EFE6]/80 bg-[#070B14]/80 group-hover:scale-110"
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+
+              {/* Floating active callout anchored clean at bottom-left */}
+              <div className="absolute inset-x-3.5 bottom-3.5 rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14]/90 px-3.5 py-2.5 backdrop-blur-sm">
+                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#C6A87D]">
+                  {activeSpot.label}
+                </div>
+                <p className="mt-0.5 text-xs leading-snug text-[#F4EFE6]/90">
+                  {activeSpot.detail}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Solenne 1px Hairline KPI Strip */}
+        <div className="hero-stagger mt-12 grid grid-cols-2 border-y border-[#F4EFE6]/15 sm:grid-cols-4">
+          <div className="border-b border-r border-[#F4EFE6]/15 py-5 pr-4 sm:border-b-0">
+            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9BA3B4]">
+              Reach Unic Estimat
+            </div>
+            <div className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-[#F4EFE6] sm:text-4xl">
+              {formatCompact(simulation.optimizedUniqueReach)}
+            </div>
+          </div>
+          <div className="border-b border-[#F4EFE6]/15 py-5 pl-4 sm:border-b-0 sm:border-r sm:pr-4">
+            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9BA3B4]">
+              Suprapunere Redusă
+            </div>
+            <div className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-[#D4A36A] sm:text-4xl">
+              {Math.round(simulation.naiveOverlapPct * 100)}% → {Math.round(simulation.optimizedOverlapPct * 100)}%
+            </div>
+          </div>
+          <div className="border-r border-[#F4EFE6]/15 py-5 pr-4 sm:pl-4">
+            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9BA3B4]">
+              Cost / Vizualizare
+            </div>
+            <div className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-[#F4EFE6] sm:text-4xl">
+              {simulation.optimizedCpvEur.toFixed(3)} €
+            </div>
+          </div>
+          <div className="py-5 pl-4">
+            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9BA3B4]">
+              Safety Creatori
+            </div>
+            <div className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-[#F4EFE6] sm:text-4xl">
+              {safetyScore}/100
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
