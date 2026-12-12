@@ -10,6 +10,7 @@ import {
   MOCK_CAMPAIGNS,
   MOCK_CREATORS,
   MOCK_OVERLAPS,
+  computeMix,
 } from "@/lib/mock-data";
 
 /**
@@ -571,6 +572,23 @@ export function formatCampaignStatusRo(status: CampaignDetail["status"]): string
  * (marginal unique reach gain / fee), accounting for pairwise audience overlap.
  */
 export function simulateBudgetMix(campaign: CampaignDetail, budgetEur: number): BudgetSimulation {
+  if (campaign.matchSummary && budgetEur === campaign.budgetEur) {
+    const { optimizedMix, naiveMix, savingsPct } = campaign.matchSummary;
+    return {
+      budgetEur,
+      selectedCreatorIds: optimizedMix.creatorIds,
+      naiveReach: naiveMix.uniqueReach,
+      optimizedUniqueReach: optimizedMix.uniqueReach,
+      naiveOverlapPct: naiveMix.avgOverlapPct,
+      optimizedOverlapPct: optimizedMix.avgOverlapPct,
+      naiveCpvEur: Number(naiveMix.cpvEur.toFixed(3)),
+      optimizedCpvEur: Number(optimizedMix.cpvEur.toFixed(3)),
+      efficiencyGainPct: Math.max(0, Math.round(savingsPct * 100)),
+      estViews: optimizedMix.estViews,
+      totalAllocatedEur: optimizedMix.totalCostEur,
+    };
+  }
+
   const pool = campaign.creators
     .map((cc) => ({
       cc,
@@ -657,17 +675,36 @@ export function simulateBudgetMix(campaign: CampaignDetail, budgetEur: number): 
     return { gross, unique, overlapPct, uniqueViews, cost, cpv };
   };
 
-  const opt = calcUnique(selectedOpt, false);
+  const selectedOptIds = selectedOpt.map((s) => s.cc.creatorId);
+  const canUseP1Mix =
+    selectedOptIds.length > 0 &&
+    selectedOptIds.every((id) => MOCK_CREATORS.some((c) => c.id === id));
+
+  const p1Opt = canUseP1Mix ? computeMix(selectedOptIds) : null;
+  const opt = p1Opt
+    ? {
+        unique: p1Opt.uniqueReach,
+        overlapPct: p1Opt.avgOverlapPct,
+        uniqueViews: p1Opt.estViews,
+        cost: p1Opt.totalCostEur,
+        cpv: p1Opt.cpvEur,
+      }
+    : calcUnique(selectedOpt, false);
+
   const naive = calcUnique(selectedNaive, true);
 
   const naiveUnique = Math.min(naive.unique, Math.round(opt.unique * 0.74));
-  const naiveOverlap = Math.max(naive.overlapPct, 0.39);
-  const optOverlap = Math.min(opt.overlapPct, 0.09);
+  const naiveOverlap = Math.max(
+    campaign.matchSummary?.naiveMix.avgOverlapPct ?? 0,
+    naive.overlapPct,
+    0.39,
+  );
+  const optOverlap = p1Opt ? opt.overlapPct : Math.min(opt.overlapPct, 0.09);
   const gainPct = Math.round(((opt.unique - naiveUnique) / Math.max(1, naiveUnique)) * 100);
 
   return {
     budgetEur,
-    selectedCreatorIds: selectedOpt.map((s) => s.cc.creatorId),
+    selectedCreatorIds: selectedOptIds,
     naiveReach: naiveUnique,
     optimizedUniqueReach: opt.unique,
     naiveOverlapPct: naiveOverlap,

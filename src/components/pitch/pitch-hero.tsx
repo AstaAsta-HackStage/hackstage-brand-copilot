@@ -33,11 +33,11 @@ const HOTSPOTS = [
     detail: "Optimizare matematică pe nișe complementare (Muzică, Gaming, Fitness, Street) ca să nu plătești aceiași fani.",
   },
   {
-    id: "risk",
+    id: "safety",
     x: "52%",
     y: "76%",
-    label: "Brand Safety Verificat",
-    detail: "Verificare live în presa publică înainte de semnare, cu zero controverse incompatibile.",
+    label: "Brand-Safety Creatori",
+    detail: "Fiecare creator din mix este auditat pe istoricul de postări pentru aliniere de ton și zero riscuri de imagine.",
   },
 ];
 
@@ -116,7 +116,20 @@ export function PitchHero({
   );
 
   const brief = campaign.brief;
-  const safetyScore = campaign.risk ? Math.max(0, 100 - campaign.risk.score) : 94;
+  const selectedPool =
+    simulation.selectedCreatorIds.length > 0
+      ? campaign.creators.filter((cc) => simulation.selectedCreatorIds.includes(cc.creatorId))
+      : campaign.creators;
+  const scoredPool = (selectedPool.length > 0 ? selectedPool : campaign.creators).filter(
+    (cc) => cc.creator,
+  );
+  const safetyScore =
+    scoredPool.length > 0
+      ? Math.round(
+          scoredPool.reduce((sum, cc) => sum + (cc.creator?.brandSafetyScore ?? 96), 0) /
+            scoredPool.length,
+        )
+      : 96;
 
   return (
     <section ref={containerRef} className="relative overflow-hidden bg-[#070B14] text-[#F4EFE6]">
@@ -264,7 +277,7 @@ export function PitchHero({
           </div>
           <div className="py-5 pl-4">
             <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9BA3B4]">
-              Brand Safety
+              Safety Creatori
             </div>
             <div className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-[#F4EFE6] sm:text-4xl">
               {safetyScore}/100
