@@ -1,19 +1,25 @@
-import { Cormorant_Garamond } from "next/font/google";
+import { IBM_Plex_Mono, Manrope } from "next/font/google";
 import type { ReactNode } from "react";
 
-const cormorant = Cormorant_Garamond({
+const sans = Manrope({
   subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600"],
-  variable: "--font-p5-serif",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-ls",
+});
+
+const mono = IBM_Plex_Mono({
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500"],
+  variable: "--font-ls-mono",
 });
 
 export function PitchFontScope({ children }: { children: ReactNode }) {
   return (
     <div
-      className={`${cormorant.variable} w-full max-w-[100vw] min-w-0 flex-1 overflow-x-clip font-sans`}
+      className={`${sans.variable} ${mono.variable} [--font-display:var(--font-ls)] [--font-mono:var(--font-ls-mono)] w-full max-w-[100vw] min-w-0 flex-1 overflow-x-clip bg-black font-[family-name:var(--font-ls)] text-white`}
       style={
         {
-          "--font-serif": "var(--font-p5-serif), Georgia, serif",
+          "--font-serif": "var(--font-ls), sans-serif",
         } as React.CSSProperties
       }
     >

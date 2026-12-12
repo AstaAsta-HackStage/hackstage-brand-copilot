@@ -1,14 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Space_Grotesk, Space_Mono } from "next/font/google";
+import { IBM_Plex_Mono, Manrope } from "next/font/google";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Suspense } from "react";
 import { ShellTopbar } from "@/components/shell/shell-topbar";
 import "./globals.css";
 
-// DESIGN.md §3 — Inter (UI/body) · Space Grotesk (product display) · Space Mono (micro-labels, data)
-const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter", display: "swap" });
-const spaceGrotesk = Space_Grotesk({ subsets: ["latin", "latin-ext"], variable: "--font-space-grotesk", display: "swap" });
-const spaceMono = Space_Mono({ subsets: ["latin", "latin-ext"], weight: ["400", "700"], variable: "--font-space-mono", display: "swap" });
+// DESIGN.md v2 §3 — Manrope (display + UI) · IBM Plex Mono (micro-labels, data).
+// Same variable names as P4's route layouts (--font-ls / --font-ls-mono), so they now resolve app-wide.
+const manrope = Manrope({ subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700"], variable: "--font-ls", display: "swap" });
+const plexMono = IBM_Plex_Mono({ subsets: ["latin", "latin-ext"], weight: ["400", "500"], variable: "--font-ls-mono", display: "swap" });
 
 export const metadata: Metadata = {
   title: "HackStage Brand Copilot",
@@ -20,15 +20,15 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0A0A0A",
+  themeColor: "#000000",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ro" className={`${inter.variable} ${spaceGrotesk.variable} ${spaceMono.variable} h-full antialiased`}>
+    <html lang="ro" className={`${manrope.variable} ${plexMono.variable} h-full bg-black antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <NuqsAdapter>
-          <Suspense fallback={<div className="h-topbar border-b" />}>
+          <Suspense fallback={<div className="h-topbar border-b border-hairline bg-black" />}>
             <ShellTopbar />
           </Suspense>
           <main className="flex flex-1 flex-col">{children}</main>

@@ -1,15 +1,19 @@
 "use client";
 
-import { useRef, useState } from "react";
-import Image from "next/image";
+import { useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import type { AgencyTenant, CampaignDetail } from "@/types/schema";
-import { AI_LABEL } from "@/types/schema";
-import { AgencyWordmark } from "./agency-wordmark";
-import { AnimatedNumber } from "./animated-number";
-import type { BudgetSimulation } from "./pitch-fallback-data";
+import { ArrowUpRight } from "lucide-react";
+import { AI_LABEL, type AgencyTenant, type CampaignDetail } from "@/types/schema";
+import { getCreatorPortraitSrc, type BudgetSimulation } from "./pitch-fallback-data";
+import type { StageCreatorCard } from "./pitch-3d-stage";
+
+const Pitch3DStage = dynamic(
+  () => import("./pitch-3d-stage").then((m) => m.Pitch3DStage),
+  { ssr: false },
+);
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
@@ -26,30 +30,27 @@ interface PitchHeroProps {
 const HERO_CHAPTERS = [
   {
     code: "01",
-    label: "PUBLIC NOU, ZERO DUBLURI",
-    detail:
-      "Combinăm nișe complementare (Muzică, Gaming, Fitness, Street) ca bugetul să ajungă la oameni diferiți, nu la aceiași fani.",
-    scale: 1.04,
-    xPercent: 0,
-    yPercent: 0,
+    progressTarget: 0.04,
+    line1: "Public nou.",
+    line2: "Zero dubluri.",
+    caption:
+      "Combinăm nișe complementare ca fiecare euro din buget să ajungă la oameni noi, nu la aceiași urmăritori.",
   },
   {
     code: "02",
-    label: "PRE-CHECK ANPC & CONCURENȚĂ",
-    detail:
-      "Niciun clip nu pleacă la postare fără marcaj #ad vizibil și verificare AI că nu apar branduri rivale în cadru.",
-    scale: 1.24,
-    xPercent: -4,
-    yPercent: -3,
+    progressTarget: 0.5,
+    line1: "Verificat ANPC.",
+    line2: "Cadru cu cadru.",
+    caption:
+      "Niciun clip nu intră live fără marcaj #ad vizibil în primele 3 secunde și zero produse rivale în decor.",
   },
   {
     code: "03",
-    label: "BRAND-SAFETY CREATORI",
-    detail:
-      "Fiecare creator din propunere are istoricul de postări verificat pentru ton, context și zero riscuri de imagine.",
-    scale: 1.35,
-    xPercent: 3,
-    yPercent: -6,
+    progressTarget: 0.92,
+    line1: "4 nișe.",
+    line2: "O campanie.",
+    caption:
+      "Muzică, Gaming, Sport și Street — fiecare creator cu scenariul lui, brand-safety verificat și reach real.",
   },
 ] as const;
 
@@ -93,119 +94,32 @@ export function PitchHero({
   onJumpToBudget,
 }: PitchHeroProps) {
   const containerRef = useRef<HTMLElement>(null);
+  const scrollProgressRef = useRef(0);
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);
 
   const isLumina =
     campaign.pitchSlug?.includes("lumina") ||
     campaign.brandName.toLowerCase().includes("lumina");
-  const heroImageSrc = isLumina ? "/assets/lumina-hero.jpg" : "/assets/voltz-hero.jpg";
+  const accentColor = agency.primaryColor || "#2563EB";
 
-  const heroLead = isLumina
-    ? "Lansare Lumina Glow Serum pentru publicul 18–28 din urbanul mare — mix curat de beauty, sport și comedie, cu verificare ANPC pe fiecare clip."
-    : campaign.brandName.toLowerCase().includes("voltz")
-      ? "Lansare VOLTZ Zero (fără zahăr) pentru Gen-Z din orașele universitare — reach unic maxim pe muzică, gaming, fitness și street, fără branduri rivale în cadru."
-      : campaign.brief?.objective ??
-        "Am selectat creatori cu audiențe complementare, am pregătit scenariile de filmare și verificăm fiecare clip ANPC înainte să iasă live.";
-
-  useGSAP(
-    () => {
-      if (!motionEnabled) return;
-
-      gsap.from(".hero-stagger", {
-        y: 18,
-        opacity: 0,
-        duration: 0.72,
-        stagger: 0.07,
-        ease: "power3.out",
-        clearProps: "transform",
-      });
-
-      const mm = gsap.matchMedia();
-      if (!isClientQrView) {
-        mm.add("(min-width: 1024px)", () => {
-          const tl = gsap.timeline({
-            scrollTrigger: {
-              trigger: containerRef.current,
-              start: "top 88px",
-              end: "+=135%",
-              pin: true,
-              pinSpacing: true,
-              scrub: 0.7,
-              anticipatePin: 1,
-              invalidateOnRefresh: true,
-              onUpdate: (self) => {
-                if (!self.isActive && self.progress > 0) return;
-                const p = self.progress;
-                const nextIdx = p < 0.34 ? 0 : p < 0.68 ? 1 : 2;
-                setActiveChapterIdx((prev) => (prev === nextIdx ? prev : nextIdx));
-              },
-            },
-          });
-
-          tl.fromTo(
-            ".hero-camera-stage",
-            { scale: 1.04, xPercent: 0, yPercent: 0 },
-            { scale: 1.24, xPercent: -4, yPercent: -3, ease: "none", duration: 0.5 },
-            0,
-          )
-            .to(
-              ".hero-camera-stage",
-              { scale: 1.35, xPercent: 3, yPercent: -6, ease: "none", duration: 0.5 },
-              0.5,
-            )
-            .fromTo(
-              ".hero-scroll-ring",
-              { rotation: 0, scale: 1 },
-              { rotation: 72, scale: 1.14, ease: "none", duration: 1 },
-              0,
-            )
-            .fromTo(
-              ".hero-scroll-watermark",
-              { x: 0 },
-              { x: -90, ease: "none", duration: 1 },
-              0,
-            );
-        });
-      }
-
-      const handleMove = (e: PointerEvent) => {
-        if (e.pointerType !== "mouse") return;
-        const el = containerRef.current;
-        if (!el) return;
-        const rect = el.getBoundingClientRect();
-        const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
-        const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
-        gsap.to(".hero-ptr-wrap", {
-          x: nx * -22,
-          y: ny * -14,
-          duration: 0.7,
-          ease: "power2.out",
-        });
-        gsap.to(".hero-ptr-ring", {
-          x: nx * 18,
-          y: ny * 12,
-          duration: 0.7,
-          ease: "power2.out",
-        });
+  const stageCreators: StageCreatorCard[] = useMemo(() => {
+    const activeSet = new Set(simulation.selectedCreatorIds);
+    const pool =
+      activeSet.size > 0
+        ? campaign.creators.filter((cc) => activeSet.has(cc.creatorId))
+        : campaign.creators;
+    const chosen = (pool.length > 0 ? pool : campaign.creators).slice(0, 4);
+    return chosen.map((cc) => {
+      const c = cc.creator;
+      const handle = c?.handle ?? "@creator";
+      return {
+        handle,
+        fullName: c?.fullName ?? "Creator",
+        portraitUrl: getCreatorPortraitSrc(handle, c?.avatarUrl, c?.niche),
+        reachLabel: `+${Math.round(cc.uniqueReachEst / 1000)}K`,
       };
-
-      const handleLeave = () => {
-        gsap.to(".hero-ptr-wrap", { x: 0, y: 0, duration: 0.65, ease: "power2.out" });
-        gsap.to(".hero-ptr-ring", { x: 0, y: 0, duration: 0.65, ease: "power2.out" });
-      };
-
-      const node = containerRef.current;
-      node?.addEventListener("pointermove", handleMove);
-      node?.addEventListener("pointerleave", handleLeave);
-
-      return () => {
-        mm.revert();
-        node?.removeEventListener("pointermove", handleMove);
-        node?.removeEventListener("pointerleave", handleLeave);
-      };
-    },
-    { scope: containerRef, dependencies: [motionEnabled, isClientQrView, campaign.id], revertOnUpdate: true },
-  );
+    });
+  }, [campaign.creators, simulation.selectedCreatorIds]);
 
   const selectedPool =
     simulation.selectedCreatorIds.length > 0
@@ -222,225 +136,206 @@ export function PitchHero({
         )
       : 96;
 
+  useGSAP(
+    () => {
+      if (!motionEnabled) return;
+
+      gsap.from(".hero-stagger", {
+        y: 16,
+        opacity: 0,
+        duration: 0.72,
+        stagger: 0.07,
+        ease: "power3.out",
+        clearProps: "transform",
+      });
+
+      const mm = gsap.matchMedia();
+      if (!isClientQrView) {
+        mm.add("(min-width: 1024px)", () => {
+          ScrollTrigger.create({
+            trigger: containerRef.current,
+            start: "top top",
+            end: "+=155%",
+            pin: true,
+            pinSpacing: true,
+            scrub: 0.6,
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
+            onUpdate: (self) => {
+              scrollProgressRef.current = self.progress;
+              const watermark = containerRef.current?.querySelector(".hero-scroll-watermark");
+              if (watermark instanceof HTMLElement) {
+                watermark.style.transform = `translate3d(${-110 * self.progress}px, 0, 0)`;
+              }
+              if (!self.isActive && self.progress > 0) return;
+              const p = self.progress;
+              const nextIdx = p < 0.34 ? 0 : p < 0.68 ? 1 : 2;
+              setActiveChapterIdx((prev) => (prev === nextIdx ? prev : nextIdx));
+            },
+          });
+        });
+      }
+
+      return () => {
+        mm.revert();
+      };
+    },
+    { scope: containerRef, dependencies: [motionEnabled, isClientQrView, campaign.id], revertOnUpdate: true },
+  );
+
+  const handleSelectChapter = (idx: number) => {
+    if (soundEnabled) playSoftClickTone();
+    setActiveChapterIdx(idx);
+    const target = HERO_CHAPTERS[idx]?.progressTarget ?? 0;
+    gsap.to(scrollProgressRef, {
+      current: target,
+      duration: 0.75,
+      ease: "power2.out",
+    });
+  };
+
   const activeChapter = HERO_CHAPTERS[activeChapterIdx] ?? HERO_CHAPTERS[0];
+  const watermarkWord = campaign.brandName.split(" ")[0].toUpperCase();
 
   return (
     <section
       id="pitch-hero"
       ref={containerRef}
-      className="relative flex min-h-[86vh] flex-col justify-between overflow-hidden bg-[#070B14] text-[#F4EFE6] lg:min-h-[calc(100vh-88px)] print:min-h-0 print:break-inside-avoid"
+      className="relative h-[100svh] min-h-[680px] overflow-hidden bg-black text-white print:h-auto print:min-h-0 print:py-12 print:break-inside-avoid"
     >
-      {/* Full-bleed Studio Backdrop — outer handles ScrollTrigger camera scrub, inner handles Pointer parallax */}
+      {/* Subtle Studio Noir ambient halo behind the 3D object */}
       <div
         aria-hidden="true"
-        className="hero-camera-stage pointer-events-none absolute inset-[-8%] h-[116%] w-[116%] transition-transform duration-700 ease-out will-change-transform print:hidden"
-        style={
-          !motionEnabled
-            ? { transform: "scale(1.02)" }
-            : isClientQrView
-              ? {
-                  transform: `translate3d(${activeChapter.xPercent}%, ${activeChapter.yPercent}%, 0) scale(${activeChapter.scale})`,
-                }
-              : undefined
-        }
-      >
-        <div className="hero-ptr-wrap relative h-full w-full will-change-transform">
-          <Image
-            src={heroImageSrc}
-            alt={`${campaign.brandName} studio key visual`}
-            fill
-            priority
-            sizes="100vw"
-            className="object-cover object-center opacity-90 lg:object-[72%_center]"
-          />
-        </div>
-      </div>
-
-      {/* High-contrast directional obsidian scrims for crisp WCAG AAA readability */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070B14] via-[#070B14]/82 to-[#070B14]/20"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070B14] via-[#070B14]/35 to-transparent"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#070B14]/65 via-transparent to-transparent"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background: `radial-gradient(circle at 28% 48%, ${accentColor}22, transparent 56%)`,
+        }}
       />
 
-      {/* Subtle concentric golden focal reticle aligned over the studio visual */}
+      {/* Giant Architectural Display Watermark behind the 3D Stage */}
       <div
         aria-hidden="true"
-        className="hero-scroll-ring pointer-events-none absolute right-[8%] top-[18%] hidden h-[340px] w-[340px] opacity-55 will-change-transform lg:block print:hidden"
+        className="hero-scroll-watermark pointer-events-none absolute inset-x-0 top-[14%] select-none text-center text-[20vw] font-medium leading-none tracking-[-0.04em] text-white/[0.035] will-change-transform lg:pl-[5vw] lg:text-left"
       >
-        <svg viewBox="0 0 340 340" className="hero-ptr-ring h-full w-full will-change-transform">
-          <circle
-            cx="170"
-            cy="170"
-            r="116"
-            fill="none"
-            stroke="rgba(198,168,125,0.34)"
-            strokeDasharray="4 6"
-          />
-          <circle cx="170" cy="170" r="154" fill="none" stroke="rgba(244,239,230,0.12)" />
-          <line x1="170" y1="6" x2="170" y2="26" stroke="rgba(198,168,125,0.5)" />
-          <line x1="170" y1="314" x2="170" y2="334" stroke="rgba(198,168,125,0.5)" />
-        </svg>
+        {watermarkWord}
       </div>
 
-      {/* Architectural vertical hairlines */}
+      {/* Full-Viewport Interactive 3D WebGL Canvas */}
+      <div className="absolute inset-0 z-10 print:hidden">
+        <Pitch3DStage
+          variant={isLumina ? "lumina" : "voltz"}
+          creators={stageCreators}
+          scrollProgressRef={scrollProgressRef}
+          accentColor={accentColor}
+        />
+      </div>
+
+      {/* Subtle mobile bottom fade so text reads crisply below the 3D object */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 mx-auto grid max-w-6xl grid-cols-5 px-4 sm:px-8"
-      >
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="border-r border-[#F4EFE6]/[0.05] first:border-l" />
-        ))}
-      </div>
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-[15] h-[54%] lg:hidden print:hidden"
+        style={{
+          background: "linear-gradient(to top, #000000 62%, rgba(0,0,0,0))",
+        }}
+      />
 
-      {/* Drifting editorial watermark depth plane */}
-      <div
-        aria-hidden="true"
-        className="hero-scroll-watermark pointer-events-none absolute -right-8 top-10 select-none font-serif text-[14vw] font-semibold leading-none tracking-tight text-[#F4EFE6]/[0.04] will-change-transform"
-      >
-        {campaign.brandName.split(" ")[0].toUpperCase()}
-      </div>
+      {/* Naked Studio Noir Typography & Pill Controls */}
+      <div className="pointer-events-none relative z-20 mx-auto flex h-full max-w-6xl flex-col justify-end px-5 pb-8 pt-24 sm:px-8 sm:pb-10 lg:justify-center">
+        <div className="lg:ml-auto lg:w-[44%]">
+          <div className="hero-stagger flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+            <span
+              className="inline-block size-2 rounded-full"
+              style={{ backgroundColor: accentColor }}
+            />
+            <span>
+              ({activeChapter.code}) • {agency.name} × {campaign.brandName}
+            </span>
+          </div>
 
-      {/* Main Stage Grid */}
-      <div className="relative mx-auto flex w-full max-w-6xl flex-1 flex-col justify-between px-4 pb-8 pt-10 sm:px-8 sm:pt-14">
-        <div className="flex justify-end">
-          <div className="rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14]/75 px-2.5 py-1 font-mono text-[10px] text-[#9BA3B4] backdrop-blur-sm">
-            {AI_LABEL}
+          <h1 className="hero-stagger mt-4 text-[clamp(42px,5.6vw,84px)] font-medium leading-[0.95] tracking-[-0.04em]">
+            <span className="block text-white">{activeChapter.line1}</span>
+            <span className="block text-white/35">{activeChapter.line2}</span>
+          </h1>
+
+          <p className="hero-stagger mt-5 max-w-md text-[15px] leading-relaxed text-white/70 sm:text-[17px]">
+            {activeChapter.caption}
+          </p>
+
+          <div className="hero-stagger pointer-events-auto mt-7 flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={() => {
+                if (soundEnabled) playSoftClickTone();
+                onJumpToBudget?.();
+              }}
+              className="group inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-medium text-black transition-opacity hover:opacity-90"
+            >
+              <span>Simulează bugetul</span>
+              <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:rotate-45" />
+            </button>
+            <span
+              className="font-mono text-xs font-medium tabular-nums"
+              style={{ color: accentColor }}
+            >
+              +{simulation.efficiencyGainPct}% reach unic
+            </span>
+          </div>
+
+          <div className="hero-stagger mt-4 font-mono text-[10px] uppercase tracking-[0.06em] text-white/40">
+            Trage obiectul 3D • Scroll pentru capitole
           </div>
         </div>
 
-        <div className="my-auto grid items-end gap-8 py-6 lg:grid-cols-12 lg:gap-10">
-          <div className="min-w-0 lg:col-span-7">
-            <div className="hero-stagger mb-4 flex flex-wrap items-center gap-3">
-              <AgencyWordmark slug={agency.slug} name={agency.name} className="h-7 w-auto" />
-              <span className="text-xs text-[#C6A87D]">
-                · Propunere dedicată pentru {campaign.brandName}
-              </span>
-            </div>
-            <h1 className="hero-stagger break-words font-serif text-[2.25rem] font-medium leading-[1.03] tracking-tight text-[#F4EFE6] sm:text-5xl lg:text-[3.85rem]">
-              {campaign.brandName}: public nou, fără fani plătiți de două ori.
-            </h1>
-            <p className="hero-stagger mt-5 max-w-xl text-base leading-relaxed text-[#E2E4EA]/85 sm:text-lg">
-              {heroLead}
-            </p>
-
-            <div className="hero-stagger mt-8 flex flex-wrap items-center gap-5">
-              <button
-                type="button"
-                onClick={() => {
-                  if (soundEnabled) playSoftClickTone();
-                  onJumpToBudget?.();
-                }}
-                className="inline-flex min-h-11 items-center gap-2 rounded-[2px] bg-[#F4EFE6] px-6 py-3 text-xs font-semibold uppercase tracking-[0.08em] text-[#070B14] transition-opacity hover:opacity-90"
-              >
-                Simulează bugetul live
-              </button>
-              <span className="font-mono text-xs tabular-nums text-[#D4A36A]">
-                +{simulation.efficiencyGainPct}% reach unic față de selecția standard
-              </span>
-            </div>
+        {/* Bottom Bare Exhibition Strip */}
+        <div className="mt-8 flex flex-wrap items-end justify-between gap-4 border-t border-white/[0.08] pt-4 lg:absolute lg:inset-x-8 lg:bottom-7 lg:mt-0">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-xs text-white/50">
+            <span>
+              <strong className="font-sans text-lg font-medium tabular-nums text-white">
+                {formatCompact(simulation.optimizedUniqueReach)}
+              </strong>{" "}
+              reach unic
+            </span>
+            <span>•</span>
+            <span>
+              <strong className="font-sans text-lg font-medium tabular-nums text-white">
+                {Math.round(simulation.naiveOverlapPct * 100)}% →{" "}
+                {Math.round(simulation.optimizedOverlapPct * 100)}%
+              </strong>{" "}
+              overlap
+            </span>
+            <span>•</span>
+            <span>
+              <strong className="font-sans text-lg font-medium tabular-nums text-white">
+                {safetyScore}/100
+              </strong>{" "}
+              safety
+            </span>
           </div>
 
-          {/* Right Translucent Obsidian Chapter HUD — stays crisp without blocking product */}
-          <div className="hero-stagger min-w-0 lg:col-span-5">
-            <div className="rounded-[2px] border border-[#F4EFE6]/20 bg-[#070B14]/78 p-4 backdrop-blur-md sm:p-5">
-              <div className="flex items-center justify-between gap-3 border-b border-[#F4EFE6]/12 pb-3">
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#9BA3B4]">
-                  Macro Focus · Capitol {activeChapter.code}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  {HERO_CHAPTERS.map((ch, idx) => {
-                    const isActive = idx === activeChapterIdx;
-                    return (
-                      <button
-                        key={ch.code}
-                        type="button"
-                        onClick={() => {
-                          if (soundEnabled) playSoftClickTone();
-                          setActiveChapterIdx(idx);
-                        }}
-                        aria-label={`Focalizează ${ch.label}`}
-                        className={`rounded-[2px] border px-2 py-0.5 font-mono text-[10px] tabular-nums transition-colors ${
-                          isActive
-                            ? "border-[#C6A87D] bg-[#C6A87D] font-semibold text-[#070B14]"
-                            : "border-[#F4EFE6]/20 text-[#9BA3B4] hover:border-[#F4EFE6]/45 hover:text-[#F4EFE6]"
-                        }`}
-                      >
-                        {ch.code}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="mt-3.5">
-                <div className="font-mono text-[11px] uppercase tracking-[0.09em] text-[#C6A87D]">
-                  {activeChapter.label}
-                </div>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#F4EFE6]/90">
-                  {activeChapter.detail}
-                </p>
-              </div>
-
-              {/* 3-segment progress bar */}
-              <div className="mt-4 grid grid-cols-3 gap-1.5" aria-hidden="true">
-                {HERO_CHAPTERS.map((ch, idx) => (
-                  <div
+          <div className="pointer-events-auto flex items-center gap-3">
+            <div className="flex items-center gap-1.5" role="group" aria-label="Capitole 3D">
+              {HERO_CHAPTERS.map((ch, idx) => {
+                const isActive = idx === activeChapterIdx;
+                return (
+                  <button
                     key={ch.code}
-                    className={`h-[2px] transition-colors duration-300 ${
-                      idx <= activeChapterIdx ? "bg-[#C6A87D]" : "bg-[#F4EFE6]/15"
+                    type="button"
+                    onClick={() => handleSelectChapter(idx)}
+                    aria-label={`Capitol ${ch.code}: ${ch.line1} ${ch.line2}`}
+                    className={`rounded-full px-3 py-1 font-mono text-[11px] tabular-nums transition-colors ${
+                      isActive
+                        ? "bg-white font-medium text-black"
+                        : "bg-[#15161C] text-white/60 hover:bg-white hover:text-black"
                     }`}
-                  />
-                ))}
-              </div>
+                  >
+                    ({ch.code})
+                  </button>
+                );
+              })}
             </div>
-          </div>
-        </div>
-
-        {/* Solenne 1px Hairline KPI Strip anchored at base */}
-        <div className="hero-stagger mt-6 grid grid-cols-2 border-y border-[#F4EFE6]/15 bg-[#070B14]/65 backdrop-blur-sm sm:grid-cols-4">
-          <div className="border-b border-r border-[#F4EFE6]/15 py-4 pr-4 sm:border-b-0 sm:pl-2">
-            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9BA3B4]">
-              Reach Unic Estimat
-            </div>
-            <div className="mt-1 font-serif text-3xl font-medium tabular-nums text-[#F4EFE6] sm:text-4xl">
-              <AnimatedNumber value={simulation.optimizedUniqueReach} format={formatCompact} />
-            </div>
-          </div>
-          <div className="border-b border-[#F4EFE6]/15 py-4 pl-4 sm:border-b-0 sm:border-r sm:pr-4">
-            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9BA3B4]">
-              Suprapunere Redusă
-            </div>
-            <div className="mt-1 font-serif text-3xl font-medium tabular-nums text-[#D4A36A] sm:text-4xl">
-              {Math.round(simulation.naiveOverlapPct * 100)}% →{" "}
-              {Math.round(simulation.optimizedOverlapPct * 100)}%
-            </div>
-          </div>
-          <div className="border-r border-[#F4EFE6]/15 py-4 pr-4 sm:pl-4">
-            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9BA3B4]">
-              Cost / Vizualizare
-            </div>
-            <div className="mt-1 font-serif text-3xl font-medium tabular-nums text-[#F4EFE6] sm:text-4xl">
-              <AnimatedNumber
-                value={simulation.optimizedCpvEur}
-                format={(n) => `${n.toFixed(3)} €`}
-              />
-            </div>
-          </div>
-          <div className="py-4 pl-4">
-            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9BA3B4]">
-              Safety Creatori
-            </div>
-            <div className="mt-1 font-serif text-3xl font-medium tabular-nums text-[#F4EFE6] sm:text-4xl">
-              {safetyScore}/100
-            </div>
+            <span className="hidden rounded-full bg-[#15161C] px-2.5 py-1 font-mono text-[10px] text-white/50 sm:inline-block">
+              {AI_LABEL}
+            </span>
           </div>
         </div>
       </div>
