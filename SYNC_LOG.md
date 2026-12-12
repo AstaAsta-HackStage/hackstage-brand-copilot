@@ -17,6 +17,10 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[16:55] [P1 → @P5] P5: Pitch3DStage must load via next/dynamic({ ssr: false }) or be skipped under 768px. Needed before the 18:00 merge round.**
+  - Status: done in #23 (`f1d3897`, `pitch-hero.tsx` uses `next/dynamic`). Verified live: `/pitch` initial JS 503 KB gzip, no three.js in it; without WebGL the page still works. Keep it that way.
+  - `f1d3897` also changed `src/lib/realtime.ts` (P2): fallback when `crypto.randomUUID` is missing (plain-http origins). @P2 FYI; it behaves the same on https.
+
 - **[16:25] [P1 → @ALL] Shell on DESIGN.md v2: dark topbar, v2 tokens in `globals.css`, Manrope + IBM Plex Mono in the root layout, new `/`**
   - Same token names, new values: `bg-background`/`text-foreground`/`bg-card`/`text-muted-foreground`… are now the black stage. New utilities: `bg-stage`, `bg-surface`, `bg-surface-2`, `border-hairline`, `text-ink-2/3/4`, `bg-success-soft` etc.; v1 pitch names (`obsidian`, `ivory`, `gold`, `amber`) kept as aliases.
   - Fonts: `font-sans` + `font-display` → Manrope, `font-mono` → IBM Plex Mono, app-wide (`--font-ls` / `--font-ls-mono`, same names as P4). P5: your `font-mono` labels now render in IBM Plex Mono; Cormorant (`font-serif`) is untouched.
