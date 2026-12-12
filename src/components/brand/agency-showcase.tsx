@@ -38,6 +38,7 @@ export function AgencyShowcase() {
   const accentColor = agency.primaryColor || "#2563EB";
   const publicRoster = uniquePublicCreators();
 
+  const [nicheFilter, setNicheFilter] = useState<"all" | Niche>("all");
   const [modalOpen, setModalOpen] = useState(false);
   const [company, setCompany] = useState("");
   const [workEmail, setWorkEmail] = useState("");
@@ -45,23 +46,27 @@ export function AgencyShowcase() {
   const [goal, setGoal] = useState("");
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
 
+  const filteredRoster =
+    nicheFilter === "all"
+      ? publicRoster
+      : publicRoster.filter((c) => c.niche === nicheFilter);
+
   const handleLeadSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!company.trim() || !workEmail.trim()) return;
-    const refId = `REQ-${Math.floor(1000 + Math.random() * 9000)}`;
-    setSubmittedRef(refId);
+    setSubmittedRef(`REQ-${Math.floor(1000 + Math.random() * 9000)}`);
   };
 
   return (
     <div className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-[#F8F7F4] text-[#09090B]">
-      {/* Dark Architectural Editorial Storefront Hero */}
-      <section className="relative overflow-hidden bg-[#070B14] py-16 text-[#F4EFE6] sm:py-20">
+      {/* Dark Architectural Asymmetric Storefront Hero */}
+      <section className="relative overflow-hidden bg-[#070B14] py-14 text-[#F4EFE6] sm:py-20">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 mx-auto grid max-w-6xl grid-cols-5 px-4 sm:px-8"
         >
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="border-r border-[#F4EFE6]/[0.06] first:border-l" />
+            <div key={i} className="border-r border-[#F4EFE6]/[0.05] first:border-l" />
           ))}
         </div>
 
@@ -69,50 +74,85 @@ export function AgencyShowcase() {
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#F4EFE6]/15 pb-4">
             <div className="flex items-center gap-2.5">
               <span className="size-2.5 rounded-full" style={{ backgroundColor: accentColor }} />
-              <span className="font-mono text-xs uppercase tracking-[0.12em] text-[#C6A87D]">
-                {agency.name} · Vitrină Publică Branduri
+              <span className="font-mono text-xs tracking-wide text-[#C6A87D]">
+                {agency.name} — Parteneriate Branduri
               </span>
             </div>
-            <div className="flex items-center gap-3 font-mono text-xs">
+            <div className="flex items-center gap-4 font-mono text-xs">
               <Link href={ROUTES.agency} className="text-[#9BA3B4] hover:text-[#F4EFE6]">
-                Login Agenție →
+                Workspace Agenție
               </Link>
               <Link href={ROUTES.creator} className="text-[#9BA3B4] hover:text-[#F4EFE6]">
-                Portal Creator →
+                Portal Creator
               </Link>
             </div>
           </div>
 
-          <div className="mt-10 max-w-3xl">
-            <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#C6A87D]">
-              AI Deal-Maker · Zero Audiență Dublată · ANPC Verified
-            </p>
-            <h1 className="mt-3 font-serif text-4xl font-medium leading-[1.05] tracking-tight sm:text-6xl">
-              Campanii cu creatori construite pe matematică, nu pe presupuneri.
-            </h1>
-            <p className="mt-5 max-w-2xl text-base leading-relaxed text-[#9BA3B4] sm:text-lg">
-              Îți construim mixul optim de artiști și influenceri fără fani plătiți de două ori, livrăm concepte audio-video pregătite și verificăm automat fiecare clip pentru conformitate ANPC.
-            </p>
+          <div className="mt-10 grid items-center gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <p className="text-sm text-[#C6A87D]">
+                Optimizare de audiență unică și conformitate ANPC garantată
+              </p>
+              <h1 className="mt-3 font-serif text-4xl font-medium leading-[1.04] tracking-tight sm:text-6xl">
+                Campanii cu creatori construite pe matematică, nu pe presupuneri.
+              </h1>
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-[#9BA3B4] sm:text-lg">
+                Îți selectăm mixul optim de artiști și influenceri fără fani plătiți de două ori, livrăm concepte audio-video pregătite și verificăm automat fiecare clip înainte de postare.
+              </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setSubmittedRef(null);
-                  setModalOpen(true);
-                }}
-                className="inline-flex min-h-12 items-center gap-2 rounded-[2px] bg-[#F4EFE6] px-6 py-3 font-mono text-xs font-semibold uppercase tracking-[0.1em] text-[#070B14] transition-opacity hover:opacity-90"
-              >
-                <Send className="size-3.5" />
-                Cere o Propunere
-              </button>
+              <div className="mt-8 flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSubmittedRef(null);
+                    setModalOpen(true);
+                  }}
+                  className="inline-flex min-h-12 items-center gap-2 rounded-[2px] bg-[#F4EFE6] px-6 py-3 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[#070B14] transition-opacity hover:opacity-90"
+                >
+                  <Send className="size-3.5" />
+                  Cere o Propunere
+                </button>
 
+                <Link
+                  href={`${ROUTES.pitch("voltz-energy")}?budget=15000`}
+                  className="inline-flex min-h-12 items-center gap-2 rounded-[2px] border border-[#F4EFE6]/25 px-5 py-3 font-mono text-xs uppercase tracking-[0.08em] text-[#F4EFE6] hover:bg-[#F4EFE6]/10"
+                >
+                  Exemplu Pitch Live
+                  <ArrowUpRight className="size-3.5" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Right: Editorial Campaign Diptych showcasing real studio productions */}
+            <div className="grid grid-cols-2 gap-3 lg:col-span-5">
               <Link
                 href={`${ROUTES.pitch("voltz-energy")}?budget=15000`}
-                className="inline-flex min-h-12 items-center gap-2 rounded-[2px] border border-[#F4EFE6]/25 px-5 py-3 font-mono text-xs uppercase tracking-[0.08em] text-[#F4EFE6] hover:bg-[#F4EFE6]/10"
+                className="group relative aspect-[3/4] overflow-hidden rounded-[2px] border border-[#F4EFE6]/15 bg-[#0D1322]"
               >
-                Vezi Exemplu Pitch Live
-                <ArrowUpRight className="size-3.5" />
+                <img
+                  src="/assets/voltz-hero.jpg"
+                  alt="VOLTZ Energy Zero pitch preview"
+                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#070B14] via-[#070B14]/70 to-transparent p-3.5">
+                  <div className="font-mono text-[10px] text-[#C6A87D]">15.000 € · +35% REACH</div>
+                  <div className="font-serif text-lg font-medium">VOLTZ Zero</div>
+                </div>
+              </Link>
+
+              <Link
+                href={`${ROUTES.pitch("lumina-skin")}?budget=10000`}
+                className="group relative mt-6 aspect-[3/4] overflow-hidden rounded-[2px] border border-[#F4EFE6]/15 bg-[#0D1322]"
+              >
+                <img
+                  src="/assets/lumina-hero.jpg"
+                  alt="Lumina Skin pitch preview"
+                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#070B14] via-[#070B14]/70 to-transparent p-3.5">
+                  <div className="font-mono text-[10px] text-[#C6A87D]">10.000 € · 9% OVERLAP</div>
+                  <div className="font-serif text-lg font-medium">Lumina Skin</div>
+                </div>
               </Link>
             </div>
           </div>
@@ -120,13 +160,13 @@ export function AgencyShowcase() {
           <div className="mt-12 grid grid-cols-3 border-y border-[#F4EFE6]/15">
             <div className="border-r border-[#F4EFE6]/15 py-4 pr-3">
               <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9BA3B4]">
-                Creatori Activi
+                Creatori în portofoliu
               </div>
               <div className="mt-1 font-serif text-3xl font-medium tabular-nums">150+</div>
             </div>
             <div className="border-r border-[#F4EFE6]/15 px-3 py-4">
               <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9BA3B4]">
-                Overlap Mediu Salvat
+                Overlap mediu economisit
               </div>
               <div className="mt-1 font-serif text-3xl font-medium tabular-nums text-[#D4A36A]">
                 -35%
@@ -134,7 +174,7 @@ export function AgencyShowcase() {
             </div>
             <div className="py-4 pl-3">
               <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9BA3B4]">
-                Audit Legal Video
+                Audit legal video
               </div>
               <div className="mt-1 font-serif text-3xl font-medium tabular-nums">100%</div>
             </div>
@@ -142,77 +182,102 @@ export function AgencyShowcase() {
         </div>
       </section>
 
-      {/* Public Roster Preview — strictly NO private rates */}
+      {/* Public Architectural Roster Directory — strictly NO private fees & NO card clutter */}
       <section className="relative bg-white py-14">
         <div className="mx-auto max-w-6xl px-4 sm:px-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E4E4E7] pb-5">
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#71717A]">
-                Portofoliu Public · Tarife confidențiale disponibile doar în oferta dedicată
-              </p>
-              <h2 className="mt-1.5 font-sans text-2xl font-semibold tracking-tight sm:text-3xl">
-                Selecție de talente din rosterul {agency.name}
+              <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl">
+                Portofoliu de talente {agency.name}
               </h2>
+              <p className="mt-1.5 text-sm text-[#52525B]">
+                Tarifele și condițiile comerciale sunt confidențiale și apar exclusiv în oferta dedicată campaniei tale.
+              </p>
             </div>
             <span className="font-mono text-xs text-[#71717A]">
               Date sintetice conform Art. 9.5 GDPR
             </span>
           </div>
 
-          <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {publicRoster.map((c) => (
-              <article
-                key={c.id}
-                className="flex flex-col justify-between rounded-xl border border-[#E4E4E7] bg-[#F8F7F4] p-5"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h3 className="font-sans text-base font-semibold">{c.fullName}</h3>
-                      <p className="font-mono text-xs text-[#71717A]">{c.handle}</p>
-                    </div>
-                    <span className="rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[#16A34A]">
-                      Safety {c.brandSafetyScore}
-                    </span>
-                  </div>
-                  <p className="mt-2.5 text-xs font-medium" style={{ color: accentColor }}>
-                    {NICHE_LABELS[c.niche]}
-                  </p>
-                  <p className="mt-1.5 text-sm text-[#52525B]">{c.bioSummary}</p>
-                </div>
+          {/* Niche underline tabs */}
+          <div className="flex flex-wrap gap-5 border-b border-[#E4E4E7]">
+            {(
+              [
+                ["all", "Toate nișele"],
+                ["music", "Muzică"],
+                ["gaming_tech", "Gaming & Tech"],
+                ["fitness_sports", "Sport"],
+                ["food_street", "Street"],
+                ["beauty_lifestyle", "Beauty"],
+              ] as const
+            ).map(([key, label]) => {
+              const active = nicheFilter === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setNicheFilter(key)}
+                  style={active ? { borderBottomColor: accentColor } : undefined}
+                  className={`border-b-2 py-3 font-mono text-xs transition-colors ${
+                    active
+                      ? "font-semibold text-[#09090B]"
+                      : "border-transparent text-[#71717A] hover:text-[#09090B]"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
 
-                <div className="mt-4 flex items-center justify-between border-t border-[#E4E4E7] pt-3 font-mono text-xs">
+          <div className="divide-y divide-[#E4E4E7] border-b border-[#E4E4E7]">
+            {filteredRoster.map((c) => (
+              <div
+                key={c.id}
+                className="grid items-center gap-4 py-4 sm:grid-cols-12"
+              >
+                <div className="sm:col-span-4">
+                  <div className="font-serif text-xl font-medium">{c.fullName}</div>
+                  <div className="font-mono text-xs text-[#71717A]">
+                    {c.handle} · {NICHE_LABELS[c.niche]}
+                  </div>
+                </div>
+                <p className="text-sm text-[#52525B] sm:col-span-5">{c.bioSummary}</p>
+                <div className="flex items-center justify-between gap-4 font-mono text-xs sm:col-span-3 sm:justify-end">
                   <span className="tabular-nums text-[#09090B]">
-                    {Math.round(c.followers / 1000)}K urmăritori
+                    {Math.round(c.followers / 1000)}K fani
                   </span>
-                  <span className="tabular-nums text-[#71717A]">
-                    {(c.engagementRate * 100).toFixed(1)}% engagement
+                  <span className="tabular-nums text-[#52525B]">
+                    {(c.engagementRate * 100).toFixed(1)}% ER
+                  </span>
+                  <span className="tabular-nums text-[#16A34A]">
+                    Safety {c.brandSafetyScore}
                   </span>
                 </div>
-              </article>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Safe B2B Lead Modal (strictly NO public PDF upload / NO public AI token burn) */}
+      {/* Safe B2B Lead Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#070B14]/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-xl border border-[#E4E4E7] bg-white p-6 text-[#09090B] shadow-2xl">
+          <div className="w-full max-w-lg rounded-[2px] border border-[#E4E4E7] bg-white p-6 text-[#09090B] shadow-2xl">
             <div className="flex items-start justify-between gap-3 border-b border-[#E4E4E7] pb-3">
               <div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#71717A]">
-                  Cerere B2B Protejată · Fără upload public de fișiere
+                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#71717A]">
+                  Solicitare ofertă B2B
                 </div>
-                <h3 className="mt-1 font-sans text-lg font-semibold">
-                  Cere o Propunere Personalizată
+                <h3 className="mt-1 font-serif text-2xl font-medium">
+                  Cere o propunere personalizată
                 </h3>
               </div>
               <button
                 type="button"
                 aria-label="Închide"
                 onClick={() => setModalOpen(false)}
-                className="rounded-md p-1 text-[#71717A] hover:bg-[#F8F7F4]"
+                className="rounded-[2px] p-1 text-[#71717A] hover:bg-[#F8F7F4]"
               >
                 <X className="size-4" />
               </button>
@@ -221,20 +286,19 @@ export function AgencyShowcase() {
             {submittedRef ? (
               <div className="py-6 text-center">
                 <CheckCircle2 className="mx-auto size-10 text-[#16A34A]" />
-                <h4 className="mt-3 font-sans text-lg font-semibold">
+                <h4 className="mt-3 font-serif text-2xl font-medium">
                   Cerere înregistrată ({submittedRef})
                 </h4>
                 <p className="mx-auto mt-2 max-w-sm text-sm text-[#52525B]">
-                  Managerul {agency.name} a primit cererea ta și va genera link-ul privat de Pitch după verificarea brief-ului.
+                  Managerul {agency.name} a primit detaliile și va genera link-ul privat de Pitch după analiza brief-ului.
                 </p>
-                <div className="mt-5 flex justify-center gap-3">
+                <div className="mt-5 flex justify-center">
                   <Link
                     href={`${ROUTES.pitch("voltz-energy")}?budget=15000`}
-                    style={{ backgroundColor: accentColor }}
-                    className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-medium text-white"
+                    className="inline-flex items-center gap-1.5 rounded-[2px] bg-[#070B14] px-5 py-2.5 font-mono text-xs font-medium text-[#F4EFE6]"
                   >
-                    <Sparkles className="size-3.5" />
-                    Vezi cum arată un Pitch generat
+                    <Sparkles className="size-3.5 text-[#C6A87D]" />
+                    Vezi un Pitch generat live
                   </Link>
                 </div>
               </div>
@@ -249,7 +313,7 @@ export function AgencyShowcase() {
                     value={company}
                     onChange={(e) => setCompany(e.target.value)}
                     placeholder="ex. VOLTZ Beverage SRL"
-                    className="mt-1 w-full rounded-lg border border-[#E4E4E7] px-3 py-2 text-sm outline-none focus:border-[#09090B]"
+                    className="mt-1 w-full rounded-[2px] border border-[#E4E4E7] px-3 py-2 text-sm outline-none focus:border-[#09090B]"
                   />
                 </div>
                 <div>
@@ -262,7 +326,7 @@ export function AgencyShowcase() {
                     value={workEmail}
                     onChange={(e) => setWorkEmail(e.target.value)}
                     placeholder="marketing@brand.ro"
-                    className="mt-1 w-full rounded-lg border border-[#E4E4E7] px-3 py-2 text-sm outline-none focus:border-[#09090B]"
+                    className="mt-1 w-full rounded-[2px] border border-[#E4E4E7] px-3 py-2 text-sm outline-none focus:border-[#09090B]"
                   />
                 </div>
                 <div>
@@ -272,7 +336,7 @@ export function AgencyShowcase() {
                   <select
                     value={budgetTier}
                     onChange={(e) => setBudgetTier(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#E4E4E7] bg-white px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-[2px] border border-[#E4E4E7] bg-white px-3 py-2 text-sm"
                   >
                     <option>5.000 € – 10.000 €</option>
                     <option>10.000 € – 25.000 €</option>
@@ -288,21 +352,20 @@ export function AgencyShowcase() {
                     value={goal}
                     onChange={(e) => setGoal(e.target.value)}
                     placeholder="Lansare produs nou pe public 18–26 ani, fără overlap..."
-                    className="mt-1 w-full rounded-lg border border-[#E4E4E7] px-3 py-2 text-sm outline-none focus:border-[#09090B]"
+                    className="mt-1 w-full rounded-[2px] border border-[#E4E4E7] px-3 py-2 text-sm outline-none focus:border-[#09090B]"
                   />
                 </div>
 
                 <div className="flex items-center justify-between pt-2">
                   <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#71717A]">
                     <ShieldCheck className="size-3.5 text-[#16A34A]" />
-                    Zero date personale stocate public
+                    Zero upload public de fișiere
                   </span>
                   <button
                     type="submit"
-                    style={{ backgroundColor: accentColor }}
-                    className="rounded-lg px-5 py-2.5 text-xs font-semibold text-white"
+                    className="rounded-[2px] bg-[#070B14] px-5 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.06em] text-[#F4EFE6]"
                   >
-                    Trimite Cererea
+                    Trimite cererea
                   </button>
                 </div>
               </form>

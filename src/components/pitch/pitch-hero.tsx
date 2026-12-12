@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { ShieldCheck, Sparkles, Volume2, VolumeX } from "lucide-react";
 import type { AgencyTenant, CampaignDetail } from "@/types/schema";
 import { AI_LABEL } from "@/types/schema";
 import type { BudgetSimulation } from "./pitch-fallback-data";
@@ -14,30 +13,31 @@ interface PitchHeroProps {
   campaign: CampaignDetail;
   agency: AgencyTenant;
   simulation: BudgetSimulation;
+  soundEnabled?: boolean;
   onJumpToBudget?: () => void;
 }
 
 const HOTSPOTS = [
   {
-    id: "reach",
-    x: "24%",
-    y: "34%",
-    label: "Audiență unică fără dubluri",
-    detail: "Optimizare matematică pe 4 nișe complementare (Music, Gaming, Fitness, Street)",
+    id: "anpc",
+    x: "66%",
+    y: "26%",
+    label: "Pre-Check ANPC & Concurență",
+    detail: "Fiecare clip trece prin audit video automat pentru marcaj #ad și excluderea brandurilor rivale.",
   },
   {
-    id: "anpc",
-    x: "70%",
-    y: "28%",
-    label: "Pre-Check ANPC & Concurență",
-    detail: "Fiecare clip trece prin audit multimodal Gemini înainte să ajungă în Delivery Room",
+    id: "reach",
+    x: "56%",
+    y: "50%",
+    label: "Audiență unică fără dubluri",
+    detail: "Optimizare matematică pe nișe complementare (Muzică, Gaming, Fitness, Street) ca să nu plătești aceiași fani.",
   },
   {
     id: "risk",
-    x: "56%",
-    y: "62%",
+    x: "52%",
+    y: "76%",
     label: "Brand Safety Verificat",
-    detail: "Verificare live Exa AI pe știri publice și ton aliniat cu artiștii agenției",
+    detail: "Verificare live în presa publică înainte de semnare, cu zero controverse incompatibile.",
   },
 ];
 
@@ -47,7 +47,7 @@ function formatCompact(num: number): string {
   return String(num);
 }
 
-function playSoftClickTone() {
+export function playSoftClickTone() {
   if (typeof window === "undefined") return;
   try {
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -65,14 +65,19 @@ function playSoftClickTone() {
     osc.start();
     osc.stop(ctx.currentTime + 0.065);
   } catch {
-    // Ignore autoplay blocks
+    // Ignore autoplay restrictions
   }
 }
 
-export function PitchHero({ campaign, agency, simulation, onJumpToBudget }: PitchHeroProps) {
+export function PitchHero({
+  campaign,
+  agency,
+  simulation,
+  soundEnabled = false,
+  onJumpToBudget,
+}: PitchHeroProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [activeSpot, setActiveSpot] = useState(HOTSPOTS[0]);
-  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [activeSpot, setActiveSpot] = useState(HOTSPOTS[1]);
 
   const isLumina =
     campaign.pitchSlug?.includes("lumina") ||
@@ -85,10 +90,10 @@ export function PitchHero({ campaign, agency, simulation, onJumpToBudget }: Pitc
         return;
       }
       gsap.from(".hero-stagger", {
-        y: 18,
+        y: 16,
         opacity: 0,
-        duration: 0.75,
-        stagger: 0.08,
+        duration: 0.7,
+        stagger: 0.07,
         ease: "power3.out",
         clearProps: "transform",
       });
@@ -99,8 +104,8 @@ export function PitchHero({ campaign, agency, simulation, onJumpToBudget }: Pitc
         const rect = el.getBoundingClientRect();
         const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
         const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
-        gsap.to(".hero-layer-back", { x: nx * -14, y: ny * -10, duration: 0.6, ease: "power2.out" });
-        gsap.to(".hero-layer-front", { x: nx * 16, y: ny * 12, duration: 0.6, ease: "power2.out" });
+        gsap.to(".hero-layer-back", { x: nx * -12, y: ny * -8, duration: 0.6, ease: "power2.out" });
+        gsap.to(".hero-layer-front", { x: nx * 14, y: ny * 10, duration: 0.6, ease: "power2.out" });
       };
 
       const node = containerRef.current;
@@ -114,15 +119,9 @@ export function PitchHero({ campaign, agency, simulation, onJumpToBudget }: Pitc
   const safetyScore = campaign.risk ? Math.max(0, 100 - campaign.risk.score) : 94;
 
   return (
-    <section
-      ref={containerRef}
-      className="relative overflow-hidden bg-[#070B14] text-[#F4EFE6]"
-    >
-      {/* Subtle SVG film-grain texture binding 2.5D stage + typography */}
-      <svg
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.035]"
-      >
+    <section ref={containerRef} className="relative overflow-hidden bg-[#070B14] text-[#F4EFE6]">
+      {/* Subtle SVG film-grain texture binding photography + typography */}
+      <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.03]">
         <filter id="pitch-grain">
           <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="3" stitchTiles="stitch" />
         </filter>
@@ -135,106 +134,70 @@ export function PitchHero({ campaign, agency, simulation, onJumpToBudget }: Pitc
         className="pointer-events-none absolute inset-0 mx-auto grid max-w-6xl grid-cols-5 px-4 sm:px-8"
       >
         {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="border-r border-[#F4EFE6]/[0.06] first:border-l" />
+          <div key={i} className="border-r border-[#F4EFE6]/[0.05] first:border-l" />
         ))}
       </div>
 
       <div className="relative mx-auto max-w-6xl px-4 pb-12 pt-10 sm:px-8 sm:pt-14">
-        {/* Top agency x brand lockup */}
-        <div className="hero-stagger mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[#F4EFE6]/15 pb-4">
-          <div className="flex items-center gap-3">
-            <span
-              className="inline-block size-2.5 rounded-full"
-              style={{ backgroundColor: agency.primaryColor || "#2563EB" }}
-            />
-            <span className="font-mono text-xs uppercase tracking-[0.12em] text-[#C6A87D]">
-              {agency.name} × {campaign.brandName}
-            </span>
-          </div>
-          <div className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.08em] text-[#9BA3B4]">
-            <button
-              type="button"
-              onClick={() => {
-                const next = !soundEnabled;
-                setSoundEnabled(next);
-                if (next) playSoftClickTone();
-              }}
-              className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#F4EFE6]/15 px-2.5 py-1 text-[10px] hover:text-[#F4EFE6]"
-            >
-              {soundEnabled ? <Volume2 className="size-3 text-[#C6A87D]" /> : <VolumeX className="size-3" />}
-              <span>SOUND</span>
-            </button>
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="size-3.5 text-[#C6A87D]" />
-              Propunere confidențială
-            </span>
-          </div>
-        </div>
-
-        {/* 2-Column Editorial Hero + Interactive 2.5D Campaign Product Stage */}
-        <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
+        {/* 2-Column Editorial Hero + Interactive Product Stage */}
+        <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
           <div className="min-w-0 lg:col-span-6">
-            <p className="hero-stagger mb-3 font-mono text-xs uppercase tracking-[0.14em] text-[#C6A87D]">
-              {brief?.industry ?? "Campanie Creators & Artiști"}
+            <p className="hero-stagger mb-3 text-sm text-[#C6A87D]">
+              Propunere de campanie {agency.name} pentru {campaign.brandName}
             </p>
-            <h1 className="hero-stagger break-words font-serif text-[2rem] font-medium leading-[1.06] tracking-tight text-[#F4EFE6] sm:text-5xl lg:text-6xl">
-              {campaign.brandName}: impact real fără audiență dublată.
+            <h1 className="hero-stagger break-words font-serif text-[2.15rem] font-medium leading-[1.04] tracking-tight text-[#F4EFE6] sm:text-5xl lg:text-6xl">
+              {campaign.brandName}: audiență reală fără suprapuneri plătite dublu.
             </h1>
-            <p className="hero-stagger mt-4 max-w-xl text-sm leading-relaxed text-[#9BA3B4] sm:mt-5 sm:text-lg">
+            <p className="hero-stagger mt-5 max-w-xl text-base leading-relaxed text-[#9BA3B4] sm:text-lg">
               {brief?.objective ??
-                "Selecție semantică și optimizare matematică de portofoliu pentru a atinge cât mai mulți oameni unici din bugetul campaniei."}
+                "Selecție optimizată matematic pentru a atinge cât mai mulți spectatori unici din bugetul campaniei."}
             </p>
 
-            <div className="hero-stagger mt-6 flex flex-wrap items-center gap-4 sm:mt-7">
+            <div className="hero-stagger mt-8 flex flex-wrap items-center gap-5">
               <button
                 type="button"
                 onClick={() => {
                   if (soundEnabled) playSoftClickTone();
                   onJumpToBudget?.();
                 }}
-                className="inline-flex min-h-11 items-center gap-2 rounded-[2px] bg-[#F4EFE6] px-6 py-3 font-mono text-xs font-medium uppercase tracking-[0.1em] text-[#070B14] transition-opacity hover:opacity-90"
+                className="inline-flex min-h-11 items-center gap-2 rounded-[2px] bg-[#F4EFE6] px-6 py-3 text-xs font-semibold uppercase tracking-[0.08em] text-[#070B14] transition-opacity hover:opacity-90"
               >
                 Simulează bugetul live
               </button>
-              <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[#9BA3B4]">
-                <Sparkles className="size-3.5 shrink-0 text-[#D4A36A]" />
-                +{simulation.efficiencyGainPct}% reach unic față de selecția naivă
+              <span className="font-mono text-xs tabular-nums text-[#D4A36A]">
+                +{simulation.efficiencyGainPct}% reach unic față de selecția standard
               </span>
             </div>
           </div>
 
-          {/* 2.5D Layered Bespoke Studio Visual + Interactive Solenne Hotspots */}
+          {/* 2.5D Layered Bespoke Studio Visual + Grounded Hotspots */}
           <div className="hero-stagger min-w-0 lg:col-span-6">
             <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14]">
-              {/* Back parallax studio render */}
               <img
                 src={heroImageSrc}
-                alt={`${campaign.brandName} editorial studio key visual`}
-                className="hero-layer-back absolute inset-[-4%] h-[108%] w-[108%] object-cover object-center opacity-90"
+                alt={`${campaign.brandName} studio key visual`}
+                className="hero-layer-back absolute inset-[-3%] h-[106%] w-[106%] object-cover object-center opacity-95"
               />
 
-              {/* Dark gradient vignette for razor-sharp callout contrast */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070B14] via-[#070B14]/30 to-transparent"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070B14] via-[#070B14]/25 to-transparent"
               />
 
-              {/* Mid orbital frame layer */}
               <svg
                 viewBox="0 0 360 225"
-                className="hero-layer-front pointer-events-none relative h-full w-full opacity-55"
+                className="hero-layer-front pointer-events-none relative h-full w-full opacity-45"
                 aria-hidden="true"
               >
-                <circle cx="220" cy="110" r="82" fill="none" stroke="rgba(198,168,125,0.28)" strokeDasharray="3 5" />
-                <circle cx="220" cy="110" r="48" fill="none" stroke="rgba(244,239,230,0.22)" />
+                <circle cx="215" cy="112" r="84" fill="none" stroke="rgba(198,168,125,0.28)" strokeDasharray="3 5" />
               </svg>
 
-              {/* Art. 9.2 EU AI Act credit pill */}
-              <div className="absolute right-3 top-3 rounded-full border border-[#F4EFE6]/15 bg-[#070B14]/75 px-2.5 py-0.5 font-mono text-[10px] text-[#9BA3B4] backdrop-blur-sm">
-                Visual · {AI_LABEL}
+              {/* Subtle Art. 9.2 EU AI Act credit */}
+              <div className="absolute right-3 top-3 rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14]/75 px-2 py-0.5 font-mono text-[10px] text-[#9BA3B4] backdrop-blur-sm">
+                {AI_LABEL}
               </div>
 
-              {/* Interactive Solenne-style pulsing hotspots */}
+              {/* Grounded pulsing hotspots on the product */}
               {HOTSPOTS.map((spot) => {
                 const isActive = activeSpot.id === spot.id;
                 return (
@@ -252,7 +215,7 @@ export function PitchHero({ campaign, agency, simulation, onJumpToBudget }: Pitc
                     <span
                       className={`block size-3.5 rounded-full border transition-transform ${
                         isActive
-                          ? "scale-125 border-[#F4EFE6] bg-[#C6A87D] shadow-[0_0_0_6px_rgba(198,168,125,0.25)]"
+                          ? "scale-125 border-[#F4EFE6] bg-[#C6A87D] shadow-[0_0_0_6px_rgba(198,168,125,0.24)]"
                           : "border-[#F4EFE6]/80 bg-[#070B14]/80 group-hover:scale-110"
                       }`}
                     />
@@ -260,9 +223,9 @@ export function PitchHero({ campaign, agency, simulation, onJumpToBudget }: Pitc
                 );
               })}
 
-              {/* Floating active callout anchored bottom */}
+              {/* Floating active callout anchored clean at bottom-left */}
               <div className="absolute inset-x-3.5 bottom-3.5 rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14]/90 px-3.5 py-2.5 backdrop-blur-sm">
-                <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#C6A87D]">
+                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#C6A87D]">
                   {activeSpot.label}
                 </div>
                 <p className="mt-0.5 text-xs leading-snug text-[#F4EFE6]/90">
@@ -273,10 +236,10 @@ export function PitchHero({ campaign, agency, simulation, onJumpToBudget }: Pitc
           </div>
         </div>
 
-        {/* Solenne-inspired 1px Hairline KPI Strip */}
+        {/* Solenne 1px Hairline KPI Strip */}
         <div className="hero-stagger mt-12 grid grid-cols-2 border-y border-[#F4EFE6]/15 sm:grid-cols-4">
           <div className="border-b border-r border-[#F4EFE6]/15 py-5 pr-4 sm:border-b-0">
-            <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#9BA3B4]">
+            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9BA3B4]">
               Reach Unic Estimat
             </div>
             <div className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-[#F4EFE6] sm:text-4xl">
@@ -284,7 +247,7 @@ export function PitchHero({ campaign, agency, simulation, onJumpToBudget }: Pitc
             </div>
           </div>
           <div className="border-b border-[#F4EFE6]/15 py-5 pl-4 sm:border-b-0 sm:border-r sm:pr-4">
-            <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#9BA3B4]">
+            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9BA3B4]">
               Suprapunere Redusă
             </div>
             <div className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-[#D4A36A] sm:text-4xl">
@@ -292,16 +255,16 @@ export function PitchHero({ campaign, agency, simulation, onJumpToBudget }: Pitc
             </div>
           </div>
           <div className="border-r border-[#F4EFE6]/15 py-5 pr-4 sm:pl-4">
-            <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#9BA3B4]">
-              Cost / Vizualizare Unică
+            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9BA3B4]">
+              Cost / Vizualizare
             </div>
             <div className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-[#F4EFE6] sm:text-4xl">
               {simulation.optimizedCpvEur.toFixed(3)} €
             </div>
           </div>
           <div className="py-5 pl-4">
-            <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#9BA3B4]">
-              Brand Safety &amp; Exa
+            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9BA3B4]">
+              Brand Safety
             </div>
             <div className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-[#F4EFE6] sm:text-4xl">
               {safetyScore}/100

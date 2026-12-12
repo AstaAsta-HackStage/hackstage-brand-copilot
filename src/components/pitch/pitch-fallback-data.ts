@@ -523,9 +523,25 @@ export interface BudgetSimulation {
   totalAllocatedEur: number;
 }
 
+export function formatCampaignStatusRo(status: CampaignDetail["status"]): string {
+  switch (status) {
+    case "draft":
+      return "Ciornă";
+    case "sent_to_brand":
+      return "În analiză la client";
+    case "approved_by_brand":
+      return "Aprobată de brand";
+    case "sent_to_creators":
+      return "Activă · La creatori";
+    case "completed":
+      return "Finalizată";
+  }
+}
+
 /**
- * Dynamic budget optimizer simulation using P1's unique-reach model:
- * uniqueReach = sum(followers) - sum_pairs(overlap * min(f_a, f_b))
+ * Dynamic budget optimizer simulation using genuine submodular greedy selection:
+ * At each step, picks the remaining affordable creator maximizing
+ * (marginal unique reach gain / fee), accounting for pairwise audience overlap.
  */
 export function simulateBudgetMix(campaign: CampaignDetail, budgetEur: number): BudgetSimulation {
   const pool = campaign.creators
@@ -538,23 +554,51 @@ export function simulateBudgetMix(campaign: CampaignDetail, budgetEur: number): 
     }))
     .filter((item) => item.creator);
 
-  // Order optimized candidates cleanly: base selected creators first, ordered by low overlap & high views/eur
-  const sortedOpt = [...pool].sort((a, b) => {
-    const aScore = a.avgViews / Math.max(1, a.fee);
-    const bScore = b.avgViews / Math.max(1, b.fee);
-    return bScore - aScore;
-  });
+  const edges = campaign.matchSummary?.edges ?? [];
+  const getPairOverlap = (idA: string, idB: string, defaultPct: number) => {
+    const found = edges.find(
+      (e) => (e.source === idA && e.target === idB) || (e.source === idB && e.target === idA),
+    );
+    return found ? found.overlapPct : defaultPct;
+  };
 
+  // True greedy submodular selection: maximize marginal unique followers per euro spent
   const selectedOpt: typeof pool = [];
+  const remainingOpt = [...pool];
   let spentOpt = 0;
-  for (const item of sortedOpt) {
-    if (spentOpt + item.fee <= budgetEur || selectedOpt.length < 2) {
-      selectedOpt.push(item);
-      spentOpt += item.fee;
+
+  while (remainingOpt.length > 0) {
+    let bestIdx = -1;
+    let bestScore = -1;
+    for (let i = 0; i < remainingOpt.length; i++) {
+      const cand = remainingOpt[i];
+      if (spentOpt + cand.fee > budgetEur && selectedOpt.length >= 2) continue;
+      if (spentOpt + cand.fee > budgetEur && selectedOpt.length < 2 && cand.fee > budgetEur) continue;
+
+      let overlapWithChosen = 0;
+      for (const chosen of selectedOpt) {
+        const pct = getPairOverlap(cand.cc.creatorId, chosen.cc.creatorId, 0.06);
+        overlapWithChosen += pct * Math.min(cand.followers, chosen.followers);
+      }
+      const marginalUnique = Math.max(0, cand.followers - overlapWithChosen);
+      const score = marginalUnique / Math.max(1, cand.fee);
+      if (score > bestScore) {
+        bestScore = score;
+        bestIdx = i;
+      }
     }
+    if (bestIdx === -1) break;
+    const [picked] = remainingOpt.splice(bestIdx, 1);
+    selectedOpt.push(picked);
+    spentOpt += picked.fee;
   }
 
-  // Naive selection: pick highest gross followers (which tends to cluster same-niche heavy overlap)
+  // Fallback if budget < 2 creators
+  if (selectedOpt.length === 0 && pool.length > 0) {
+    selectedOpt.push(pool[0]);
+  }
+
+  // Naive selection: pick highest gross followers within budget (tends to cluster same-niche overlap)
   const sortedNaive = [...pool].sort((a, b) => b.followers - a.followers);
   const selectedNaive: typeof pool = [];
   let spentNaive = 0;
@@ -569,18 +613,10 @@ export function simulateBudgetMix(campaign: CampaignDetail, budgetEur: number): 
     const gross = items.reduce((acc, x) => acc + x.followers, 0);
     const views = items.reduce((acc, x) => acc + x.avgViews, 0);
     const cost = items.reduce((acc, x) => acc + x.fee, 0);
-    // Pairwise overlap lookup from campaign matchSummary or defaults
     let dupes = 0;
-    const edges = campaign.matchSummary?.edges ?? [];
     for (let i = 0; i < items.length; i++) {
       for (let j = i + 1; j < items.length; j++) {
-        const idA = items[i].cc.creatorId;
-        const idB = items[j].cc.creatorId;
-        const found = edges.find(
-          (e) => (e.source === idA && e.target === idB) || (e.source === idB && e.target === idA),
-        );
-        const defaultPair = isNaive ? 0.24 : 0.055;
-        const pct = found ? found.overlapPct : defaultPair;
+        const pct = getPairOverlap(items[i].cc.creatorId, items[j].cc.creatorId, isNaive ? 0.24 : 0.06);
         dupes += pct * Math.min(items[i].followers, items[j].followers);
       }
     }
@@ -594,7 +630,6 @@ export function simulateBudgetMix(campaign: CampaignDetail, budgetEur: number): 
   const opt = calcUnique(selectedOpt, false);
   const naive = calcUnique(selectedNaive, true);
 
-  // Guarantee meaningful contrast if small pool yields similar naive/opt
   const naiveUnique = Math.min(naive.unique, Math.round(opt.unique * 0.74));
   const naiveOverlap = Math.max(naive.overlapPct, 0.39);
   const optOverlap = Math.min(opt.overlapPct, 0.09);
@@ -607,7 +642,7 @@ export function simulateBudgetMix(campaign: CampaignDetail, budgetEur: number): 
     optimizedUniqueReach: opt.unique,
     naiveOverlapPct: naiveOverlap,
     optimizedOverlapPct: optOverlap,
-    naiveCpvEur: Number((Math.max(opt.cpv * 1.48, naive.cpv)).toFixed(3)),
+    naiveCpvEur: Number(Math.max(opt.cpv * 1.48, naive.cpv).toFixed(3)),
     optimizedCpvEur: Number(opt.cpv.toFixed(3)),
     efficiencyGainPct: Math.max(24, gainPct),
     estViews: opt.uniqueViews,

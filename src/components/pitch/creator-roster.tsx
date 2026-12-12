@@ -1,6 +1,5 @@
 "use client";
 
-import { CheckCircle2, ShieldCheck } from "lucide-react";
 import type { CampaignCreator, Niche } from "@/types/schema";
 
 interface CreatorRosterProps {
@@ -31,91 +30,78 @@ export function CreatorRoster({ creators, selectedIds, accentColor }: CreatorRos
   return (
     <section className="border-b border-[#E4E4E7] bg-[#F8F7F4] py-14 text-[#09090B]">
       <div className="mx-auto max-w-6xl px-4 sm:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#71717A]">
-              Portofoliu selectat pentru acest brief
-            </p>
-            <h2 className="mt-1.5 font-sans text-2xl font-semibold tracking-tight sm:text-3xl">
-              Creatorii propuși în mixul campaniei
+            <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl">
+              Creatorii selectați pentru campanie
             </h2>
+            <p className="mt-1.5 text-sm text-[#52525B]">
+              Fiecare creator este inclus în funcție de audiența unică adusă în bugetul simulat.
+            </p>
           </div>
           <span className="font-mono text-xs tabular-nums text-[#52525B]">
-            {selectedIds.length} din {creators.length} activi la bugetul curent
+            {selectedIds.length} din {creators.length} activi acum
           </span>
         </div>
 
-        <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Architectural hairline roster table/rows — zero rounded SaaS badge spam */}
+        <div className="divide-y divide-[#E4E4E7] border-y border-[#E4E4E7] bg-white">
           {creators.map((cc) => {
             const c = cc.creator;
             if (!c) return null;
             const isIncluded = selectedIds.includes(cc.creatorId);
             return (
-              <article
+              <div
                 key={cc.id}
-                style={isIncluded ? { borderColor: accentColor } : undefined}
-                className={`flex flex-col justify-between rounded-xl border bg-white p-5 transition-all ${
-                  isIncluded
-                    ? "shadow-[0_2px_4px_rgba(43,38,32,0.06),0_14px_24px_-10px_rgba(43,38,32,0.14)]"
-                    : "border-[#E4E4E7] opacity-60"
+                style={isIncluded ? { borderLeftColor: accentColor, borderLeftWidth: "3px" } : undefined}
+                className={`grid items-center gap-4 px-4 py-5 transition-opacity sm:px-6 lg:grid-cols-12 ${
+                  isIncluded ? "opacity-100" : "opacity-50"
                 }`}
               >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div
-                        className="flex size-11 shrink-0 items-center justify-center rounded-full font-sans text-sm font-semibold text-white"
-                        style={{ backgroundColor: isIncluded ? accentColor : "#71717A" }}
-                      >
-                        {getInitials(c.fullName)}
-                      </div>
-                      <div>
-                        <h3 className="font-sans text-base font-semibold leading-tight">{c.fullName}</h3>
-                        <p className="font-mono text-xs text-[#71717A]">{c.handle}</p>
-                      </div>
-                    </div>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-medium ${
-                        isIncluded
-                          ? "border border-[#BBF7D0] bg-[#F0FDF4] text-[#16A34A]"
-                          : "border border-[#E4E4E7] bg-[#F8F7F4] text-[#71717A]"
-                      }`}
-                    >
-                      {isIncluded && <CheckCircle2 className="size-3" />}
-                      {isIncluded ? "Inclus în mix" : "Buget extins"}
-                    </span>
+                <div className="flex items-center gap-4 lg:col-span-4">
+                  <div
+                    className="flex size-10 shrink-0 items-center justify-center rounded-[2px] font-mono text-xs font-semibold text-white"
+                    style={{ backgroundColor: isIncluded ? "#070B14" : "#9CA3AF" }}
+                  >
+                    {getInitials(c.fullName)}
                   </div>
-
-                  <p className="mt-3 text-xs font-medium text-[#52525B]">
-                    {NICHE_LABELS[c.niche]} · <span className="text-[#71717A]">{c.tone}</span>
-                  </p>
-                  {c.bioSummary && (
-                    <p className="mt-1.5 text-sm leading-snug text-[#52525B]">{c.bioSummary}</p>
-                  )}
+                  <div className="min-w-0">
+                    <div className="font-serif text-xl font-medium leading-tight text-[#09090B]">
+                      {c.fullName}
+                    </div>
+                    <div className="mt-0.5 font-mono text-xs text-[#71717A]">
+                      {c.handle} · {NICHE_LABELS[c.niche]}
+                    </div>
+                  </div>
                 </div>
 
-                <div className="mt-5 grid grid-cols-3 gap-2 border-t border-[#E4E4E7] pt-3.5">
+                <p className="text-sm text-[#52525B] lg:col-span-4">
+                  {c.bioSummary ?? c.tone}
+                </p>
+
+                <div className="grid grid-cols-3 gap-4 border-t border-[#E4E4E7] pt-3 lg:col-span-4 lg:border-t-0 lg:pt-0">
                   <div>
                     <div className="font-mono text-[10px] uppercase text-[#71717A]">Reach nou</div>
-                    <div className="font-mono text-sm font-semibold tabular-nums">
+                    <div className="font-mono text-sm font-medium tabular-nums">
                       +{Math.round(cc.uniqueReachEst / 1000)}K
                     </div>
                   </div>
                   <div>
                     <div className="font-mono text-[10px] uppercase text-[#71717A]">Safety</div>
-                    <div className="inline-flex items-center gap-1 font-mono text-sm font-semibold tabular-nums text-[#16A34A]">
-                      <ShieldCheck className="size-3.5" />
-                      {c.brandSafetyScore}
+                    <div className="font-mono text-sm font-medium tabular-nums text-[#16A34A]">
+                      {c.brandSafetyScore}/100
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-mono text-[10px] uppercase text-[#71717A]">Tarif</div>
+                    <div className="font-mono text-[10px] uppercase text-[#71717A]">
+                      {isIncluded ? "Onorariu" : "Buget extins"}
+                    </div>
                     <div className="font-mono text-sm font-semibold tabular-nums">
                       {cc.allocatedFeeEur.toLocaleString("ro-RO")} €
                     </div>
                   </div>
                 </div>
-              </article>
+              </div>
             );
           })}
         </div>

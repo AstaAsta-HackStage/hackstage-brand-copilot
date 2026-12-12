@@ -27,22 +27,24 @@ export function BudgetSimulator({
 }: BudgetSimulatorProps) {
   const chartData = [
     {
-      name: "Mix Naiv (fani dublați)",
+      name: "Selecție standard",
       reach: Math.round(simulation.naiveReach / 1000),
-      overlap: `${Math.round(simulation.naiveOverlapPct * 100)}% overlap`,
       isOpt: false,
     },
     {
-      name: "Mix Optimizat AI",
+      name: "Mix optimizat AI",
       reach: Math.round(simulation.optimizedUniqueReach / 1000),
-      overlap: `${Math.round(simulation.optimizedOverlapPct * 100)}% overlap`,
       isOpt: true,
     },
   ];
 
   const savedCpvPct = Math.max(
     18,
-    Math.round(((simulation.naiveCpvEur - simulation.optimizedCpvEur) / Math.max(0.001, simulation.naiveCpvEur)) * 100),
+    Math.round(
+      ((simulation.naiveCpvEur - simulation.optimizedCpvEur) /
+        Math.max(0.001, simulation.naiveCpvEur)) *
+        100,
+    ),
   );
 
   return (
@@ -50,7 +52,7 @@ export function BudgetSimulator({
       id="budget-simulator"
       className="relative border-b border-[#E4E4E7] bg-white py-14 text-[#09090B]"
     >
-      {/* Subtle 5-column architectural backdrop grid */}
+      {/* Subtle 5-column architectural grid */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 mx-auto grid max-w-6xl grid-cols-5 px-4 sm:px-8"
@@ -63,28 +65,28 @@ export function BudgetSimulator({
       <div className="relative mx-auto max-w-6xl px-4 sm:px-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#71717A]">
-              Simulator interactiv · sincronizat live în URL
-            </p>
-            <h2 className="mt-1.5 font-sans text-2xl font-semibold tracking-tight sm:text-3xl">
-              Ajustează bugetul și vezi audiența unică câștigată
+            <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl">
+              Simulare buget și audiență unică
             </h2>
+            <p className="mt-1.5 text-sm text-[#52525B]">
+              Ajustează bugetul pentru a recalcula instant creatorii selectați și suprapunerea de public.
+            </p>
           </div>
-          <div className="rounded-lg border border-[#E4E4E7] bg-[#F8F7F4] px-4 py-2 text-right">
-            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#71717A]">
+          <div className="text-left sm:text-right">
+            <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#71717A]">
               Buget simulat
-            </div>
-            <div className="font-mono text-2xl font-semibold tabular-nums text-[#09090B]">
+            </span>
+            <div className="font-serif text-4xl font-medium tabular-nums text-[#09090B]">
               {budget.toLocaleString("ro-RO")} €
             </div>
           </div>
         </div>
 
-        {/* Slider bar */}
-        <div className="mt-7 rounded-xl border border-[#E4E4E7] bg-[#F8F7F4] p-5 shadow-[0_2px_4px_rgba(43,38,32,0.05)]">
+        {/* Clean hairline control bar (zero card-in-card nesting) */}
+        <div className="mt-7 border-y border-[#E4E4E7] bg-[#F8F7F4]/70 px-4 py-5 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#52525B]">
-            <span className="font-medium">Trage cursorul pentru a adăuga sau scoate creatori din mix:</span>
-            <span className="font-mono tabular-nums">
+            <span>Mișcă cursorul între 6.000 € și 25.000 €</span>
+            <span className="font-mono tabular-nums text-[#09090B]">
               {simulation.selectedCreatorIds.length} creatori incluși · {simulation.totalAllocatedEur.toLocaleString("ro-RO")} € alocați
             </span>
           </div>
@@ -97,43 +99,41 @@ export function BudgetSimulator({
             aria-label="Buget campanie în euro"
             onChange={(e) => onBudgetChange(Number(e.target.value))}
             style={{ accentColor }}
-            className="mt-4 h-2 w-full cursor-pointer appearance-none rounded-full bg-[#E4E4E7]"
+            className="mt-3.5 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[#D4D4D8]"
           />
           <div className="mt-2 flex justify-between font-mono text-[11px] tabular-nums text-[#71717A]">
             <span>6.000 €</span>
-            <span>15.000 € (Recomandat)</span>
+            <span>15.000 € recomandat</span>
             <span>25.000 €</span>
           </div>
         </div>
 
-        {/* 2-col Chart + Efficiency Proof */}
-        <div className="mt-8 grid items-stretch gap-6 lg:grid-cols-12">
-          <div className="rounded-xl border border-[#E4E4E7] bg-white p-5 shadow-[0_2px_4px_rgba(43,38,32,0.05),0_14px_24px_-10px_rgba(43,38,32,0.12)] lg:col-span-7">
+        {/* Open 2-column architectural split separated by 1px hairline */}
+        <div className="mt-10 grid items-center gap-8 lg:grid-cols-12">
+          <div className="lg:col-span-7">
             <div className="mb-3 flex items-center justify-between">
-              <span className="text-sm font-semibold text-[#09090B]">
-                Reach Unic (mii urmăritori reali ne-dublați)
+              <span className="text-sm font-medium text-[#09090B]">
+                Audiență unică netă (mii de fani ne-dublați)
               </span>
-              <span className="font-mono text-xs tabular-nums text-[#71717A]">
-                unitate: K fani unici
-              </span>
+              <span className="font-mono text-xs tabular-nums text-[#71717A]">K fani</span>
             </div>
-            <div className="h-[280px] w-full">
+            <div className="h-[260px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} margin={{ top: 12, right: 16, left: -12, bottom: 4 }}>
+                <BarChart data={chartData} margin={{ top: 10, right: 12, left: -12, bottom: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E4E4E7" vertical={false} />
                   <XAxis dataKey="name" tick={{ fill: "#52525B", fontSize: 12 }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fill: "#71717A", fontSize: 11 }} axisLine={false} tickLine={false} />
                   <Tooltip
                     formatter={(val) => [`${Number(val ?? 0).toLocaleString("ro-RO")}K fani unici`, "Reach"]}
                     contentStyle={{
-                      borderRadius: "8px",
+                      borderRadius: "2px",
                       border: "1px solid #E4E4E7",
                       fontSize: "12px",
                     }}
                   />
-                  <Bar dataKey="reach" radius={[6, 6, 0, 0]} maxBarSize={92}>
+                  <Bar dataKey="reach" radius={[2, 2, 0, 0]} maxBarSize={96}>
                     {chartData.map((entry, idx) => (
-                      <Cell key={idx} fill={entry.isOpt ? accentColor : "#CBD5E1"} />
+                      <Cell key={idx} fill={entry.isOpt ? accentColor : "#D6D3CD"} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -141,29 +141,31 @@ export function BudgetSimulator({
             </div>
           </div>
 
-          <div className="flex flex-col justify-between gap-4 rounded-xl border border-[#E4E4E7] bg-[#F8F7F4] p-6 lg:col-span-5">
-            <div>
-              <div className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#71717A]">
-                Avantajul optimizării matematice
-              </div>
-              <div className="mt-2 font-serif text-4xl font-medium tabular-nums text-[#D4A36A]">
-                +{simulation.efficiencyGainPct}% audiență nouă
-              </div>
-              <p className="mt-2 text-sm leading-relaxed text-[#52525B]">
-                În loc să plătiți aceiași fani de 3 ori pe o singură nișă ({Math.round(simulation.naiveOverlapPct * 100)}% overlap), algoritmul combină creatori complementari cu doar{" "}
-                <strong className="font-mono text-[#09090B]">
-                  {Math.round(simulation.optimizedOverlapPct * 100)}%
-                </strong>{" "}
-                suprapunere.
-              </p>
+          <div className="border-t border-[#E4E4E7] pt-6 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+            <div className="text-xs uppercase tracking-[0.08em] text-[#71717A]">
+              Câștig net față de selecția naivă
             </div>
+            <div className="mt-2 font-serif text-4xl font-medium tabular-nums text-[#B48A4E] sm:text-5xl">
+              +{simulation.efficiencyGainPct}% audiență nouă
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-[#52525B]">
+              O selecție clasică după numărul brut de urmăritori repetă aceiași fani în proporție de{" "}
+              <strong className="font-mono text-[#09090B]">
+                {Math.round(simulation.naiveOverlapPct * 100)}%
+              </strong>
+              . Mixul optimizat combină nișe complementare și coboară suprapunerea la{" "}
+              <strong className="font-mono text-[#09090B]">
+                {Math.round(simulation.optimizedOverlapPct * 100)}%
+              </strong>
+              .
+            </p>
 
-            <div className="grid grid-cols-2 gap-3 border-t border-[#E4E4E7] pt-4">
+            <div className="mt-6 grid grid-cols-2 gap-4 border-t border-[#E4E4E7] pt-5">
               <div>
                 <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#71717A]">
                   Vizualizări estimate
                 </div>
-                <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#09090B]">
+                <div className="mt-1 font-serif text-2xl font-medium tabular-nums text-[#09090B]">
                   {simulation.estViews.toLocaleString("ro-RO")}
                 </div>
               </div>
@@ -171,7 +173,7 @@ export function BudgetSimulator({
                 <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#71717A]">
                   Economie CPV
                 </div>
-                <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#16A34A]">
+                <div className="mt-1 font-serif text-2xl font-medium tabular-nums text-[#16A34A]">
                   -{savedCpvPct}% / view
                 </div>
               </div>

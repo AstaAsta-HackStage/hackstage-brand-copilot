@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowUpRight, CheckCircle2, Globe, QrCode } from "lucide-react";
+import { ArrowUpRight, Globe, QrCode } from "lucide-react";
 import type { CampaignDetail } from "@/types/schema";
 import { QUERY_KEYS, ROUTES } from "@/lib/routes";
 import {
+  formatCampaignStatusRo,
   getAllFallbackCampaigns,
   resolveAgencyClient,
   resolveCampaignClient,
@@ -59,22 +60,21 @@ export function BrandPortalClient() {
   return (
     <div className="min-h-screen bg-[#F8F7F4] text-[#09090B]">
       {/* Executive Brand Summary Bar */}
-      <section className="border-b border-[#E4E4E7] bg-[#070B14] py-8 text-[#F4EFE6]">
+      <section className="border-b border-[#E4E4E7] bg-[#070B14] py-9 text-[#F4EFE6]">
         <div className="mx-auto flex max-w-6xl flex-col justify-between gap-6 px-4 sm:px-8 lg:flex-row lg:items-center">
           <div>
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-[#C6A87D]">
+            <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs text-[#C6A87D]">
               <span>Portal Client · {agency.name}</span>
-              <span>·</span>
-              <span className="inline-flex items-center gap-1 text-[#86EFAC]">
-                <CheckCircle2 className="size-3" />
-                {activeCampaign.status.replaceAll("_", " ")}
+              <span className="opacity-40">/</span>
+              <span className="text-[#86EFAC]">
+                {formatCampaignStatusRo(activeCampaign.status)}
               </span>
             </div>
-            <h1 className="mt-1.5 font-serif text-3xl font-medium sm:text-4xl">
+            <h1 className="mt-2 font-serif text-3xl font-medium sm:text-4xl">
               {activeCampaign.brandName} — Delivery Room &amp; Pitch
             </h1>
-            <p className="mt-1 text-sm text-[#9BA3B4]">
-              Aprobi doar clipurile verificate ANPC de agenție sau deschizi microsite-ul interactiv cu QR.
+            <p className="mt-1.5 text-sm text-[#9BA3B4]">
+              Aprobi exclusiv clipurile verificate ANPC de agenție sau deschizi microsite-ul interactiv cu QR.
             </p>
           </div>
 
@@ -102,11 +102,10 @@ export function BrandPortalClient() {
 
             <Link
               href={`${ROUTES.pitch(slug)}?budget=${activeCampaign.budgetEur}`}
-              style={{ backgroundColor: accentColor }}
-              className="inline-flex min-h-11 items-center gap-2 rounded-[2px] px-5 py-2.5 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-white transition-opacity hover:opacity-90"
+              className="inline-flex min-h-11 items-center gap-2 rounded-[2px] bg-[#F4EFE6] px-5 py-2.5 font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[#070B14] transition-opacity hover:opacity-90"
             >
               <QrCode className="size-4" />
-              Deschide Pitch Microsite + QR
+              Deschide Pitch + QR
               <ArrowUpRight className="size-3.5" />
             </Link>
           </div>
@@ -117,6 +116,8 @@ export function BrandPortalClient() {
         key={`${activeCampaign.id}-${activeCampaign.deliverables.length}`}
         deliverables={activeCampaign.deliverables}
         creators={activeCampaign.creators}
+        campaignSlug={activeCampaign.pitchSlug}
+        brandName={activeCampaign.brandName}
         accentColor={accentColor}
       />
     </div>
