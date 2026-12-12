@@ -278,7 +278,7 @@ export function AgencyShowcase({
           key={`${prefix}-${idx}`}
           className="flex items-center gap-6 whitespace-nowrap"
         >
-          <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-white/65">
+          <span className="font-mono text-xs uppercase tracking-[0.08em] text-white/65">
             {text}
           </span>
           <span aria-hidden="true" className="text-xs text-white/30">
@@ -321,20 +321,20 @@ export function AgencyShowcase({
                 name={agency.name}
                 className="h-7 w-auto"
               />
-              <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+              <span className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                 (01) • Parteneriate Branduri
               </span>
             </div>
             <div className="flex items-center gap-2 font-mono text-xs">
               <Link
                 href={ROUTES.brand}
-                className="rounded-full bg-[#15161C] px-3.5 py-1.5 text-white/75 transition-colors hover:bg-white hover:text-black"
+                className="inline-flex min-h-[40px] items-center rounded-full bg-[#15161C] px-4 py-2 text-white/75 transition-colors hover:bg-white hover:text-black"
               >
                 Portal Client
               </Link>
               <Link
                 href={ROUTES.agency}
-                className="rounded-full bg-[#15161C] px-3.5 py-1.5 text-white/75 transition-colors hover:bg-white hover:text-black"
+                className="inline-flex min-h-[40px] items-center rounded-full bg-[#15161C] px-4 py-2 text-white/75 transition-colors hover:bg-white hover:text-black"
               >
                 Workspace Agenție
               </Link>
@@ -343,7 +343,7 @@ export function AgencyShowcase({
 
           <div className="mt-10 grid items-center gap-10 lg:mt-14 lg:grid-cols-12">
             <div className="lg:col-span-7">
-              <div className="showcase-hero-stagger flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+              <div className="showcase-hero-stagger flex items-center gap-2 font-mono text-xs uppercase tracking-[0.04em] text-white/55">
                 <span
                   className="inline-block size-2 rounded-full"
                   style={{ backgroundColor: accentColor }}
@@ -400,7 +400,7 @@ export function AgencyShowcase({
                 <div className="flex flex-col justify-between rounded-[28px] border border-white/[0.08] bg-[#0B0C10]/90 p-8 backdrop-blur-sm">
                   <div>
                     <div
-                      className="font-mono text-[10px] uppercase tracking-[0.06em]"
+                      className="font-mono text-xs uppercase tracking-[0.06em]"
                       style={{ color: accentColor }}
                     >
                       {agency.name} • Vitrină Campanii
@@ -477,14 +477,14 @@ export function AgencyShowcase({
                             />
                           )}
                           <div className="relative z-10 flex items-center justify-between p-3.5">
-                            <span className="rounded-full border border-white/15 bg-black/70 px-2.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.05em] text-white/80 backdrop-blur-md">
+                            <span className="rounded-full border border-white/15 bg-black/70 px-3 py-0.5 font-mono text-xs uppercase tracking-[0.05em] text-white/80 backdrop-blur-md">
                               Pitch 3D Live
                             </span>
                             <ArrowUpRight className="size-4 text-white/70 transition-transform duration-300 group-hover:rotate-45 group-hover:text-white" />
                           </div>
                           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/85 to-transparent p-4">
                             <div
-                              className="font-mono text-[10px] tabular-nums"
+                              className="font-mono text-xs tabular-nums"
                               style={{ color: idx === 1 && sim ? "#4ADE80" : accentColor }}
                             >
                               {badgeLabel}
@@ -535,7 +535,7 @@ export function AgencyShowcase({
                 pitch-uri active
               </span>
             </div>
-            <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-white/40">
+            <span className="font-mono text-xs uppercase tracking-[0.06em] text-white/45">
               {AI_LABEL} • Art. 9.5 GDPR
             </span>
           </div>
@@ -566,7 +566,7 @@ export function AgencyShowcase({
                 Procesul {agency.name} de la brief la clipuri aprobate legal.
               </p>
             </div>
-            <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+            <span className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
               Metodologie ……… (02)
             </span>
           </div>
@@ -611,10 +611,10 @@ export function AgencyShowcase({
               </p>
             </div>
             <div className="flex flex-col items-start gap-1.5 sm:items-end">
-              <span className="font-mono text-[11px] uppercase tracking-[0.04em] tabular-nums text-white/50">
+              <span className="font-mono text-xs uppercase tracking-[0.04em] tabular-nums text-white/50">
                 Talente ……… (03)
               </span>
-              <span className="font-mono text-[11px] tabular-nums text-[#4ADE80]">
+              <span className="font-mono text-xs tabular-nums text-[#4ADE80]">
                 ({String(filteredRoster.length).padStart(2, "0")}) afișați
               </span>
             </div>
@@ -640,7 +640,7 @@ export function AgencyShowcase({
                     key={key}
                     type="button"
                     onClick={() => setNicheFilter(key)}
-                    className={`rounded-full px-4 py-1.5 font-mono text-xs transition-colors ${
+                    className={`min-h-[40px] rounded-full px-4 py-2 font-mono text-xs transition-colors ${
                       active
                         ? "bg-white font-medium text-black"
                         : "text-white/65 hover:bg-white/10 hover:text-white"
@@ -713,11 +713,11 @@ export function AgencyShowcase({
                       className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/85 to-transparent"
                     />
 
-                    <div className="relative z-10 flex items-center justify-between gap-2 p-4 font-mono text-[10px]">
+                    <div className="relative z-10 flex items-center justify-between gap-2 p-4 font-mono text-xs">
                       <span className="rounded-full border border-white/15 bg-black/75 px-2.5 py-0.5 uppercase tracking-[0.04em] text-white/80 backdrop-blur-md">
                         {NICHE_LABELS[c.niche]}
                       </span>
-                      <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/15 px-2 py-0.5 tabular-nums text-[#4ADE80] backdrop-blur-md">
+                      <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/15 px-2.5 py-0.5 tabular-nums text-[#4ADE80] backdrop-blur-md">
                         {c.brandSafetyScore}
                       </span>
                     </div>
@@ -752,7 +752,7 @@ export function AgencyShowcase({
                             `Vreau un mix care să includă ${c.fullName} (${c.handle}) — ${NICHE_LABELS[c.niche]}.`,
                           )
                         }
-                        className="mt-3 inline-flex w-full items-center justify-between rounded-full border border-white/15 bg-black/75 px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.04em] text-white/80 backdrop-blur-md transition-colors hover:bg-white hover:text-black"
+                        className="mt-3 inline-flex min-h-[40px] w-full items-center justify-between rounded-full border border-white/15 bg-black/75 px-4 py-2 font-mono text-xs uppercase tracking-[0.04em] text-white/85 backdrop-blur-md transition-colors hover:bg-white hover:text-black"
                       >
                         <span>Include în brief</span>
                         <ArrowUpRight className="size-3" />
@@ -781,7 +781,7 @@ export function AgencyShowcase({
         <div className="relative mx-auto max-w-6xl px-4 sm:px-8">
           <div className="flex flex-col justify-between gap-8 rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-8 sm:p-10 lg:flex-row lg:items-center">
             <div className="max-w-xl">
-              <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+              <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                 Următorul pas • Propunere dedicată (04)
               </div>
               <h2 className="mt-2.5 text-[clamp(28px,3.2vw,42px)] font-medium leading-[1.02] tracking-[-0.04em]">
@@ -839,7 +839,7 @@ export function AgencyShowcase({
       >
         <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] pb-4">
           <div>
-            <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-white/50">
+            <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
               Solicitare ofertă B2B
             </div>
             <h1
@@ -853,7 +853,7 @@ export function AgencyShowcase({
             type="button"
             aria-label="Închide"
             onClick={() => setModalOpen(false)}
-            className="flex size-9 items-center justify-center rounded-full bg-[#15161C] text-white/70 hover:bg-white hover:text-black"
+            className="flex size-11 items-center justify-center rounded-full bg-[#15161C] text-white/70 hover:bg-white hover:text-black"
           >
             <X className="size-4" />
           </button>
@@ -895,7 +895,7 @@ export function AgencyShowcase({
         ) : (
           <form onSubmit={handleLeadSubmit} className="mt-5 space-y-4">
             <div>
-              <label className="block font-mono text-[11px] uppercase text-white/55">
+              <label className="block font-mono text-xs uppercase text-white/55">
                 Nume Companie / Brand
               </label>
               <input
@@ -908,7 +908,7 @@ export function AgencyShowcase({
               />
             </div>
             <div>
-              <label className="block font-mono text-[11px] uppercase text-white/55">
+              <label className="block font-mono text-xs uppercase text-white/55">
                 Email de Business
               </label>
               <input
@@ -921,7 +921,7 @@ export function AgencyShowcase({
               />
             </div>
             <div>
-              <label className="block font-mono text-[11px] uppercase text-white/55">
+              <label className="block font-mono text-xs uppercase text-white/55">
                 Buget Estimativ
               </label>
               <select
@@ -935,7 +935,7 @@ export function AgencyShowcase({
               </select>
             </div>
             <div>
-              <label className="block font-mono text-[11px] uppercase text-white/55">
+              <label className="block font-mono text-xs uppercase text-white/55">
                 Obiectiv &amp; Produs (pe scurt)
               </label>
               <textarea
@@ -948,7 +948,7 @@ export function AgencyShowcase({
             </div>
 
             <div className="flex items-center justify-between pt-2">
-              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-white/50">
+              <span className="inline-flex items-center gap-1.5 font-mono text-xs text-white/50">
                 <ShieldCheck className="size-3.5 text-[#4ADE80]" />
                 Zero upload public de fișiere
               </span>

@@ -162,21 +162,21 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
       {/* Minimal Dual Floating Studio Noir Glass Pills */}
       <header className="pointer-events-none fixed inset-x-4 top-4 z-40 mx-auto flex max-w-6xl items-center justify-between gap-2 sm:inset-x-8 print:hidden">
         {/* Left Brand Pill */}
-        <div className="pointer-events-auto flex min-w-0 max-w-[175px] items-center gap-2 rounded-full border border-white/10 bg-[#0B0C10]/80 px-3 py-1.5 text-white backdrop-blur-xl sm:max-w-none sm:gap-2.5 sm:px-3.5">
+        <div className="pointer-events-auto flex min-w-0 max-w-[190px] items-center gap-1.5 rounded-full border border-white/10 bg-[#0B0C10]/80 px-2.5 py-1 text-white backdrop-blur-xl sm:max-w-none sm:gap-2 sm:px-3.5">
           {!isClientQrView && (
             <Link
               href={ROUTES.brand}
               aria-label="Înapoi la portal"
-              className="inline-flex shrink-0 items-center gap-1 rounded-full pr-0.5 font-mono text-[11px] text-white/60 hover:text-white sm:pr-1"
+              className="inline-flex min-h-[40px] min-w-[40px] -ml-1 shrink-0 items-center justify-center rounded-full font-mono text-xs text-white/65 transition-colors hover:bg-white/10 hover:text-white"
             >
-              <ArrowLeft className="size-3.5" />
+              <ArrowLeft className="size-4" />
             </Link>
           )}
           <span
             className="inline-block size-2 shrink-0 rounded-full"
             style={{ backgroundColor: accentColor }}
           />
-          <span className="truncate font-mono text-[11px] tracking-wide text-white">
+          <span className="truncate font-mono text-xs tracking-wide text-white">
             <span className="hidden sm:inline">{agency.name} × </span>
             <strong>{campaign.brandName}</strong>
           </span>
@@ -195,7 +195,7 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
                   <Link
                     key={c.id}
                     href={ROUTES.pitch(targetSlug)}
-                    className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] transition-colors ${
+                    className={`inline-flex min-h-[40px] items-center rounded-full px-3 py-1 font-mono text-xs transition-colors ${
                       active
                         ? "bg-white font-medium text-black"
                         : "text-white/55 hover:text-white"
@@ -214,30 +214,30 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
           <button
             type="button"
             onClick={() => setTab("proposal")}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 font-mono text-[11px] transition-colors ${
+            className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 font-mono text-xs transition-colors ${
               tab === "proposal"
                 ? "bg-white font-medium text-black"
                 : "text-white/60 hover:text-white"
             }`}
           >
-            <Layers className="size-3 shrink-0" />
+            <Layers className="size-3.5 shrink-0" />
             <span>Propunere</span>
           </button>
 
           <button
             type="button"
             onClick={() => setTab("deliverables")}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 font-mono text-[11px] transition-colors ${
+            className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 font-mono text-xs transition-colors ${
               tab === "deliverables"
                 ? "bg-white font-medium text-black"
                 : "text-white/60 hover:text-white"
             }`}
           >
-            <Film className="size-3 shrink-0" />
+            <Film className="size-3.5 shrink-0" />
             <span>Clipuri</span>
             {visibleDeliverablesCount > 0 && (
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-[#16A34A] px-1.5 py-0.2 text-[10px] font-semibold text-white">
-                <CheckCircle2 className="size-2.5" />
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-[#16A34A] px-2 py-0.5 text-xs font-semibold text-white">
+                <CheckCircle2 className="size-3" />
                 {visibleDeliverablesCount}
               </span>
             )}
@@ -289,6 +289,8 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
           />
           <ConceptsStudio
             campaignId={campaign.id}
+            brandName={campaign.brandName}
+            pitchSlug={campaign.pitchSlug}
             creators={campaign.creators}
             accentColor={accentColor}
           />

@@ -101,7 +101,7 @@ export function PitchQrFooter({
           <h2 className="text-[clamp(30px,3.6vw,48px)] font-medium leading-[0.98] tracking-[-0.04em]">
             Aprobare &amp; Distribuție
           </h2>
-          <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+          <span className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
             Undă verde ……… (06)
           </span>
         </div>
@@ -119,7 +119,7 @@ export function PitchQrFooter({
               />
             </div>
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+              <p className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                 Acces mobil instant • Fără parolă
               </p>
               <h3 className="mt-1.5 text-2xl font-medium tracking-[-0.03em]">
@@ -152,7 +152,7 @@ export function PitchQrFooter({
           {/* Right: Single Decisive Approval CTA (--brand pill) */}
           <div className="flex flex-col justify-between rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-7 lg:col-span-6">
             <div>
-              <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+              <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                 Decizie campanie • 1 click
               </div>
               <h3 className="mt-1.5 text-2xl font-medium tracking-[-0.03em]">
