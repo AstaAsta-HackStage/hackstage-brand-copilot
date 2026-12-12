@@ -4,8 +4,8 @@
  *   left: agency switcher (color dot + name)  ·  center: role pills  ·  right: campaign context, Demo Safe, reset dot
  * - Role pills keep ?agency & ?campaign (and any other params).
  * - Switching agency drops ?campaign when that campaign belongs to another tenant.
- * - White-label: the active agency's primaryColor is written to --brand / --agency-accent (inline <style>).
- *   Rendered client-side (useSearchParams under the layout's Suspense), so :root's default --brand shows until mount.
+ * - Active agency: ?agency  >  hs_agency cookie (passed in by ShellTopbar)  >  Wave. Switching writes the cookie;
+ *   ShellTopbar themes --brand on the server from it, this <style> re-applies it when ?agency overrides.
  * - Hidden on /pitch/* so the brand Magic Link feels bespoke (DESIGN.md §1).
  * - Mobile (390px): role pills are icon-only, labels from `sm` up; Demo Safe label from `sm` up.
  */
@@ -14,6 +14,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Building2, Check, ChevronsUpDown, Clapperboard, Tag, X, type LucideIcon } from "lucide-react";
 import { MOCK_AGENCIES, getCampaign } from "@/lib/mock-data";
+import { agencyThemeCss, findAgency, readAgencyCookieClient, writeAgencyCookie } from "./agency-theme";
 import { readDemoSafeClient, writeDemoSafeClient } from "@/lib/demo";
 import { QUERY_KEYS, ROLE_ROUTES, roleFromPath } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -29,7 +30,6 @@ const ROLES: { role: Role; label: string; icon: LucideIcon }[] = [
 // Low-stakes demo guard, not auth — see .env.example.
 const DEMO_RESET_SECRET = process.env.NEXT_PUBLIC_DEMO_RESET_SECRET;
 
-const HEX_RE = /^#[0-9a-f]{3,8}$/i;
 const RESET_CONFIRM_MS = 4000;
 
 const demoSafeListeners = new Set<() => void>();
@@ -38,12 +38,18 @@ const subscribeDemoSafe = (l: () => void) => {
   return () => demoSafeListeners.delete(l);
 };
 
-export function Topbar() {
+export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
   const pathname = usePathname();
   const router = useRouter();
   const params = useSearchParams();
   const demoSafe = useSyncExternalStore(subscribeDemoSafe, readDemoSafeClient, () => false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const urlAgency = findAgency(params.get(QUERY_KEYS.agency));
+
+  // A shared link with ?agency=… becomes the remembered agency too
+  useEffect(() => {
+    if (urlAgency && readAgencyCookieClient() !== urlAgency.slug) writeAgencyCookie(urlAgency.slug);
+  }, [urlAgency]);
 
   // Inline reset confirm auto-cancels after 4s
   useEffect(() => {
@@ -55,8 +61,7 @@ export function Topbar() {
   if (pathname.startsWith("/pitch")) return null;
 
   const activeRole = roleFromPath(pathname);
-  const agency = MOCK_AGENCIES.find((a) => a.slug === params.get(QUERY_KEYS.agency)) ?? MOCK_AGENCIES[0];
-  const accent = HEX_RE.test(agency.primaryColor) ? agency.primaryColor : MOCK_AGENCIES[0].primaryColor;
+  const agency = urlAgency ?? findAgency(cookieAgencySlug) ?? MOCK_AGENCIES[0];
   const campaign = getCampaign(params.get(QUERY_KEYS.campaign) ?? "");
 
   const withParams = (path: string, patch?: Record<string, string | null>) => {
@@ -69,6 +74,7 @@ export function Topbar() {
   const switchAgency = (slug: string) => {
     const target = MOCK_AGENCIES.find((a) => a.slug === slug);
     const keepCampaign = campaign && target && campaign.agencyId === target.id;
+    writeAgencyCookie(slug);
     router.push(withParams(pathname, { [QUERY_KEYS.agency]: slug, [QUERY_KEYS.campaign]: keepCampaign ? campaign.id : null }));
   };
 
@@ -89,11 +95,11 @@ export function Topbar() {
   return (
     <header className="sticky top-0 z-50 flex h-topbar items-center justify-between gap-2 border-b bg-background/85 px-3 backdrop-blur sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-4 sm:px-6">
       {/* White-label accent for the whole app (--brand for Tailwind, --agency-accent per DESIGN.md). */}
-      <style>{`:root{--brand:${accent};--agency-accent:${accent}}`}</style>
+      <style>{agencyThemeCss(agency)}</style>
 
       {/* Agency switcher — native select overlaid for a11y + native mobile picker */}
       <div className="relative inline-flex h-9 min-w-0 max-w-full items-center gap-2 justify-self-start rounded-lg px-1.5 transition-colors hover:bg-muted focus-within:ring-2 focus-within:ring-brand/40 sm:px-2">
-        <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: accent }} />
+        <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: "var(--agency-accent)" }} />
         <span className="truncate text-[13px] font-semibold tracking-tight sm:text-sm">{agency.name}</span>
         <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         <select
