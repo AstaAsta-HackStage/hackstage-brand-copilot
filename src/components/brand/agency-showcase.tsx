@@ -16,6 +16,7 @@ import {
   simulateBudgetMix,
 } from "@/components/pitch/pitch-fallback-data";
 import type { CreatorProfile, Niche } from "@/types/schema";
+import { AI_LABEL } from "@/types/schema";
 
 const NICHE_LABELS: Record<Niche, string> = {
   music: "Muzică & Festival",
@@ -262,7 +263,7 @@ export function AgencyShowcase({
               </p>
             </div>
             <span className="font-mono text-xs text-[#71717A]">
-              Date sintetice conform Art. 9.5 GDPR
+              {AI_LABEL} · Date sintetice conform Art. 9.5 GDPR
             </span>
           </div>
 
@@ -276,6 +277,7 @@ export function AgencyShowcase({
                 ["fitness_sports", "Sport"],
                 ["food_street", "Street"],
                 ["beauty_lifestyle", "Beauty"],
+                ["comedy", "Comedie"],
               ] as const
             ).map(([key, label]) => {
               const active = nicheFilter === key;
@@ -297,7 +299,7 @@ export function AgencyShowcase({
             })}
           </div>
 
-          <div className="divide-y divide-[#E4E4E7] border-b border-[#E4E4E7]">
+          <div className="grid grid-cols-1 gap-4 pt-6 sm:grid-cols-2 lg:grid-cols-4">
             {filteredRoster.map((c) => {
               const initials = c.fullName
                 .split(" ")
@@ -305,51 +307,67 @@ export function AgencyShowcase({
                 .join("")
                 .slice(0, 2)
                 .toUpperCase();
+              const portraitSrc = getCreatorPortraitSrc(c.handle, c.avatarUrl, c.niche);
               return (
-                <div
+                <article
                   key={c.id}
-                  className="group grid items-center gap-4 py-4 sm:grid-cols-12"
+                  className="group relative aspect-[3/4] overflow-hidden rounded-[2px] border border-[#E4E4E7] bg-[#070B14] text-[#F4EFE6]"
                 >
-                  <div className="flex items-center gap-3.5 sm:col-span-4">
-                    {getCreatorPortraitSrc(c.handle, c.avatarUrl) && !brokenAvatars[c.id] ? (
-                      <div className="relative size-10 shrink-0 overflow-hidden rounded-[2px] border border-[#E4E4E7] bg-[#070B14]">
-                        <Image
-                          src={getCreatorPortraitSrc(c.handle, c.avatarUrl)!}
-                          alt={c.fullName}
-                          width={40}
-                          height={40}
-                          unoptimized
-                          onError={() =>
-                            setBrokenAvatars((prev) => ({ ...prev, [c.id]: true }))
-                          }
-                          className="h-full w-full object-cover grayscale transition-all duration-300 group-hover:scale-105 group-hover:grayscale-0"
-                        />
-                      </div>
-                    ) : (
-                      <div className="flex size-10 shrink-0 items-center justify-center rounded-[2px] bg-[#070B14] font-mono text-xs font-semibold text-[#F4EFE6]">
-                        {initials}
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <div className="font-serif text-xl font-medium">{c.fullName}</div>
-                      <div className="font-mono text-xs text-[#71717A]">
-                        {c.handle} · {NICHE_LABELS[c.niche]}
-                      </div>
+                  {!brokenAvatars[c.id] ? (
+                    <Image
+                      src={portraitSrc}
+                      alt={`${c.fullName} — portret editorial ${NICHE_LABELS[c.niche]}`}
+                      fill
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                      onError={() =>
+                        setBrokenAvatars((prev) => ({ ...prev, [c.id]: true }))
+                      }
+                      className="object-cover object-top grayscale contrast-[1.04] transition-all duration-500 group-hover:scale-105 group-hover:grayscale-0"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-[#070B14] font-serif text-4xl font-medium text-[#C6A87D]">
+                      {initials}
                     </div>
-                  </div>
-                  <p className="text-sm text-[#52525B] sm:col-span-5">{c.bioSummary}</p>
-                  <div className="flex items-center justify-between gap-4 font-mono text-xs sm:col-span-3 sm:justify-end">
-                    <span className="tabular-nums text-[#09090B]">
-                      {Math.round(c.followers / 1000)}K fani
+                  )}
+
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#070B14]/70 via-transparent to-transparent"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070B14] via-[#070B14]/80 to-transparent"
+                  />
+
+                  <div className="relative z-10 flex items-center justify-between gap-2 p-3.5 font-mono text-[10px]">
+                    <span className="rounded-[2px] border border-[#F4EFE6]/20 bg-[#070B14]/80 px-2 py-0.5 uppercase tracking-[0.06em] text-[#C6A87D] backdrop-blur-xs">
+                      {NICHE_LABELS[c.niche]}
                     </span>
-                    <span className="tabular-nums text-[#52525B]">
-                      {(c.engagementRate * 100).toFixed(1)}% ER
-                    </span>
-                    <span className="tabular-nums text-[#16A34A]">
+                    <span className="rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14]/80 px-2 py-0.5 tabular-nums text-[#86EFAC] backdrop-blur-xs">
                       Safety {c.brandSafetyScore}
                     </span>
                   </div>
-                </div>
+
+                  <div className="absolute inset-x-0 bottom-0 z-10 p-4">
+                    <div className="font-serif text-2xl font-medium leading-tight">
+                      {c.fullName}
+                    </div>
+                    <div className="mt-0.5 font-mono text-xs text-[#9BA3B4]">{c.handle}</div>
+                    {c.bioSummary && (
+                      <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#E2E4EA]/85">
+                        {c.bioSummary}
+                      </p>
+                    )}
+                    <div className="mt-3 flex items-center justify-between border-t border-[#F4EFE6]/15 pt-2.5 font-mono text-xs">
+                      <span className="tabular-nums text-[#F4EFE6]">
+                        {Math.round(c.followers / 1000)}K fani
+                      </span>
+                      <span className="tabular-nums text-[#D4A36A]">
+                        {(c.engagementRate * 100).toFixed(1)}% ER
+                      </span>
+                    </div>
+                  </div>
+                </article>
               );
             })}
           </div>

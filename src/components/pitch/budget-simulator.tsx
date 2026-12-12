@@ -25,6 +25,7 @@ interface BudgetSimulatorProps {
   onBudgetChange: (nextBudget: number) => void;
   simulation: BudgetSimulation;
   accentColor: string;
+  motionEnabled?: boolean;
 }
 
 export function BudgetSimulator({
@@ -33,6 +34,7 @@ export function BudgetSimulator({
   onBudgetChange,
   simulation,
   accentColor,
+  motionEnabled = true,
 }: BudgetSimulatorProps) {
   const chartData = [
     {
@@ -74,7 +76,7 @@ export function BudgetSimulator({
 
   useGSAP(
     () => {
-      if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (!motionEnabled) {
         return;
       }
       gsap.from("[data-venn-left]", {
@@ -90,7 +92,7 @@ export function BudgetSimulator({
         scrollTrigger: { trigger: sectionRef.current, start: "top 82%", once: true },
       });
     },
-    { scope: sectionRef },
+    { scope: sectionRef, dependencies: [motionEnabled], revertOnUpdate: true },
   );
 
   return (
