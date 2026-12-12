@@ -19,9 +19,9 @@ export function KpiStrip({ mix, naive }: { mix: MixMetrics; naive: MixMetrics })
       label: "Overlap audiență",
       value: (
         <span className="inline-flex items-center gap-2">
-          <span className="text-[#DC2626]">{formatPct(naive.avgOverlapPct)}</span>
-          <ArrowRight className="size-5 text-[#9BA3B4]" />
-          <span className="text-[#16A34A]">{formatPct(mix.avgOverlapPct)}</span>
+          <span className="text-[#F87171]">{formatPct(naive.avgOverlapPct)}</span>
+          <ArrowRight className="size-5 text-white/40" />
+          <span className="text-[#4ADE80]">{formatPct(mix.avgOverlapPct)}</span>
         </span>
       ),
       delta: "public plătit o singură dată",
@@ -42,12 +42,12 @@ export function KpiStrip({ mix, naive }: { mix: MixMetrics; naive: MixMetrics })
   ];
 
   return (
-    <div className="grid grid-cols-4 divide-x divide-[#E4E4E7] border-y border-[#E4E4E7]">
+    <div className="grid grid-cols-4 divide-x divide-white/[0.08] border-y border-white/[0.08]">
       {items.map((it) => (
         <div key={it.label} className="flex flex-col gap-1.5 px-4 py-3 first:pl-0">
           <span className={eyebrow}>{it.label}</span>
           <span className={cn(display, "text-2xl font-semibold tabular-nums")}>{it.value}</span>
-          <span className={cn("font-mono text-[11px] tabular-nums", it.good ? "text-[#16A34A]" : "text-[#DC2626]")}>{it.delta}</span>
+          <span className={cn("font-[family-name:var(--font-ls-mono)] text-[11px] tabular-nums", it.good ? "text-[#4ADE80]" : "text-[#F87171]")}>{it.delta}</span>
         </div>
       ))}
     </div>

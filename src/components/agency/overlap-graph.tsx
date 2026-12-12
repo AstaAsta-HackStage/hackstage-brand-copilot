@@ -31,8 +31,8 @@ function CreatorCard({ data }: NodeProps<CreatorNode>) {
   return (
     <div
       className={cn(
-        "relative flex w-[212px] items-center gap-2.5 rounded-xl border bg-white px-3 py-2 transition-all duration-300",
-        data.active ? "border-brand shadow-[0_6px_16px_-6px_rgba(43,38,32,0.25)]" : "border-[#E4E4E7] opacity-45",
+        "relative flex w-[212px] items-center gap-2.5 rounded-[20px] border bg-[#0B0C10] px-3 py-2 transition-all duration-300",
+        data.active ? "border-brand" : "border-white/[0.08] opacity-45",
       )}
     >
       {data.active && (
@@ -41,12 +41,12 @@ function CreatorCard({ data }: NodeProps<CreatorNode>) {
           <span className="relative inline-flex size-2.5 rounded-full bg-brand" />
         </span>
       )}
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[11px] font-semibold text-brand">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[11px] font-semibold text-[color-mix(in_oklab,var(--brand),white_45%)]">
         {initials(data.label)}
       </span>
       <span className="flex min-w-0 flex-col">
         <span className={cn(display, "truncate text-[13px] font-medium")}>{data.label}</span>
-        <span className="truncate font-mono text-[10px] tabular-nums text-[#71717A]">
+        <span className="truncate font-[family-name:var(--font-ls-mono)] text-[10px] tabular-nums text-white/55">
           {NICHE_LABEL[data.niche as keyof typeof NICHE_LABEL]} · {formatCompact(data.followers)}
         </span>
       </span>
@@ -57,7 +57,7 @@ function CreatorCard({ data }: NodeProps<CreatorNode>) {
 
 function BrandBadge({ data }: NodeProps<BrandNode>) {
   return (
-    <div className="flex size-[88px] items-center justify-center rounded-full bg-[#09090B] p-2 text-center text-[12px] leading-tight font-semibold text-white ring-4 ring-brand/25">
+    <div className="flex size-[88px] items-center justify-center rounded-full bg-white/95 p-2 text-center text-[12px] leading-tight font-semibold text-black ring-4 ring-brand/25">
       <span className={display}>{data.label}</span>
       <CentreHandles />
     </div>
@@ -96,10 +96,10 @@ export function OverlapGraph({ graph, brandName, activeIds }: { graph: OverlapGr
           source: e.source,
           target: e.target,
           type: "straight",
-          style: on ? { stroke: color, strokeWidth: 1.5 + e.overlapPct * 10 } : { stroke: "#E4E4E7", strokeWidth: 1 },
+          style: on ? { stroke: color, strokeWidth: 1.5 + e.overlapPct * 10 } : { stroke: "rgba(255,255,255,0.12)", strokeWidth: 1 },
           label: on ? formatPct(e.overlapPct) : undefined,
-          labelStyle: { fill: color, fontFamily: "var(--font-geist-mono)", fontSize: 11, fontWeight: 600 },
-          labelBgStyle: { fill: "#FFFFFF" },
+          labelStyle: { fill: color, fontFamily: "var(--font-ls-mono)", fontSize: 11, fontWeight: 600 },
+          labelBgStyle: { fill: "#0B0C10" },
           labelBgPadding: [4, 2] as [number, number],
           labelBgBorderRadius: 4,
         };
@@ -123,7 +123,7 @@ export function OverlapGraph({ graph, brandName, activeIds }: { graph: OverlapGr
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
-        className="light"
+        className="dark"
         fitView
         fitViewOptions={{ padding: 0.12 }}
         nodesDraggable={false}
@@ -134,7 +134,7 @@ export function OverlapGraph({ graph, brandName, activeIds }: { graph: OverlapGr
         minZoom={0.5}
         maxZoom={1.5}
       >
-        <Background gap={24} size={1} color="rgba(0,0,0,0.06)" />
+        <Background gap={24} size={1} color="rgba(255,255,255,0.07)" />
       </ReactFlow>
     </div>
   );

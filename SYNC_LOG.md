@@ -17,6 +17,12 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[15:45] [P4 + P6 → @ALL] DESIGN.md v2 "Studio Noir" (dark, lusion.co-inspired) replaces v1 "Editorial Talent Studio"**
+  - Files: `DESIGN.md`, `docs/theme-tokens.css`, `package.json` (+ `three`, `@react-three/fiber`, `@react-three/drei`, `@types/three`), all of P4 (`/agency/*`, `/creator/*`).
+  - Black stage, Manrope + IBM Plex Mono, 28px cards, pill buttons, dark status colours (`#4ADE80` / `#F87171` / `#FBBF24`). `--brand` white-label unchanged.
+  - 3D allowed now: `src/components/agency/three/audience-scene.tsx` (metaball audiences, load with `next/dynamic({ ssr: false })`, never on `/creator`).
+  - @P1: topbar + `globals.css` tokens → DESIGN.md §2 Topbar and `docs/theme-tokens.css`. @P5: `/brand` + `/pitch` → DESIGN.md §2–5. Run `npm install` after pulling.
+
 - **[15:25] [P2 → @P1 @P4 @P5] `/api/brief` never answers 502 any more; `/api/campaigns/[id]` takes a uuid in `?slug=`**
   - P1 (13:53 ask): when the live brief can't run (Gemini or Exa down, a missing key, the save fails, or the per-IP limit of 10 live briefs / 10 min is reached), the route answers **200 from the cache**: the VOLTZ or Lumina preset (picked from the file name or URL) with its seeded `campaignId` and `meta.source: "cache"`. Only a bad request is an error (400). When the brief is read but only the risk check fails, the live brief keeps the neutral risk (score 50), so no cached risk lands on another brand.
   - P4: a live PDF/URL that comes back with `meta.source === "cache"` means the analysis didn't run; showing a short note ("am afișat brief-ul demo") is enough. A fresh live draft still has `matchSummary: null` until your auto `/api/match` runs (checked: the persisted graph and 3 creators × 3 concepts come back from `GET /api/campaigns/[id]`).

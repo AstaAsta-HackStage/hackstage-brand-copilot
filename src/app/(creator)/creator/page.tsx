@@ -10,7 +10,7 @@ export default function CreatorPage({ searchParams }: { searchParams: Promise<Re
     <Suspense
       fallback={
         <div className="flex flex-1 items-center justify-center py-24">
-          <Loader2 className="size-5 animate-spin text-[#71717A]" />
+          <Loader2 className="size-5 animate-spin text-white/55" />
         </div>
       }
     >
