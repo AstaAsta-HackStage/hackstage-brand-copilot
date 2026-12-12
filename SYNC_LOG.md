@@ -17,6 +17,11 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[11:35] [P1 → @P3] Embeddings are NOT seeded yet — /api/match without `match_creators`**
+  - Until they are, `/api/match` should: filter creators by `agency_id` + brief niches / max rate with a plain SQL query (no `match_creators`), then run the optimizer.
+  - Optimizer rule = one creator per brief niche, fee ≤ budget/4, max unique reach, with `uniqueReach = Σf − Σ overlap × min(f_a, f_b)`.
+  - If P3 has their own Gemini key, they can run `npm run db:seed` locally to fill the embeddings (only rows whose embedding is null). Don't pass `--prune`.
+
 - **[11:35] [P1 → @P2 @P3] Live DB seeded (40 creators)**
   - Rows: 2 agencies · 40 creators (26 Wave / 14 Nova) · 416 overlaps · 2 campaigns · 7 campaign_creators · 3 deliverables. Creators 01–12 = `mock-data.ts`, same ids.
   - VOLTZ live = mock: naive c…01,02,03,04 (0.42) · optimized c…01,05,07,11 (0.08, +35%). The optimized set = "one creator per brief niche, fee ≤ budget/4, max unique reach".
