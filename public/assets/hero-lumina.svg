@@ -10,7 +10,7 @@
     <rect x="-34" y="-236" width="68" height="50" rx="11" fill="#09090B"/>
     <rect x="-62" y="-52" width="124" height="96" fill="#F8F7F4"/>
     <text x="0" y="-4" text-anchor="middle" font-family="'Cormorant Garamond', Georgia, serif" font-size="26" font-style="italic" fill="#09090B">Lumina</text>
-    <text x="0" y="22" text-anchor="middle" font-family="'Space Mono', 'Courier New', monospace" font-size="10" fill="#71717A" letter-spacing="4">SKIN</text>
+    <text x="0" y="22" text-anchor="middle" font-family="'Space Mono', 'Courier New', monospace" font-size="10" fill="#71717A" letter-spacing="4">GLOW SERUM</text>
   </g>
   <g transform="translate(1250 560)">
     <ellipse cx="0" cy="68" rx="85" ry="10" fill="#09090B" opacity=".18"/>
@@ -18,9 +18,9 @@
     <rect x="-72" y="-98" width="144" height="42" rx="12" fill="#09090B"/>
     <text x="0" y="6" text-anchor="middle" font-family="'Cormorant Garamond', Georgia, serif" font-size="22" font-style="italic" fill="#09090B">Lumina</text>
   </g>
-  <text x="90" y="116" font-family="'Space Mono', 'Courier New', monospace" font-size="15" fill="#C6A87D" letter-spacing="4.5">CLEAN BEAUTY · 10.000 €</text>
-  <text x="90" y="400" font-family="'Cormorant Garamond', Georgia, 'Times New Roman', serif" font-size="118" fill="#F4EFE6" letter-spacing="-3">Rutina ta,</text>
-  <text x="90" y="540" font-family="'Cormorant Garamond', Georgia, 'Times New Roman', serif" font-size="118" font-style="italic" fill="#C6A87D" letter-spacing="-3">pe naturale.</text>
+  <text x="90" y="116" font-family="'Space Mono', 'Courier New', monospace" font-size="15" fill="#C6A87D" letter-spacing="4.5">LUMINA GLOW SERUM · 9.000 €</text>
+  <text x="90" y="400" font-family="'Cormorant Garamond', Georgia, 'Times New Roman', serif" font-size="118" fill="#F4EFE6" letter-spacing="-3">Glow onest,</text>
+  <text x="90" y="540" font-family="'Cormorant Garamond', Georgia, 'Times New Roman', serif" font-size="118" font-style="italic" fill="#C6A87D" letter-spacing="-3">fără filtre.</text>
   <path d="M90 800H1510" stroke="#F4EFE6" stroke-opacity=".14"/>
   <text x="90" y="845" font-family="'Space Mono', 'Courier New', monospace" font-size="13" fill="#9BA3B4" letter-spacing="3">BRAND FICTIV · DEMO HACKSTAGE AI 2026</text>
 </svg>
