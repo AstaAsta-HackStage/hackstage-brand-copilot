@@ -11,7 +11,7 @@ const mono = IBM_Plex_Mono({ subsets: ["latin", "latin-ext"], weight: ["400", "5
 export default function AgencyLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className={`${display.variable} ${sans.variable} ${mono.variable} flex flex-1 flex-col bg-[#F0F1FA] font-[family-name:var(--font-ls)] text-[#0F1016]`}
+      className={`${display.variable} ${sans.variable} ${mono.variable} flex flex-1 flex-col bg-black font-[family-name:var(--font-ls)] text-white`}
     >
       {children}
     </div>

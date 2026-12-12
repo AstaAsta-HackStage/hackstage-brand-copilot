@@ -127,7 +127,7 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
 
   if (busy) {
     return (
-      <section className="flex flex-col gap-6 rounded-[28px] bg-[#0F1016] p-8 text-white md:p-12" aria-live="polite">
+      <section className="flex flex-col gap-6 rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-8 text-white md:p-12" aria-live="polite">
         <p className={`${label} text-white/50`}>analiză în curs{slow ? " · ~30 s" : ""}</p>
         <ul className="flex flex-col gap-1">
           {STEPS.map((l, i) => (
@@ -155,7 +155,7 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
     <section className="flex flex-col gap-6">
       <div className="flex items-end justify-between gap-4">
         <h2 className="text-[clamp(30px,3.6vw,48px)] leading-none font-medium tracking-[-0.035em]">Începe cu brief-ul</h2>
-        <span className={`${label} text-[#2B2E3A]/50`}>pdf ≤ 4 mb · sau link</span>
+        <span className={`${label} text-white/50`}>pdf ≤ 4 mb · sau link</span>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_1fr]">
@@ -174,14 +174,14 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
           }}
           className={cn(
             "group relative flex min-h-[240px] flex-col justify-between overflow-hidden rounded-[28px] p-7 text-left transition-colors duration-300",
-            dragging ? "bg-[var(--brand)] text-white" : "bg-[#E4E6EF] hover:bg-[#0F1016] hover:text-white",
+            dragging ? "bg-[var(--brand)] text-white" : "bg-[#15161C] hover:bg-white hover:text-black",
           )}
         >
           <span className={`${label} opacity-60`}>(01) pdf</span>
           <span className="text-[clamp(28px,3vw,40px)] leading-[1.05] font-medium tracking-[-0.03em]">{file ? file.name : "Trage brief-ul aici"}</span>
           <span className="flex items-center justify-between">
             <span className="text-[14px] opacity-70">{file ? "Pregătit pentru analiză" : "sau apasă pentru a alege fișierul"}</span>
-            <span className="grid size-11 place-items-center rounded-full bg-white text-[#0F1016] transition-transform duration-300 group-hover:rotate-45">
+            <span className="grid size-11 place-items-center rounded-full bg-white text-black transition-transform duration-300 group-hover:rotate-45 group-hover:bg-black group-hover:text-white">
               <ArrowUpRight className="size-5" />
             </span>
           </span>
@@ -189,13 +189,13 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
         <input ref={inputRef} type="file" accept="application/pdf" className="hidden" onChange={(e) => pickFile(e.target.files?.[0])} />
 
         <form
-          className="flex min-h-[240px] flex-col justify-between gap-6 rounded-[28px] bg-white p-7"
+          className="flex min-h-[240px] flex-col justify-between gap-6 rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-7"
           onSubmit={(e) => {
             e.preventDefault();
             if (canSubmit) run(file ? { file } : { url: url.trim() });
           }}
         >
-          <span className={`${label} text-[#2B2E3A]/60`}>(02) site-ul brandului</span>
+          <span className={`${label} text-white/60`}>(02) site-ul brandului</span>
           <input
             type="url"
             value={url}
@@ -204,40 +204,40 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
               if (e.target.value) setFile(null);
             }}
             placeholder="https://"
-            className="w-full border-b border-[#E4E6EF] bg-transparent pb-3 text-[clamp(22px,2.2vw,30px)] font-medium tracking-[-0.02em] outline-none placeholder:text-[#2B2E3A]/25 focus:border-[#0F1016]"
+            className="w-full border-b border-white/15 bg-transparent pb-3 text-[clamp(22px,2.2vw,30px)] font-medium tracking-[-0.02em] outline-none placeholder:text-white/25 focus:border-white"
           />
           <div className="flex flex-wrap items-center justify-between gap-3">
             {file ? (
-              <button type="button" onClick={() => setFile(null)} className={`${pill} bg-[#F0F1FA] hover:bg-[#E4E6EF]`}>
+              <button type="button" onClick={() => setFile(null)} className={`${pill} bg-white/10 hover:bg-white/15`}>
                 <X className="size-4" /> Elimină PDF
               </button>
             ) : (
-              <span className="text-[14px] text-[#2B2E3A]/50">buget, reguli, risc</span>
+              <span className="text-[14px] text-white/50">buget, reguli, risc</span>
             )}
-            <button type="submit" disabled={!canSubmit} className={`${pill} bg-[#2B2E3A] text-white hover:bg-[#0F1016] disabled:opacity-30`}>
+            <button type="submit" disabled={!canSubmit} className={`${pill} bg-white text-black hover:bg-white/85 disabled:opacity-30`}>
               Analizează <ArrowUpRight className="size-4" />
             </button>
           </div>
         </form>
       </div>
 
-      {error && <p className="rounded-2xl bg-[#FEF2F2] px-5 py-3 text-[14px] text-[#DC2626]">{error}</p>}
+      {error && <p className="rounded-2xl bg-[#DC2626]/15 px-5 py-3 text-[14px] text-[#F87171]">{error}</p>}
 
       <div className="flex flex-wrap items-center gap-3">
-        <span className={`${label} mr-2 text-[#2B2E3A]/50`}>demo rapid</span>
+        <span className={`${label} mr-2 text-white/50`}>demo rapid</span>
         {DEMOS.map((d) => (
           <button
             key={d.key}
             type="button"
             onClick={() => run({ demoKey: d.key }, d.fallbackId)}
-            className={`${pill} bg-white hover:bg-[#2B2E3A] hover:text-white`}
+            className={`${pill} bg-[#15161C] hover:bg-white hover:text-black`}
           >
             <Sparkles className="size-4" />
             {d.label}
             <span className="font-[family-name:var(--font-ls-mono)] text-[12px] tabular-nums opacity-60">{formatEur(d.budget)}</span>
           </button>
         ))}
-        {demoElsewhere && <span className="text-[13px] text-[#2B2E3A]/50">se deschid în {DEMO_OWNER.name}</span>}
+        {demoElsewhere && <span className="text-[13px] text-white/50">se deschid în {DEMO_OWNER.name}</span>}
       </div>
     </section>
   );
