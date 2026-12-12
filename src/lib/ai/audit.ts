@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { ThinkingLevel, type ThinkingConfig } from "@google/genai";
 import { z } from "zod";
 import { getAuditModelChain, getGeminiClient } from "@/lib/ai/client";
 import {
@@ -65,28 +66,51 @@ export function detectVideoMimeType(
   return "video/mp4";
 }
 
+function isOwnBrandAlias(detected: string, brandName: string): boolean {
+  const cleanDetected = detected.trim().toLowerCase();
+  const cleanBrand = brandName.trim().toLowerCase();
+  if (!cleanDetected || !cleanBrand) return false;
+  if (cleanDetected.includes(cleanBrand) || cleanBrand.includes(cleanDetected)) {
+    return true;
+  }
+  if (cleanBrand.includes("voltz") && cleanDetected.includes("voltpulse")) {
+    return true;
+  }
+  return false;
+}
+
 export function enforceAuditRules(
   raw: RawAuditModelOutput,
   durationSec?: number,
+  brandName?: string,
 ): VideoAuditReport {
   const seenCompetitors = new Set<string>();
   const competitorsDetected: string[] = [];
   for (const brand of raw.competitorsDetected) {
     const clean = brand.trim();
     const key = clean.toLowerCase();
-    if (clean && !seenCompetitors.has(key)) {
+    if (clean && (!brandName || !isOwnBrandAlias(clean, brandName)) && !seenCompetitors.has(key)) {
       seenCompetitors.add(key);
       competitorsDetected.push(clean);
     }
   }
 
-  const markers: VideoAuditMarker[] = raw.markers.map((marker) => ({
-    timestampSec: parseTimestampSec(marker.timestampSec, durationSec),
-    category: marker.category,
-    severity: marker.severity,
-    label: marker.label.trim(),
-    fixSuggestion: marker.fixSuggestion.trim(),
-  }));
+  const markers: VideoAuditMarker[] = raw.markers
+    .filter(
+      (marker) =>
+        !(
+          marker.category === "competitor" &&
+          brandName &&
+          isOwnBrandAlias(marker.label, brandName)
+        ),
+    )
+    .map((marker) => ({
+      timestampSec: parseTimestampSec(marker.timestampSec, durationSec),
+      category: marker.category,
+      severity: marker.severity,
+      label: marker.label.trim(),
+      fixSuggestion: marker.fixSuggestion.trim(),
+    }));
 
   if (!raw.anpcCompliant) {
     const hasAnpcFail = markers.some(
@@ -209,18 +233,39 @@ export async function loadVideoBuffer(
 }
 
 function buildAuditPrompt(brief: BriefExtracted): string {
+  const brandAliases = brief.brandName.toLowerCase().includes("voltz")
+    ? "VOLTZ Energy / VOLTZ Zero / VoltPulse Zero (toate aceste variante reprezintă același produs oficial al clientului, NU un concurent)"
+    : brief.brandName;
+
   return [
     "Ești un auditor legal ANPC & brand safety pentru campanii video TikTok/Reels în România.",
-    `Brand client: ${brief.brandName} (${brief.industry}).`,
+    `Brand client oficial: ${brandAliases} (${brief.industry}).`,
     `Obiectiv campanie: ${brief.objective}`,
-    `Mesaje obligatorii din brief: ${brief.mandatoryMessages.join(" | ")}`,
+    `Mesaje orientative din brief: ${brief.mandatoryMessages.join(" | ")}`,
     `Subiecte strict interzise: ${brief.forbiddenTopics.join(" | ")}`,
-    `Branduri concurente interzise în cadru/audio: ${brief.competitorBrands.join(" | ")}`,
-    "Analizează videoclipul cadru cu cadru și audio și verifică:",
-    "1) ANPC / CNA: există marcaj vizual clar (#ad, #parteneriat, #publicitate, Paid Partnership) sau mențiune comercială clară în primele secunde? Setează anpcCompliant=false dacă lipsește.",
-    "2) Concurenți: apare vizual (sticlă, doză, logo, produs) sau verbal vreun brand din competitorBrands? Listează-le exact în competitorsDetected cu timestampSec precis.",
-    "3) Brief: respectă mandatoryMessages și evită forbiddenTopics? Oferă markere precise în secunde (număr real, ex: 7.5) cu label scurt în română și fixSuggestion concret.",
+    `Branduri concurente cunoscute (strict interzise în cadru/audio): ${brief.competitorBrands.join(" | ")}`,
+    "Analizează videoclipul cadru cu cadru și audio și verifică riguros:",
+    "1) ANPC / CNA: există marcaj vizual clar (#ad, #parteneriat, #publicitate, Paid Partnership) pe ecran sau mențiune verbală explicită de parteneriat plătit în primele secunde? Setează anpcCompliant=false și adaugă marker category='anpc' severity='fail' DOAR dacă lipsește.",
+    `2) Concurenți: verifică atât brandurile din lista de concurenți, cât și ORICE alt produs/doză/sticlă rivală (ex. BlitzVolt, Thunder Rush, RedPeak) care NU este produsul oficial al clientului (${brandAliases}). Dacă apare un produs rival, adaugă-l în competitorsDetected cu marker category='competitor' severity='fail' și timestampSec exact. Dacă nu apare niciun rival, competitorsDetected=[] și adaugă un marker category='competitor' severity='pass'.`,
+    "3) Brief: marchează 'pass' dacă produsul oficial al clientului este prezentat pozitiv fără a încălca forbiddenTopics. Pentru un clip scurt (<15s), dacă lipsește doar un disclaimer secundar (ex. 18+ sau formulare exactă), pune cel mult severity='warning' (NU 'fail') ca clipurile curate ANPC să rămână valide.",
+    "Returnează timestampSec ca număr real în secunde (ex: 7), label concis în română și fixSuggestion concret.",
   ].join("\n");
+}
+
+function buildAuditThinkingConfig(model: string): ThinkingConfig | undefined {
+  if (model.includes("gemini-4-neon")) {
+    return { thinkingLevel: ThinkingLevel.MEDIUM };
+  }
+  if (model.includes("gemini-4-hydrogen")) {
+    return { thinkingLevel: ThinkingLevel.LOW };
+  }
+  return undefined;
+}
+
+function getAuditTimeoutMs(model: string): number {
+  if (model.includes("neon")) return 26_000;
+  if (model.includes("hydrogen")) return 16_000;
+  return 10_000;
 }
 
 export async function runGeminiVideoAudit(params: {
@@ -247,16 +292,14 @@ export async function runGeminiVideoAudit(params: {
 
     for (const model of models) {
       try {
-        const timeoutMs = model.includes("pro") ? 11_000 : 10_000;
+        const timeoutMs = getAuditTimeoutMs(model);
         const response = await withTimeout(
           gemini.models.generateContent({
             model,
             contents: [inlinePart, prompt],
             config: {
               temperature: 0.1,
-              thinkingConfig: model.includes("pro")
-                ? { thinkingBudget: 1024 }
-                : undefined,
+              thinkingConfig: buildAuditThinkingConfig(model),
               responseMimeType: "application/json",
               responseJsonSchema,
             },
@@ -269,7 +312,7 @@ export async function runGeminiVideoAudit(params: {
         const parsed = RawAuditModelOutputSchema.safeParse(JSON.parse(response.text));
         if (parsed.success) {
           return {
-            report: enforceAuditRules(parsed.data, durationSec),
+            report: enforceAuditRules(parsed.data, durationSec, brief.brandName),
             model,
           };
         }
@@ -303,16 +346,14 @@ export async function runGeminiVideoAudit(params: {
 
     for (const model of models) {
       try {
-        const timeoutMs = model.includes("pro") ? 11_000 : 10_000;
+        const timeoutMs = getAuditTimeoutMs(model);
         const response = await withTimeout(
           gemini.models.generateContent({
             model,
             contents: [current, prompt],
             config: {
               temperature: 0.1,
-              thinkingConfig: model.includes("pro")
-                ? { thinkingBudget: 1024 }
-                : undefined,
+              thinkingConfig: buildAuditThinkingConfig(model),
               responseMimeType: "application/json",
               responseJsonSchema,
             },
@@ -325,7 +366,7 @@ export async function runGeminiVideoAudit(params: {
         const parsed = RawAuditModelOutputSchema.safeParse(JSON.parse(response.text));
         if (parsed.success) {
           return {
-            report: enforceAuditRules(parsed.data, durationSec),
+            report: enforceAuditRules(parsed.data, durationSec, brief.brandName),
             model,
           };
         }

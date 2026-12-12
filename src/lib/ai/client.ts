@@ -38,16 +38,18 @@ function dedupeModels(models: readonly (string | undefined)[]): string[] {
 export function getAuditModelChain(): string[] {
   return dedupeModels([
     process.env.GEMINI_AUDIT_MODEL,
-    "gemini-2.5-pro",
-    "gemini-2.5-flash",
+    "gemini-4-neon",
+    "gemini-4-hydrogen",
+    "gemini-3.5-flash-lite",
   ]);
 }
 
 export function getConceptsModelChain(): string[] {
   return dedupeModels([
     process.env.GEMINI_CONCEPTS_MODEL,
-    "gemini-2.5-flash",
-    "gemini-2.5-pro",
+    "gemini-4-neon",
+    "gemini-4-hydrogen",
+    "gemini-3.5-flash-lite",
   ]);
 }
 
@@ -60,7 +62,7 @@ export function getGeminiClient(): GoogleGenAI | null {
   cachedGeminiKey = apiKey;
   cachedGemini = new GoogleGenAI({
     apiKey,
-    httpOptions: { timeout: 25_000 },
+    httpOptions: { timeout: 30_000 },
   });
   return cachedGemini;
 }

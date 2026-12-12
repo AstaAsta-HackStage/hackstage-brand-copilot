@@ -12,8 +12,10 @@ import {
 } from "../audit";
 import {
   PRESET_VOICES,
+  VOICEOVER_OUTPUT_FORMAT,
   buildVoiceoverStoragePath,
   resolvePresetVoiceId,
+  resolveVoiceForCreator,
   truncateVoiceoverText,
 } from "../cache";
 import {
@@ -23,7 +25,11 @@ import {
 } from "../client";
 import { POST as auditVideoPost } from "../../../app/api/audit-video/route";
 import { POST as voiceoverPost } from "../../../app/api/voiceover/route";
-import { MOCK_BRIEF_VOLTZ } from "../../mock-data";
+import {
+  MOCK_BRIEF_VOLTZ,
+  MOCK_CONCEPTS_VOLTZ,
+  MOCK_CREATOR_IDS,
+} from "../../mock-data";
 import {
   AI_LABEL,
   BUCKETS,
@@ -70,15 +76,24 @@ function findCommentLines(source: string): number[] {
 
 async function runTests() {
   {
-    assert.deepEqual(getAuditModelChain(), ["gemini-2.5-pro", "gemini-2.5-flash"]);
-    assert.deepEqual(getConceptsModelChain(), ["gemini-2.5-flash", "gemini-2.5-pro"]);
+    assert.deepEqual(getAuditModelChain(), [
+      "gemini-4-neon",
+      "gemini-4-hydrogen",
+      "gemini-3.5-flash-lite",
+    ]);
+    assert.deepEqual(getConceptsModelChain(), [
+      "gemini-4-neon",
+      "gemini-4-hydrogen",
+      "gemini-3.5-flash-lite",
+    ]);
 
     const prevOverride = process.env.GEMINI_AUDIT_MODEL;
-    process.env.GEMINI_AUDIT_MODEL = "gemini-3-pro-preview";
+    process.env.GEMINI_AUDIT_MODEL = "gemini-3.8-flash";
     assert.deepEqual(getAuditModelChain(), [
-      "gemini-3-pro-preview",
-      "gemini-2.5-pro",
-      "gemini-2.5-flash",
+      "gemini-3.8-flash",
+      "gemini-4-neon",
+      "gemini-4-hydrogen",
+      "gemini-3.5-flash-lite",
     ]);
     if (prevOverride === undefined) {
       delete process.env.GEMINI_AUDIT_MODEL;
@@ -237,8 +252,17 @@ async function runTests() {
     assert.ok(truncated.length <= 450);
     assert.ok(truncated.endsWith("."));
 
+    assert.equal(VOICEOVER_OUTPUT_FORMAT, "mp3_44100_192");
     assert.equal(resolvePresetVoiceId("custom-non-preset", "calm"), PRESET_VOICES.calm);
     assert.equal(resolvePresetVoiceId(PRESET_VOICES.hype), PRESET_VOICES.hype);
+
+    const creatorVoices = new Set([
+      resolveVoiceForCreator({ creatorId: MOCK_CREATOR_IDS.maraBeats }),
+      resolveVoiceForCreator({ creatorId: MOCK_CREATOR_IDS.raduRespawn }),
+      resolveVoiceForCreator({ creatorId: MOCK_CREATOR_IDS.elizaGlowup }),
+      resolveVoiceForCreator({ creatorId: MOCK_CREATOR_IDS.miciCovrigi }),
+    ]);
+    assert.equal(creatorVoices.size, 4);
 
     const badVoiceRes = await voiceoverPost(
       new Request("http://localhost:3000/api/voiceover", {
@@ -273,7 +297,31 @@ async function runTests() {
     assert.equal(voiceJson.aiLabel, AI_LABEL);
     assert.equal(voiceJson.meta.source, "cache");
     assert.equal(typeof voiceJson.audioUrl, "string");
-    console.log("[PASS] cache.ts & POST /api/voiceover tests");
+
+    const seededConcept = MOCK_CONCEPTS_VOLTZ[0];
+    const seededText = `${seededConcept.hook0to3s} ${seededConcept.scriptBeats.map((b) => b.voiceover).join(" ")}`;
+    const cacheHitRes = await voiceoverPost(
+      new Request("http://localhost:3000/api/voiceover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conceptId: seededConcept.id,
+          creatorId: seededConcept.creatorId,
+          text: seededText,
+        }),
+      }),
+    );
+    assert.equal(cacheHitRes.status, 200);
+    const cacheHitJson = (await cacheHitRes.json()) as {
+      audioUrl: string;
+      cached: boolean;
+      aiLabel: string;
+      meta: { source: string };
+    };
+    assert.equal(cacheHitJson.cached, true);
+    assert.ok(cacheHitJson.audioUrl.startsWith("https://"));
+    assert.equal(cacheHitJson.aiLabel, AI_LABEL);
+    console.log("[PASS] cache.ts & POST /api/voiceover tests (including live Storage cache hit)");
   }
 
   {
