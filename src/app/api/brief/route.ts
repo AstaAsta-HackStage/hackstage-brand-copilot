@@ -40,7 +40,8 @@ function badRequest(error: string, details?: unknown) {
  * - multipart { file: PDF, agencyId, url?, demoKey? }
  * - JSON { agencyId, url?, demoKey? }
  * Demo Safe Mode, or a demoKey with nothing else, answers from the cached presets and their seeded campaigns
- * (meta.source "cache"). Otherwise Gemini and Exa read the brief live and it is saved as a new draft campaign.
+ * (meta.source "cache"). Otherwise Gemini and Exa read the brief live and it is saved as a new draft campaign;
+ * live briefs are limited per IP (429).
  */
 export async function POST(request: NextRequest) {
   const started = Date.now();
@@ -104,6 +105,14 @@ export async function POST(request: NextRequest) {
     });
   }
 
+  const waitSec = liveBriefWaitSec(clientIp(request));
+  if (waitSec > 0) {
+    return NextResponse.json<ApiError>(
+      { error: `Too many live briefs from this network. Try again in ${Math.ceil(waitSec / 60)} min, or use a demo brief.` },
+      { status: 429, headers: { "Retry-After": String(waitSec) } },
+    );
+  }
+
   let brief: BriefExtracted;
   let risk: BrandRiskReport;
   try {
@@ -149,6 +158,31 @@ export async function POST(request: NextRequest) {
       { status: 502 },
     );
   }
+}
+
+// The route is public and every live brief pays for Gemini and Exa calls, so each IP gets a few per window.
+// The count lives in this instance's memory: Fluid Compute reuses instances, which stops a client stuck in a
+// loop, not a spread-out attack (that needs a Vercel Firewall rule). A venue's Wi-Fi puts a whole room behind
+// one IP, so the limit is generous.
+const LIVE_BRIEFS_PER_WINDOW = 10;
+const LIVE_BRIEF_WINDOW_MS = 10 * 60 * 1000;
+const liveBriefsByIp = new Map<string, number[]>();
+
+/** Vercel overwrites both headers with the caller's real IP, so a client can't choose its own. */
+function clientIp(request: NextRequest): string {
+  return request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
+}
+
+/** 0 when this IP may run a live brief now (the run is counted), otherwise the seconds until it may. */
+function liveBriefWaitSec(ip: string): number {
+  const now = Date.now();
+  const recent = (liveBriefsByIp.get(ip) ?? []).filter((t) => now - t < LIVE_BRIEF_WINDOW_MS);
+  if (recent.length >= LIVE_BRIEFS_PER_WINDOW) {
+    liveBriefsByIp.set(ip, recent);
+    return Math.ceil((recent[0] + LIVE_BRIEF_WINDOW_MS - now) / 1000);
+  }
+  liveBriefsByIp.set(ip, [...recent, now]);
+  return 0;
 }
 
 /** In Demo Safe Mode an uploaded Lumina brief should still show Lumina, not the energy drink. */
