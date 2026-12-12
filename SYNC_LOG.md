@@ -17,6 +17,28 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[12:05] [P1 → @ALL] Agency colors + fonts now follow DESIGN.md**
+  - Colors: Wave `#2563EB`, Nova `#E11D48` (mock-data, seed, live DB). Keep using `bg-brand` / `text-brand` (or `var(--agency-accent)`) — never hard-code the hex.
+  - Fonts: `font-sans` = Inter, `font-mono` = Space Mono, NEW `font-display` = Space Grotesk (headings). Legacy `--font-geist-*` vars still resolve (aliases). Pull `main` after 13:00.
+
+- **[11:35] [P1 → @P3] Embeddings are NOT seeded yet — /api/match without `match_creators`**
+  - Until they are, `/api/match` should: filter creators by `agency_id` + brief niches / max rate with a plain SQL query (no `match_creators`), then run the optimizer.
+  - Optimizer rule = one creator per brief niche, fee ≤ budget/4, max unique reach, with `uniqueReach = Σf − Σ overlap × min(f_a, f_b)`.
+  - If P3 has their own Gemini key, they can run `npm run db:seed` locally to fill the embeddings (only rows whose embedding is null). Don't pass `--prune`.
+
+- **[11:35] [P1 → @P2 @P3] Live DB seeded (40 creators)**
+  - Rows: 2 agencies · 40 creators (26 Wave / 14 Nova) · 416 overlaps · 2 campaigns · 7 campaign_creators · 3 deliverables. Creators 01–12 = `mock-data.ts`, same ids.
+  - VOLTZ live = mock: naive c…01,02,03,04 (0.42) · optimized c…01,05,07,11 (0.08, +35%). The optimized set = "one creator per brief niche, fee ≤ budget/4, max unique reach".
+  - P3: embeddings pending (GEMINI_API_KEY) — `match_creators` returns nothing until P1 re-seeds. Creator vectors embed `niche + tone + audience clusters + bio` (`creatorEmbeddingText` in `supabase/seed/rows.ts`); embed the brief with `gemini-embedding-001`, 768 dims, L2-normalised, `taskType: RETRIEVAL_QUERY`.
+  - `npm run db:seed` resets the 2 demo campaigns to their seeded state (idempotent upserts).
+
+- **[11:20] [P1 → @ALL] mock-data, mappers, live Supabase**
+  - Files: `src/lib/mock-data.ts`, `src/lib/supabase/mappers.ts`, `src/app/api/demo/reset/route.ts`, `supabase/migrations/20261212100000_init.sql`
+  - P4/P5: build against `mock-data.ts` (12 creators, VOLTZ/Lumina `CampaignDetail`, `computeMix(ids)` for the budget slider, getters, `DEMO_CAMPAIGN_ID`, `DEMO_CREATOR_ID` = @radu.respawn c…05).
+  - P2/P3: map DB rows with `mappers.ts` (`to*` / `from*`). Supabase is live, migration applied — don't re-run. `schema.ts` unchanged.
+  - P3: VOLTZ naive = c…01,02,03,04 (0.42 overlap) · optimized = c…01,05,07,11 (0.08, +35% unique reach). Model: Σf − Σ_pairs overlap × min(f_a, f_b).
+  - `/api/demo/reset` requires header `x-demo-secret` when `DEMO_RESET_SECRET` is set.
+
 - **[10:45] [P1 → @ALL] Initial contract freeze**
   - Files: `src/types/schema.ts`, `src/lib/mock-data.ts`, `DESIGN.md`
   - Action: All roles (`P2`–`P5`) pull `main` and begin parallel development on isolated `feat/p*-*` branches.
