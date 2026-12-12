@@ -1,0 +1,303 @@
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { config as loadEnv } from "dotenv";
+
+loadEnv({ path: ".env.local", quiet: true });
+
+import {
+  detectVideoMimeType,
+  enforceAuditRules,
+  parseTimestampSec,
+} from "../audit";
+import {
+  PRESET_VOICES,
+  buildVoiceoverStoragePath,
+  resolvePresetVoiceId,
+  truncateVoiceoverText,
+} from "../cache";
+import {
+  getAuditModelChain,
+  getConceptsModelChain,
+  getSupabaseWriteClient,
+} from "../client";
+import { POST as auditVideoPost } from "../../../app/api/audit-video/route";
+import { POST as voiceoverPost } from "../../../app/api/voiceover/route";
+import { MOCK_BRIEF_VOLTZ } from "../../mock-data";
+import {
+  AI_LABEL,
+  BUCKETS,
+  VideoAuditReportSchema,
+} from "../../../types/schema";
+
+async function collectTsFiles(dir: string): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const files: string[] = [];
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...(await collectTsFiles(full)));
+    } else if (entry.name.endsWith(".ts")) {
+      files.push(full);
+    }
+  }
+  return files;
+}
+
+function findCommentLines(source: string): number[] {
+  const blockStart = "/" + "*";
+  const blockEnd = "*" + "/";
+  const badLines: number[] = [];
+  const lines = source.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.includes(blockStart) || line.includes(blockEnd)) {
+      badLines.push(i + 1);
+      continue;
+    }
+    const trimmed = line.trim();
+    if (trimmed.startsWith("//")) {
+      badLines.push(i + 1);
+      continue;
+    }
+    const withoutUrls = line.replace(/https?:\/\//g, "");
+    if (/\s\/\/\s/.test(withoutUrls) || /;\s*\/\//.test(withoutUrls)) {
+      badLines.push(i + 1);
+    }
+  }
+  return badLines;
+}
+
+async function runTests() {
+  {
+    assert.deepEqual(getAuditModelChain(), ["gemini-2.5-pro", "gemini-2.5-flash"]);
+    assert.deepEqual(getConceptsModelChain(), ["gemini-2.5-flash", "gemini-2.5-pro"]);
+
+    const prevOverride = process.env.GEMINI_AUDIT_MODEL;
+    process.env.GEMINI_AUDIT_MODEL = "gemini-3-pro-preview";
+    assert.deepEqual(getAuditModelChain(), [
+      "gemini-3-pro-preview",
+      "gemini-2.5-pro",
+      "gemini-2.5-flash",
+    ]);
+    if (prevOverride === undefined) {
+      delete process.env.GEMINI_AUDIT_MODEL;
+    } else {
+      process.env.GEMINI_AUDIT_MODEL = prevOverride;
+    }
+
+    const writeDb = getSupabaseWriteClient();
+    assert.ok(writeDb !== null, "Expected SUPABASE_SERVICE_ROLE_KEY to initialize write client");
+    const { data: buckets, error: bucketError } = await writeDb.storage.listBuckets();
+    assert.equal(bucketError, null);
+    const bucketNames = new Set((buckets ?? []).map((b) => b.name));
+    assert.ok(bucketNames.has(BUCKETS.voiceovers));
+    assert.ok(bucketNames.has(BUCKETS.deliverables));
+
+    const { count: campaignCount, error: campError } = await writeDb
+      .from("campaigns")
+      .select("*", { count: "exact", head: true });
+    assert.equal(campError, null);
+    assert.ok((campaignCount ?? 0) >= 2);
+    console.log("[PASS] Model cascade + Supabase service_role storage & DB read-only check");
+  }
+
+  {
+    assert.equal(parseTimestampSec(7.5), 7.5);
+    assert.equal(parseTimestampSec("00:07"), 7);
+    assert.equal(parseTimestampSec("01:05"), 65);
+    assert.equal(parseTimestampSec("00:01:05"), 65);
+    assert.equal(parseTimestampSec("12.3s"), 12.3);
+    assert.equal(parseTimestampSec(-3), 0);
+    assert.equal(parseTimestampSec(42, 20), 20);
+
+    assert.equal(detectVideoMimeType(undefined, "clip.mov"), "video/quicktime");
+    assert.equal(detectVideoMimeType("video/quicktime", "video.mp4"), "video/quicktime");
+    assert.equal(detectVideoMimeType("video/mp4", "clip.mp4"), "video/mp4");
+
+    const forcedFail = enforceAuditRules(
+      {
+        overallStatus: "warning",
+        anpcCompliant: false,
+        competitorsDetected: ["Thunder Rush", "thunder rush"],
+        briefScore: 95,
+        markers: [
+          {
+            timestampSec: "00:07",
+            category: "brief",
+            severity: "warning",
+            label: "Missing slogan",
+            fixSuggestion: "Say the slogan",
+          },
+        ],
+      },
+      18,
+    );
+    assert.equal(forcedFail.overallStatus, "fail");
+    assert.equal(forcedFail.competitorsDetected.length, 1);
+    assert.ok(forcedFail.briefScore <= 70);
+    assert.ok(forcedFail.markers.some((m) => m.category === "anpc" && m.severity === "fail"));
+    assert.ok(forcedFail.markers.some((m) => m.category === "competitor" && m.severity === "fail"));
+
+    const cleanPass = enforceAuditRules(
+      {
+        overallStatus: "pass",
+        anpcCompliant: true,
+        competitorsDetected: [],
+        briefScore: 96,
+        markers: [
+          {
+            timestampSec: 0,
+            category: "anpc",
+            severity: "pass",
+            label: "#ad visible",
+            fixSuggestion: "No change needed",
+          },
+        ],
+      },
+      20,
+    );
+    assert.equal(cleanPass.overallStatus, "pass");
+    assert.ok(cleanPass.briefScore >= 80);
+    console.log("[PASS] Audit unit tests (timestamps, MIME, deterministic rules)");
+  }
+
+  {
+    const badRes = await auditVideoPost(
+      new Request("http://localhost:3000/api/audit-video", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      }),
+    );
+    assert.equal(badRes.status, 400);
+
+    const failRes = await auditVideoPost(
+      new Request("http://localhost:3000/api/audit-video", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          deliverableId: "demo-fail",
+          campaignId: "d0000000-0000-4000-8000-000000000001",
+          videoUrl: "/demo-samples/voltz-fail.mp4",
+          brief: MOCK_BRIEF_VOLTZ,
+        }),
+      }),
+    );
+    assert.equal(failRes.status, 200);
+    const failJson = (await failRes.json()) as {
+      audit: unknown;
+      meta: { source: string };
+    };
+    const parsedFail = VideoAuditReportSchema.parse(failJson.audit);
+    assert.equal(parsedFail.overallStatus, "fail");
+    assert.equal(parsedFail.anpcCompliant, false);
+    assert.ok(parsedFail.competitorsDetected.length > 0);
+    assert.equal(failJson.meta.source, "cache");
+
+    const passRes = await auditVideoPost(
+      new Request("http://localhost:3000/api/audit-video?demoSafe=1", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          videoUrl: "/demo-samples/voltz-pass.mp4",
+        }),
+      }),
+    );
+    assert.equal(passRes.status, 200);
+    const passJson = (await passRes.json()) as { audit: unknown };
+    const parsedPass = VideoAuditReportSchema.parse(passJson.audit);
+    assert.equal(parsedPass.overallStatus, "pass");
+    assert.equal(parsedPass.anpcCompliant, true);
+
+    const form = new FormData();
+    form.append("file", new File([new Uint8Array([0, 1, 2, 3])], "clip-pass.mp4", { type: "video/mp4" }));
+    form.append("campaignId", "demo-voltz");
+    const formRes = await auditVideoPost(
+      new Request("http://localhost:3000/api/audit-video", {
+        method: "POST",
+        body: form,
+      }),
+    );
+    assert.equal(formRes.status, 200);
+    const formJson = (await formRes.json()) as { audit: unknown };
+    const parsedForm = VideoAuditReportSchema.parse(formJson.audit);
+    assert.equal(parsedForm.overallStatus, "pass");
+    console.log("[PASS] POST /api/audit-video integration tests (400, fail/pass, FormData)");
+  }
+
+  {
+    const p1 = buildVoiceoverStoragePath("concept-1", PRESET_VOICES.energetic, "Salut   lume!");
+    const p2 = buildVoiceoverStoragePath("concept-1", PRESET_VOICES.energetic, "Salut lume!");
+    assert.equal(p1, p2);
+    assert.ok(p1.startsWith("concept-1/") && p1.endsWith(".mp3"));
+
+    const longText = "Prima propoziție clară. ".repeat(30);
+    const truncated = truncateVoiceoverText(longText, 450);
+    assert.ok(truncated.length <= 450);
+    assert.ok(truncated.endsWith("."));
+
+    assert.equal(resolvePresetVoiceId("custom-non-preset", "calm"), PRESET_VOICES.calm);
+    assert.equal(resolvePresetVoiceId(PRESET_VOICES.hype), PRESET_VOICES.hype);
+
+    const badVoiceRes = await voiceoverPost(
+      new Request("http://localhost:3000/api/voiceover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conceptId: "", text: "" }),
+      }),
+    );
+    assert.equal(badVoiceRes.status, 400);
+
+    const okVoiceRes = await voiceoverPost(
+      new Request("http://localhost:3000/api/voiceover", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-demo-safe": "1",
+        },
+        body: JSON.stringify({
+          conceptId: "concept-1",
+          text: "VOLTZ Zero — zero zahăr, energie full!",
+          voiceStyle: "energetic",
+        }),
+      }),
+    );
+    assert.equal(okVoiceRes.status, 200);
+    const voiceJson = (await okVoiceRes.json()) as {
+      audioUrl: string;
+      cached: boolean;
+      aiLabel: string;
+      meta: { source: string };
+    };
+    assert.equal(voiceJson.aiLabel, AI_LABEL);
+    assert.equal(voiceJson.meta.source, "cache");
+    assert.equal(typeof voiceJson.audioUrl, "string");
+    console.log("[PASS] cache.ts & POST /api/voiceover tests");
+  }
+
+  {
+    const root = process.cwd();
+    const targets = [
+      ...(await collectTsFiles(path.join(root, "src", "lib", "ai"))),
+      path.join(root, "src", "app", "api", "match", "route.ts"),
+      path.join(root, "src", "app", "api", "audit-video", "route.ts"),
+      path.join(root, "src", "app", "api", "voiceover", "route.ts"),
+    ];
+    for (const filePath of targets) {
+      const content = await readFile(filePath, "utf8");
+      const commentLines = findCommentLines(content);
+      assert.deepEqual(
+        commentLines,
+        [],
+        `Found comments in ${path.relative(root, filePath)} at lines: ${commentLines.join(", ")}`,
+      );
+    }
+    console.log(`[PASS] Zero-comment check across all ${targets.length} P3 TypeScript files`);
+  }
+}
+
+runTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
