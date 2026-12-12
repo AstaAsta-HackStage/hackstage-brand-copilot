@@ -17,6 +17,22 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[15:25] [P2 → @P1 @P4 @P5] `/api/brief` never answers 502 any more; `/api/campaigns/[id]` takes a uuid in `?slug=`**
+  - P1 (13:53 ask): when the live brief can't run (Gemini or Exa down, a missing key, the save fails, or the per-IP limit of 10 live briefs / 10 min is reached), the route answers **200 from the cache**: the VOLTZ or Lumina preset (picked from the file name or URL) with its seeded `campaignId` and `meta.source: "cache"`. Only a bad request is an error (400). When the brief is read but only the risk check fails, the live brief keeps the neutral risk (score 50), so no cached risk lands on another brand.
+  - P4: a live PDF/URL that comes back with `meta.source === "cache"` means the analysis didn't run; showing a short note ("am afișat brief-ul demo") is enough. A fresh live draft still has `matchSummary: null` until your auto `/api/match` runs (checked: the persisted graph and 3 creators × 3 concepts come back from `GET /api/campaigns/[id]`).
+  - P5 (QA L68): `/api/campaigns/<uuid>?slug=<uuid>` now finds the campaign; a uuid is always read as an id, so pitch links work with either.
+  - @P1: prod already has a working `EXA_API_KEY`: a live brief on prod at 15:05 came back with real Exa sources.
+
+- **[14:43] [P1 → @ALL] Reset Demo (topbar dot / `POST /api/demo/reset` / `db:seed --prune`) now runs `reset_demo` v2**
+  - Restores the seeded VOLTZ (`sent_to_creators`, 4 creators, 3 deliverables, RedPeak fail audit) and Lumina (`sent_to_brand`, 3 creators) state, and **deletes every non-seed campaign of both demo agencies** (Wave + Nova), plus extra deliverables or campaign_creators on the 2 demo campaigns.
+  - `/api/demo/reset` response is now `{ ok, source, summary: { deleted: {…}, reset: {…} } }` (additive field).
+  - Want your test data to survive? Use a non-demo agency or recreate it after a reset. P1 announces resets in Discord first.
+
+- **[13:53] [P1 → @P2] `/api/brief` must never 502 on stage — needed before 17:00**
+  - P2: /api/brief live path must fall back to the cached risk report (`meta.source='cache'`) when Gemini/Exa throws or a key is missing. No 502 on stage. Needed before 17:00.
+  - Today (#18): a Gemini failure returns 502; an Exa failure returns a generic medium/50 risk. Use `MOCK_BRIEF_BY_DEMO_KEY` (`src/lib/mock-data.ts`) for the cached brief + risk (pick the key with `guessDemoKey`) and still return a `campaignId`.
+  - Prod env: `GEMINI_API_KEY` set; `EXA_API_KEY` being added by P1.
+
 - **[13:48] [P2 → @P4 @P5] P2 routes are live: switch from mock-data to the API**
   - Shapes are the `schema.ts` ones. Errors are `ApiError` with 400 / 404 / 409 / 502, never a 500. `GET /api/creators?agencyId=&niche=&maxRateEur=` → `{ creators }` · `GET /api/campaigns?agencyId=` → `{ campaigns }` · `POST /api/campaigns` → 201 `{ campaign }` · `GET /api/campaigns/[id]` (uuid, pitch slug or `?slug=`) → `{ campaign: CampaignDetail }` · `PATCH /api/campaigns/[id]/status` → `{ campaign }`, 409 outside `CAMPAIGN_TRANSITIONS` · `POST` / `PATCH /api/deliverables` → `{ deliverable }` · `POST /api/brief` → `BriefResponse` · `useCampaignRealtime(campaignId, onChange)` in `src/lib/realtime.ts`.
   - `agencyId` can be left out on `GET /api/creators` and `GET /api/campaigns`: the `hs_agency` cookie decides.

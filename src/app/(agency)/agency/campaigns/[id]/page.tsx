@@ -2,7 +2,7 @@ import { Loader2 } from "lucide-react";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CampaignWorkspace } from "@/components/agency/campaign-workspace";
-import { getCampaign } from "@/lib/mock-data";
+import { loadCampaignDetail } from "@/components/agency/live-data";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -26,7 +26,7 @@ export default function CampaignPage(props: Props) {
 
 async function CampaignContent({ params, searchParams }: Props) {
   const [{ id }, { agency }] = await Promise.all([params, searchParams]);
-  const campaign = getCampaign(id);
+  const { campaign } = await loadCampaignDetail(id);
   if (!campaign) notFound();
   return <CampaignWorkspace campaign={campaign} agencySlug={typeof agency === "string" ? agency : undefined} />;
 }

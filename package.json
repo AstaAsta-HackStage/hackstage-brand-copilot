@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "db:seed": "tsx supabase/seed.ts",
-    "db:seed:dry": "tsx supabase/seed.ts --dry-run"
+    "db:seed:dry": "tsx supabase/seed.ts --dry-run",
+    "db:reset-sql": "tsx supabase/seed/reset-sql.ts --write"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.139",
