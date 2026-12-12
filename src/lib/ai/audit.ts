@@ -457,14 +457,14 @@ function buildAuditPrompt(brief: BriefExtracted): string {
 
 function buildAuditThinkingConfig(model: string): ThinkingConfig | undefined {
   if (model.includes("gemini-4")) {
-    return { thinkingLevel: ThinkingLevel.LOW };
+    return { thinkingLevel: ThinkingLevel.MEDIUM };
   }
   return undefined;
 }
 
 function getAuditTimeoutMs(model: string): number {
   if (model.includes("neon")) return 24_000;
-  if (model.includes("hydrogen")) return 18_000;
+  if (model.includes("hydrogen")) return 28_000;
   return 10_000;
 }
 
@@ -511,6 +511,7 @@ export async function runGeminiVideoAudit(params: {
               thinkingConfig: buildAuditThinkingConfig(model),
               responseMimeType: "application/json",
               responseJsonSchema,
+              abortSignal: AbortSignal.timeout(timeoutMs),
             },
           }),
           timeoutMs,
@@ -567,6 +568,7 @@ export async function runGeminiVideoAudit(params: {
               thinkingConfig: buildAuditThinkingConfig(model),
               responseMimeType: "application/json",
               responseJsonSchema,
+              abortSignal: AbortSignal.timeout(timeoutMs),
             },
           }),
           timeoutMs,
