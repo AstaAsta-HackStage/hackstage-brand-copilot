@@ -66,9 +66,9 @@ export function BudgetSimulator({
           { label: "Scale", value: 16000 },
         ]
       : [
-          { label: "Test Sprint", value: 9000 },
+          { label: "Test", value: 9000 },
           { label: "Recomandat", value: recommendedBudget },
-          { label: "Scale Festival", value: 22000 },
+          { label: "Scale", value: 22000 },
         ];
 
   const sectionRef = useRef<HTMLElement>(null);
@@ -100,33 +100,23 @@ export function BudgetSimulator({
       id="budget-simulator"
       ref={sectionRef}
       data-reveal
-      className="relative border-b border-[#E4E4E7] bg-white py-14 text-[#09090B] print:break-inside-avoid print:!opacity-100 print:!transform-none"
+      className="border-b border-white/[0.08] bg-black py-20 text-white print:break-inside-avoid print:!opacity-100 print:!transform-none"
     >
-      {/* Subtle 5-column architectural grid */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 mx-auto grid max-w-6xl grid-cols-5 px-4 sm:px-8"
-      >
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="border-r border-black/[0.04] first:border-l" />
-        ))}
-      </div>
-
-      <div className="relative mx-auto max-w-6xl px-4 sm:px-8">
+      <div className="mx-auto max-w-6xl px-4 sm:px-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl">
-              Nu mai plăti de două ori aceiași fani
+            <h2 className="text-[clamp(30px,3.6vw,48px)] font-medium leading-[0.98] tracking-[-0.04em]">
+              Simulează bugetul
             </h2>
-            <p className="mt-1.5 text-sm text-[#52525B]">
-              Mișcă bugetul și vezi în timp real cine intră în mix și cât public nou câștigi față de o selecție clasică.
+            <p className="mt-2 text-sm text-white/60">
+              Ajustează suma și vezi mixul optim de creatori în timp real.
             </p>
           </div>
-          <div className="text-left sm:text-right">
-            <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#71717A]">
-              Buget simulat
+          <div className="flex flex-col items-start gap-1 sm:items-end">
+            <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+              Simulator buget ……… (02)
             </span>
-            <div className="font-serif text-4xl font-medium tabular-nums text-[#09090B]">
+            <div className="text-4xl font-medium tabular-nums tracking-[-0.03em] text-white">
               <AnimatedNumber
                 value={budget}
                 format={(n) => `${Math.round(n).toLocaleString("ro-RO")} €`}
@@ -135,14 +125,34 @@ export function BudgetSimulator({
           </div>
         </div>
 
-        {/* Clean hairline control bar (zero card-in-card nesting) */}
-        <div className="mt-7 border-y border-[#E4E4E7] bg-[#F8F7F4]/70 px-4 py-5 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#52525B]">
-            <span className="print:hidden">Mișcă cursorul între 6.000 € și 25.000 € sau alege un scenariu</span>
-            <span className="font-mono tabular-nums text-[#09090B]">
-              {simulation.selectedCreatorIds.length} creatori incluși · {simulation.totalAllocatedEur.toLocaleString("ro-RO")} € alocați
+        {/* Studio Noir Slider Card */}
+        <div className="mt-8 rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-7">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
+              {presets.map((preset) => {
+                const isActive = budget === preset.value;
+                return (
+                  <button
+                    key={preset.value}
+                    type="button"
+                    onClick={() => onBudgetChange(preset.value)}
+                    className={`rounded-full px-4 py-1.5 font-mono text-[11px] tabular-nums transition-colors ${
+                      isActive
+                        ? "bg-white font-medium text-black"
+                        : "bg-[#15161C] text-white/70 hover:bg-white hover:text-black"
+                    }`}
+                  >
+                    {preset.label} • {(preset.value / 1000).toFixed(0)}K €
+                  </button>
+                );
+              })}
+            </div>
+            <span className="font-mono text-xs tabular-nums text-white/70">
+              {simulation.selectedCreatorIds.length} creatori •{" "}
+              {simulation.totalAllocatedEur.toLocaleString("ro-RO")} € alocați
             </span>
           </div>
+
           <input
             type="range"
             min={6000}
@@ -152,61 +162,45 @@ export function BudgetSimulator({
             aria-label="Buget campanie în euro"
             onChange={(e) => onBudgetChange(Number(e.target.value))}
             style={{ accentColor }}
-            className="mt-3.5 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[#D4D4D8] print:hidden"
+            className="mt-6 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 print:hidden"
           />
-          <div className="mt-2 flex justify-between font-mono text-[11px] tabular-nums text-[#71717A] print:hidden">
+          <div className="mt-2.5 flex justify-between font-mono text-[11px] tabular-nums text-white/45 print:hidden">
             <span>6.000 €</span>
             <span>{recommendedBudget.toLocaleString("ro-RO")} € recomandat</span>
             <span>25.000 €</span>
           </div>
-          <div className="mt-3.5 flex flex-wrap items-center gap-2 print:hidden">
-            {presets.map((preset) => {
-              const isActive = budget === preset.value;
-              return (
-                <button
-                  key={preset.value}
-                  type="button"
-                  onClick={() => onBudgetChange(preset.value)}
-                  style={isActive ? { borderColor: accentColor, color: "#09090B" } : undefined}
-                  className={`rounded-[2px] border px-3 py-1 font-mono text-[11px] tabular-nums transition-colors ${
-                    isActive
-                      ? "bg-white font-semibold"
-                      : "border-[#E4E4E7] bg-transparent text-[#52525B] hover:border-[#09090B]/40 hover:text-[#09090B]"
-                  }`}
-                >
-                  {preset.label} · {(preset.value / 1000).toFixed(0)}K €
-                </button>
-              );
-            })}
-          </div>
         </div>
 
-        {/* Open 2-column architectural split separated by 1px hairline */}
-        <div className="mt-10 grid items-center gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="text-sm font-medium text-[#09090B]">
+        {/* 2-Column Studio Noir Bento: Recharts Bar + Impact Outcome */}
+        <div className="mt-6 grid gap-6 lg:grid-cols-12">
+          <div className="rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-7 lg:col-span-7">
+            <div className="mb-4 flex items-center justify-between">
+              <span className="text-sm font-medium text-white">
                 Audiență unică netă (mii de fani ne-dublați)
               </span>
-              <span className="font-mono text-xs tabular-nums text-[#71717A]">K fani</span>
+              <span className="font-mono text-[11px] uppercase tabular-nums text-white/50">
+                K fani
+              </span>
             </div>
-            <div className="h-[260px] w-full">
+            <div className="h-[250px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} margin={{ top: 10, right: 12, left: -12, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E4E4E7" vertical={false} />
-                  <XAxis dataKey="name" tick={{ fill: "#52525B", fontSize: 12 }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fill: "#71717A", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" vertical={false} />
+                  <XAxis dataKey="name" tick={{ fill: "rgba(255,255,255,0.65)", fontSize: 12 }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fill: "rgba(255,255,255,0.5)", fontSize: 11 }} axisLine={false} tickLine={false} />
                   <Tooltip
                     formatter={(val) => [`${Number(val ?? 0).toLocaleString("ro-RO")}K fani unici`, "Reach"]}
                     contentStyle={{
-                      borderRadius: "2px",
-                      border: "1px solid #E4E4E7",
+                      backgroundColor: "#0B0C10",
+                      borderRadius: "16px",
+                      border: "1px solid rgba(255,255,255,0.15)",
+                      color: "#FFFFFF",
                       fontSize: "12px",
                     }}
                   />
-                  <Bar dataKey="reach" radius={[2, 2, 0, 0]} maxBarSize={96}>
+                  <Bar dataKey="reach" radius={[8, 8, 0, 0]} maxBarSize={96}>
                     {chartData.map((entry, idx) => (
-                      <Cell key={idx} fill={entry.isOpt ? accentColor : "#D6D3CD"} />
+                      <Cell key={idx} fill={entry.isOpt ? accentColor : "#2A2C36"} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -214,55 +208,58 @@ export function BudgetSimulator({
             </div>
           </div>
 
-          <div className="border-t border-[#E4E4E7] pt-6 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-            <div className="text-xs uppercase tracking-[0.08em] text-[#71717A]">
-              Câștig net față de selecția naivă
+          <div className="flex flex-col justify-between rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-7 lg:col-span-5">
+            <div>
+              <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+                Câștig net față de selecția naivă
+              </div>
+              <div className="mt-2.5 text-4xl font-medium tabular-nums tracking-[-0.03em] text-white sm:text-5xl">
+                +<AnimatedNumber value={simulation.efficiencyGainPct} format={(n) => `${Math.round(n)}%`} />{" "}
+                <span className="text-white/40">audiență</span>
+              </div>
+              <p className="mt-3 text-sm leading-relaxed text-white/70">
+                Selecția clasică repetă{" "}
+                <strong className="font-mono text-white">
+                  {Math.round(simulation.naiveOverlapPct * 100)}%
+                </strong>{" "}
+                din fani. Mixul AI coboară suprapunerea la{" "}
+                <strong className="font-mono text-white">
+                  {Math.round(simulation.optimizedOverlapPct * 100)}%
+                </strong>
+                .
+              </p>
             </div>
-            <div className="mt-2 font-serif text-4xl font-medium tabular-nums text-[#B48A4E] sm:text-5xl">
-              +<AnimatedNumber value={simulation.efficiencyGainPct} format={(n) => `${Math.round(n)}%`} /> audiență nouă
-            </div>
-            <p className="mt-3 text-sm leading-relaxed text-[#52525B]">
-              O selecție clasică după numărul brut de urmăritori repetă aceiași fani în proporție de{" "}
-              <strong className="font-mono text-[#09090B]">
-                {Math.round(simulation.naiveOverlapPct * 100)}%
-              </strong>
-              . Mixul optimizat combină nișe complementare și coboară suprapunerea la{" "}
-              <strong className="font-mono text-[#09090B]">
-                {Math.round(simulation.optimizedOverlapPct * 100)}%
-              </strong>
-              .
-            </p>
 
-            {/* Editorial Venn schematic comparing Naive overlap vs Optimized spread */}
-            <div className="mt-5 grid grid-cols-2 gap-4 border-t border-[#E4E4E7] pt-4">
+            {/* Dark Venn schematic */}
+            <div className="mt-5 grid grid-cols-2 gap-4 border-t border-white/[0.08] pt-4">
               <div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#71717A]">
-                  Selecție naivă ({Math.round(simulation.naiveOverlapPct * 100)}%)
+                <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-white/50">
+                  Naivă ({Math.round(simulation.naiveOverlapPct * 100)}%)
                 </div>
                 <svg viewBox="0 0 120 46" className="mt-1.5 h-10 w-28" aria-hidden="true">
-                  <circle cx="48" cy="23" r="15" fill="#9CA3AF" fillOpacity="0.32" stroke="#71717A" strokeWidth="1" />
-                  <circle cx="60" cy="23" r="15" fill="#9CA3AF" fillOpacity="0.32" stroke="#71717A" strokeWidth="1" />
-                  <circle cx="72" cy="23" r="15" fill="#E11D48" fillOpacity="0.22" stroke="#71717A" strokeWidth="1" />
+                  <circle cx="48" cy="23" r="15" fill="#E9EBF3" fillOpacity="0.16" stroke="rgba(255,255,255,0.35)" strokeWidth="1" />
+                  <circle cx="60" cy="23" r="15" fill="#E9EBF3" fillOpacity="0.16" stroke="rgba(255,255,255,0.35)" strokeWidth="1" />
+                  <circle cx="72" cy="23" r="15" fill="#F87171" fillOpacity="0.28" stroke="#F87171" strokeWidth="1" />
                 </svg>
               </div>
               <div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.06em]" style={{ color: accentColor }}>
-                  Mix optimizat ({Math.round(simulation.optimizedOverlapPct * 100)}%)
+                <div className="font-mono text-[10px] uppercase tracking-[0.04em]" style={{ color: accentColor }}>
+                  Optimizat ({Math.round(simulation.optimizedOverlapPct * 100)}%)
                 </div>
                 <svg viewBox="0 0 120 46" className="mt-1.5 h-10 w-28" aria-hidden="true">
-                  <circle data-venn-left cx={60 - optSpread * 1.9} cy="23" r="14" fill={accentColor} fillOpacity="0.14" stroke={accentColor} strokeWidth="1.2" />
-                  <circle cx="60" cy="23" r="14" fill="#B48A4E" fillOpacity="0.16" stroke="#B48A4E" strokeWidth="1.2" />
-                  <circle data-venn-right cx={60 + optSpread * 1.9} cy="23" r="14" fill={accentColor} fillOpacity="0.14" stroke={accentColor} strokeWidth="1.2" />
+                  <circle data-venn-left cx={60 - optSpread * 1.9} cy="23" r="14" fill={accentColor} fillOpacity="0.24" stroke={accentColor} strokeWidth="1.2" />
+                  <circle cx="60" cy="23" r="14" fill="#FFFFFF" fillOpacity="0.16" stroke="rgba(255,255,255,0.55)" strokeWidth="1.2" />
+                  <circle data-venn-right cx={60 + optSpread * 1.9} cy="23" r="14" fill={accentColor} fillOpacity="0.24" stroke={accentColor} strokeWidth="1.2" />
                 </svg>
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-4 border-t border-[#E4E4E7] pt-4">
+            <div className="mt-4 grid grid-cols-2 gap-4 border-t border-white/[0.08] pt-4">
               <div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#71717A]">
+                <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-white/50">
                   Vizualizări estimate
                 </div>
-                <div className="mt-1 font-serif text-2xl font-medium tabular-nums text-[#09090B]">
+                <div className="mt-1 text-2xl font-medium tabular-nums text-white">
                   <AnimatedNumber
                     value={simulation.estViews}
                     format={(n) => Math.round(n).toLocaleString("ro-RO")}
@@ -270,10 +267,10 @@ export function BudgetSimulator({
                 </div>
               </div>
               <div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#71717A]">
+                <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-white/50">
                   Economie CPV
                 </div>
-                <div className="mt-1 font-serif text-2xl font-medium tabular-nums text-[#16A34A]">
+                <div className="mt-1 text-2xl font-medium tabular-nums text-[#4ADE80]">
                   -<AnimatedNumber value={savedCpvPct} format={(n) => `${Math.round(n)}%`} /> / view
                 </div>
               </div>
