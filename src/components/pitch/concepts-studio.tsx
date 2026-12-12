@@ -10,6 +10,8 @@ import { getStoryboardFrameSrc } from "./pitch-fallback-data";
 
 gsap.registerPlugin(useGSAP);
 
+type ConceptWithImage = TikTokConcept & { imageUrl?: string };
+
 interface ConceptsStudioProps {
   campaignId?: string;
   brandName?: string;
@@ -20,6 +22,10 @@ interface ConceptsStudioProps {
 
 const WAVEFORM_BARS = [0.45, 0.9, 0.65, 1.0, 0.55, 0.85, 0.7, 0.95, 0.5, 0.8, 0.6, 0.4];
 
+function isRealElevenLabsUrl(url: string): boolean {
+  return Boolean(url) && (/\.mp3(\?|$)/i.test(url) || /elevenlabs|voiceover/i.test(url));
+}
+
 export function ConceptsStudio({
   campaignId,
   brandName,
@@ -28,7 +34,7 @@ export function ConceptsStudio({
   accentColor,
 }: ConceptsStudioProps) {
   const firstPerCreator: {
-    concept: TikTokConcept;
+    concept: ConceptWithImage;
     creatorHandle: string;
     creatorName: string;
     creatorNiche?: Niche;
@@ -55,12 +61,89 @@ export function ConceptsStudio({
   const [activeBeatIdx, setActiveBeatIdx] = useState(0);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [audioStatus, setAudioStatus] = useState<string>("");
+  const [generatedImages, setGeneratedImages] = useState<Record<string, string>>({});
+  const [generatingIds, setGeneratingIds] = useState<Record<string, boolean>>({});
+  const [loadedAiUrls, setLoadedAiUrls] = useState<Record<string, boolean>>({});
+  const requestedImageIdsRef = useRef<Set<string>>(new Set());
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const phoneRef = useRef<HTMLDivElement>(null);
 
   const safeIdx = Math.min(selectedIdx, Math.max(0, concepts.length - 1));
   const activeItem = concepts[safeIdx];
   const isPlaying = activeItem ? playingId === activeItem.concept.id : false;
+
+  const activeConceptId = activeItem?.concept.id ?? "";
+  const activeConceptImageUrl = activeItem?.concept.imageUrl;
+  const activeConceptCreatorId = activeItem?.concept.creatorId ?? "";
+  const activeConceptTitle = activeItem?.concept.title ?? "";
+  const activeConceptHook = activeItem?.concept.hook0to3s ?? "";
+  const activeConceptAction = activeItem?.concept.scriptBeats[0]?.action ?? "";
+  const activeCreatorNiche = activeItem?.creatorNiche;
+
+  useEffect(() => {
+    if (!activeConceptId || activeConceptImageUrl) return;
+    const requestedIds = requestedImageIdsRef.current;
+    if (requestedIds.has(activeConceptId)) return;
+
+    requestedIds.add(activeConceptId);
+    const controller = new AbortController();
+    let completed = false;
+
+    const generateConceptFrame = async () => {
+      await Promise.resolve();
+      if (controller.signal.aborted) return;
+      setGeneratingIds((prev) => ({ ...prev, [activeConceptId]: true }));
+      try {
+        const res = await fetch("/api/concept-image", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            conceptId: activeConceptId,
+            campaignId,
+            creatorId: activeConceptCreatorId,
+            brandName,
+            title: activeConceptTitle,
+            hook: activeConceptHook,
+            action: activeConceptAction,
+            niche: activeCreatorNiche,
+          }),
+        });
+        completed = true;
+        if (!res.ok) return;
+        const data = (await res.json()) as { imageUrl?: string };
+        if (data.imageUrl && !controller.signal.aborted) {
+          const url = data.imageUrl;
+          setGeneratedImages((prev) => ({ ...prev, [activeConceptId]: url }));
+        }
+      } catch {
+        // Silently keep fallback storyboard photo if /api/concept-image is unavailable
+      } finally {
+        if (!controller.signal.aborted) {
+          setGeneratingIds((prev) => ({ ...prev, [activeConceptId]: false }));
+        }
+      }
+    };
+
+    void generateConceptFrame();
+    return () => {
+      controller.abort();
+      if (!completed) {
+        requestedIds.delete(activeConceptId);
+      }
+      setGeneratingIds((prev) => ({ ...prev, [activeConceptId]: false }));
+    };
+  }, [
+    activeConceptId,
+    activeConceptImageUrl,
+    activeConceptCreatorId,
+    activeConceptTitle,
+    activeConceptHook,
+    activeConceptAction,
+    activeCreatorNiche,
+    campaignId,
+    brandName,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -103,6 +186,23 @@ export function ConceptsStudio({
       window.speechSynthesis.cancel();
     }
     setPlayingId(null);
+    setAudioStatus("");
+  };
+
+  const playAudioUrl = async (url: string): Promise<boolean> => {
+    const audio = new Audio(url);
+    audioRef.current = audio;
+    audio.onended = () => {
+      setPlayingId(null);
+      setAudioStatus("");
+    };
+    audio.onerror = () => {
+      setPlayingId(null);
+      setAudioStatus("");
+    };
+    await audio.play();
+    setAudioStatus(isRealElevenLabsUrl(url) ? "ElevenLabs Audio" : "Preview audio");
+    return true;
   };
 
   const handlePlayVoiceover = async (concept: TikTokConcept) => {
@@ -120,11 +220,7 @@ export function ConceptsStudio({
 
     try {
       if (concept.audioUrl) {
-        const audio = new Audio(concept.audioUrl);
-        audioRef.current = audio;
-        audio.onended = () => setPlayingId(null);
-        await audio.play();
-        setAudioStatus("ElevenLabs Audio");
+        await playAudioUrl(concept.audioUrl);
         return;
       }
 
@@ -142,11 +238,7 @@ export function ConceptsStudio({
       if (res.ok) {
         const data = (await res.json()) as { audioUrl?: string };
         if (data.audioUrl) {
-          const audio = new Audio(data.audioUrl);
-          audioRef.current = audio;
-          audio.onended = () => setPlayingId(null);
-          await audio.play();
-          setAudioStatus("ElevenLabs Audio");
+          await playAudioUrl(data.audioUrl);
           return;
         }
       }
@@ -158,8 +250,14 @@ export function ConceptsStudio({
       const utter = new SpeechSynthesisUtterance(fullLine);
       utter.lang = "ro-RO";
       utter.rate = 1.05;
-      utter.onend = () => setPlayingId(null);
-      utter.onerror = () => setPlayingId(null);
+      utter.onend = () => {
+        setPlayingId(null);
+        setAudioStatus("");
+      };
+      utter.onerror = () => {
+        setPlayingId(null);
+        setAudioStatus("");
+      };
       setAudioStatus("Preview vocal local");
       window.speechSynthesis.speak(utter);
     } else {
@@ -173,7 +271,10 @@ export function ConceptsStudio({
   const { concept, creatorHandle, creatorName, creatorNiche } = activeItem;
   const activeBeat = concept.scriptBeats[activeBeatIdx] ?? concept.scriptBeats[0];
   const brandContext = `${pitchSlug ?? ""} ${brandName ?? ""}`;
-  const frameSrc = getStoryboardFrameSrc(creatorNiche, safeIdx, brandContext);
+  const fallbackSrc = getStoryboardFrameSrc(creatorNiche, safeIdx, brandContext);
+  const aiImageUrl = concept.imageUrl || generatedImages[concept.id] || null;
+  const isGeneratingImage = !aiImageUrl && Boolean(generatingIds[concept.id]);
+  const isAiImageLoaded = Boolean(aiImageUrl && loadedAiUrls[aiImageUrl]);
   const beatZoom = 1.02 + activeBeatIdx * 0.06;
 
   return (
@@ -307,13 +408,38 @@ export function ConceptsStudio({
               className="relative aspect-[9/16] w-full max-w-[290px] overflow-hidden rounded-[32px] border-[5px] border-white/15 bg-[#0B0C10] text-white shadow-2xl"
             >
               <Image
-                src={frameSrc}
+                src={fallbackSrc}
                 alt={`Cadru storyboard 9:16 pentru ${concept.title}`}
                 fill
                 sizes="290px"
                 className="object-cover transition-transform duration-700 ease-out"
                 style={{ transform: `scale(${beatZoom})` }}
               />
+
+              {aiImageUrl && (
+                <Image
+                  key={aiImageUrl}
+                  src={aiImageUrl}
+                  alt={`Cadru AI generat pentru ${concept.title}`}
+                  fill
+                  unoptimized
+                  sizes="290px"
+                  onLoad={() =>
+                    setLoadedAiUrls((prev) => ({ ...prev, [aiImageUrl]: true }))
+                  }
+                  onError={() =>
+                    setGeneratedImages((prev) => {
+                      const next = { ...prev };
+                      delete next[concept.id];
+                      return next;
+                    })
+                  }
+                  className={`object-cover transition-all duration-700 ease-out ${
+                    isAiImageLoaded ? "opacity-100" : "opacity-0"
+                  }`}
+                  style={{ transform: `scale(${beatZoom})` }}
+                />
+              )}
 
               <div
                 aria-hidden="true"
@@ -339,6 +465,23 @@ export function ConceptsStudio({
                     <span>{creatorHandle}</span>
                     <span>#parteneriat</span>
                   </div>
+                  {(isGeneratingImage || aiImageUrl) && (
+                    <div className="mt-2.5 flex justify-start">
+                      {isGeneratingImage ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/75 px-3 py-1 font-mono text-xs text-white/85 backdrop-blur-md">
+                          <span
+                            className="size-1.5 animate-pulse rounded-full"
+                            style={{ backgroundColor: accentColor }}
+                          />
+                          Se generează cadrul…
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full border border-white/15 bg-black/75 px-3 py-1 font-mono text-xs text-white/80 backdrop-blur-md">
+                          {AI_LABEL}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div>
