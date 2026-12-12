@@ -1,7 +1,7 @@
 {
   "name": "HackStage Brand Copilot",
   "short_name": "Brand Copilot",
-  "description": "White-label brand partnership platform for talent agencies",
+  "description": "Platformă white-label pentru parteneriatele dintre branduri și creatori, pentru agenții de talente.",
   "start_url": "/creator",
   "scope": "/",
   "display": "standalone",

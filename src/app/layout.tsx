@@ -12,7 +12,7 @@ const plexMono = IBM_Plex_Mono({ subsets: ["latin", "latin-ext"], weight: ["400"
 
 export const metadata: Metadata = {
   title: "HackStage Brand Copilot",
-  description: "White-label brand partnership platform for talent agencies",
+  description: "Platformă white-label pentru parteneriatele dintre branduri și creatori, pentru agenții de talente.",
   manifest: "/manifest.json",
   appleWebApp: { capable: true, title: "Brand Copilot", statusBarStyle: "black-translucent" },
 };
