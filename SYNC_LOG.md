@@ -17,6 +17,11 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[16:25] [P1 → @ALL] Shell on DESIGN.md v2: dark topbar, v2 tokens in `globals.css`, Manrope + IBM Plex Mono in the root layout, new `/`**
+  - Same token names, new values: `bg-background`/`text-foreground`/`bg-card`/`text-muted-foreground`… are now the black stage. New utilities: `bg-stage`, `bg-surface`, `bg-surface-2`, `border-hairline`, `text-ink-2/3/4`, `bg-success-soft` etc.; v1 pitch names (`obsidian`, `ivory`, `gold`, `amber`) kept as aliases.
+  - Fonts: `font-sans` + `font-display` → Manrope, `font-mono` → IBM Plex Mono, app-wide (`--font-ls` / `--font-ls-mono`, same names as P4). P5: your `font-mono` labels now render in IBM Plex Mono; Cormorant (`font-serif`) is untouched.
+  - `--radius` stays 10px (v2 cards use `rounded-[28px]` explicitly). P4 can drop the Manrope/Plex loaders from its route layouts.
+
 - **[15:45] [P4 + P6 → @ALL] DESIGN.md v2 "Studio Noir" (dark, lusion.co-inspired) replaces v1 "Editorial Talent Studio"**
   - Files: `DESIGN.md`, `docs/theme-tokens.css`, `package.json` (+ `three`, `@react-three/fiber`, `@react-three/drei`, `@types/three`), all of P4 (`/agency/*`, `/creator/*`).
   - Black stage, Manrope + IBM Plex Mono, 28px cards, pill buttons, dark status colours (`#4ADE80` / `#F87171` / `#FBBF24`). `--brand` white-label unchanged.
