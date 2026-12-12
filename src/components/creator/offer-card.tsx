@@ -11,10 +11,10 @@ export const fmtDeadline = (iso?: string) =>
 /** C1 · Offer & rules: brand, deadline, objective, short Do's / Don'ts (fee + status live in the creator hero). */
 export function OfferCard({ campaign }: { campaign: CampaignDetail; offer?: CampaignCreator }) {
   const brief = campaign.brief;
-  const dos = brief?.mandatoryMessages.slice(0, 4) ?? [];
+  const dos = brief?.mandatoryMessages ?? []; // all of them: the hashtag is usually last (QA: #VOLTZZero was cut)
   const donts = [
     ...(brief?.competitorBrands.length ? [`Fără produse rivale în cadru (${brief.competitorBrands.join(", ")})`] : []),
-    ...(brief?.forbiddenTopics.slice(0, 3) ?? []),
+    ...(brief?.forbiddenTopics ?? []),
   ];
 
   return (

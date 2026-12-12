@@ -44,7 +44,7 @@ export function CreatorHero({
   followers,
   brandName,
   feeEur,
-  ready,
+  pill,
   concepts,
 }: {
   firstName: string;
@@ -52,7 +52,7 @@ export function CreatorHero({
   followers: number;
   brandName: string;
   feeEur: number;
-  ready: boolean;
+  pill: { text: string; tone: "ok" | "warn" | "bad" };
   concepts: TikTokConcept[];
 }) {
   const [shown, setShown] = useState(false);
@@ -92,10 +92,14 @@ export function CreatorHero({
           <span
             className={cn(
               "mb-1 rounded-full border px-3 py-1 text-xs font-medium",
-              ready ? "border-[#16A34A]/30 bg-[#16A34A]/15 text-[#4ADE80]" : "border-[#D97706]/30 bg-[#D97706]/15 text-[#FBBF24]",
+              pill.tone === "ok"
+                ? "border-[#16A34A]/30 bg-[#16A34A]/15 text-[#4ADE80]"
+                : pill.tone === "bad"
+                  ? "border-[#DC2626]/30 bg-[#DC2626]/15 text-[#F87171]"
+                  : "border-[#D97706]/30 bg-[#D97706]/15 text-[#FBBF24]",
             )}
           >
-            {ready ? "Aprobat de brand · Poți filma" : "Așteptăm aprobarea brandului"}
+            <Swap k={pill.text}>{pill.text}</Swap>
           </span>
         </div>
       </div>
