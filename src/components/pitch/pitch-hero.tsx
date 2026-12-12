@@ -39,7 +39,6 @@ interface PitchHeroProps {
   campaign: CampaignDetail;
   agency: AgencyTenant;
   simulation: BudgetSimulation;
-  soundEnabled?: boolean;
   motionEnabled?: boolean;
   isClientQrView?: boolean;
   onJumpToBudget?: () => void;
@@ -78,35 +77,10 @@ function formatCompact(num: number): string {
   return String(num);
 }
 
-export function playSoftClickTone() {
-  if (typeof window === "undefined") return;
-  try {
-    const Ctx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(520, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(320, ctx.currentTime + 0.06);
-    gain.gain.setValueAtTime(0.035, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.065);
-  } catch {
-    // Ignore autoplay restrictions
-  }
-}
-
 export function PitchHero({
   campaign,
   agency,
   simulation,
-  soundEnabled = false,
   motionEnabled = true,
   isClientQrView = false,
   onJumpToBudget,
@@ -208,7 +182,6 @@ export function PitchHero({
   );
 
   const handleSelectChapter = (idx: number) => {
-    if (soundEnabled) playSoftClickTone();
     setActiveChapterIdx(idx);
     const target = HERO_CHAPTERS[idx]?.progressTarget ?? 0;
     gsap.to(scrollProgressRef, {
@@ -306,7 +279,6 @@ export function PitchHero({
             <button
               type="button"
               onClick={() => {
-                if (soundEnabled) playSoftClickTone();
                 onJumpToBudget?.();
               }}
               className="group inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-medium text-black transition-opacity hover:opacity-90"

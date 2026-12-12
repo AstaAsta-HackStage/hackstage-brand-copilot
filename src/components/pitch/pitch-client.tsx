@@ -6,7 +6,7 @@ import { parseAsInteger, parseAsStringLiteral, useQueryState } from "nuqs";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { ArrowLeft, CheckCircle2, Film, Layers, Printer, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Film, Layers } from "lucide-react";
 import type { CampaignDetail, CampaignStatus } from "@/types/schema";
 import { ROUTES } from "@/lib/routes";
 import {
@@ -16,7 +16,7 @@ import {
   resolveCampaignClient,
   simulateBudgetMix,
 } from "./pitch-fallback-data";
-import { PitchHero, playSoftClickTone } from "./pitch-hero";
+import { PitchHero } from "./pitch-hero";
 import { EditorialMarquee } from "./editorial-marquee";
 import { BudgetSimulator } from "./budget-simulator";
 import { CreatorRoster } from "./creator-roster";
@@ -36,7 +36,6 @@ const TABS = ["proposal", "deliverables"] as const;
 export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
   const [campaign, setCampaign] = useState<CampaignDetail>(() => resolveCampaignClient(slug));
   const [statusOverride, setStatusOverride] = useState<CampaignStatus | null>(null);
-  const [soundEnabled, setSoundEnabled] = useState(false);
   const [scrollPct, setScrollPct] = useState(0);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -243,28 +242,6 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
               </span>
             )}
           </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              const next = !soundEnabled;
-              setSoundEnabled(next);
-              if (next) playSoftClickTone();
-            }}
-            aria-label="Activează sau oprește sunetul UI"
-            className="hidden size-7 items-center justify-center rounded-full text-white/55 hover:bg-white/10 hover:text-white sm:inline-flex"
-          >
-            {soundEnabled ? <Volume2 className="size-3.5 text-[#4ADE80]" /> : <VolumeX className="size-3.5" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => window.print()}
-            aria-label="Exportă PDF propunere"
-            className="hidden size-7 items-center justify-center rounded-full text-white/55 hover:bg-white/10 hover:text-white sm:inline-flex"
-          >
-            <Printer className="size-3.5" />
-          </button>
         </div>
       </header>
 
@@ -274,7 +251,6 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
             campaign={campaign}
             agency={agency}
             simulation={simulation}
-            soundEnabled={soundEnabled}
             motionEnabled
             isClientQrView={isClientQrView}
             onJumpToBudget={() => {
