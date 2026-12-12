@@ -12,7 +12,6 @@ import { ROUTES } from "@/lib/routes";
 import {
   getAllFallbackCampaigns,
   getExtendedCampaignCreators,
-  readAgencyCookieClient,
   resolveAgencyClient,
   resolveCampaignClient,
   simulateBudgetMix,
@@ -30,12 +29,11 @@ import { useCampaignRealtime } from "@/lib/realtime";
 interface PitchClientProps {
   slug: string;
   isClientQrView: boolean;
-  agencySlug?: string;
 }
 
 const TABS = ["proposal", "deliverables"] as const;
 
-export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientProps) {
+export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
   const [campaign, setCampaign] = useState<CampaignDetail>(() => resolveCampaignClient(slug));
   const [statusOverride, setStatusOverride] = useState<CampaignStatus | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(false);
@@ -132,15 +130,15 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
     { scope: proposalRef, dependencies: [tab, campaign.id, isClientQrView], revertOnUpdate: true },
   );
 
-  const agency = resolveAgencyClient(
-    agencySlug ?? readAgencyCookieClient() ?? campaign.agencyId,
-  );
+  const agency = resolveAgencyClient(campaign.agencyId);
   const accentColor = agency.primaryColor || "#2563EB";
   const effectiveStatus = statusOverride ?? campaign.status;
   const simulation = simulateBudgetMix(campaign, budget);
   const extendedCreators = getExtendedCampaignCreators(campaign);
   const baseCreatorIds = campaign.creators.map((c) => c.creatorId);
-  const demoCampaigns = getAllFallbackCampaigns();
+  const demoCampaigns = getAllFallbackCampaigns().filter(
+    (c) => c.agencyId === campaign.agencyId,
+  );
 
   const visibleDeliverablesCount = campaign.deliverables.filter((d) =>
     ["agency_approved", "brand_approved", "revision_requested"].includes(d.status),
@@ -189,7 +187,7 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
               className="inline-block size-1.5 shrink-0 animate-pulse rounded-full bg-[#4ADE80]"
             />
           )}
-          {!isClientQrView && (
+          {!isClientQrView && demoCampaigns.length > 1 && (
             <div className="hidden items-center gap-1 border-l border-white/10 pl-2 md:flex">
               {demoCampaigns.map((c) => {
                 const targetSlug = c.pitchSlug ?? c.id;

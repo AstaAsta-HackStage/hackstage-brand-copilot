@@ -8,14 +8,15 @@ import { ArrowUpRight, CheckCircle2, Send, ShieldCheck, Sparkles, X } from "luci
 import { QUERY_KEYS, ROUTES } from "@/lib/routes";
 import { AgencyWordmark } from "@/components/pitch/agency-wordmark";
 import {
-  getAllFallbackCampaigns,
+  formatCampaignStatusRo,
   getCreatorPortraitSrc,
+  getFallbackCampaignsByAgency,
   getPublicCreators,
   readAgencyCookieClient,
   resolveAgencyClient,
   simulateBudgetMix,
 } from "@/components/pitch/pitch-fallback-data";
-import type { CreatorProfile, Niche } from "@/types/schema";
+import type { Campaign, CreatorProfile, Niche } from "@/types/schema";
 import { AI_LABEL } from "@/types/schema";
 
 const NICHE_LABELS: Record<Niche, string> = {
@@ -26,6 +27,13 @@ const NICHE_LABELS: Record<Niche, string> = {
   comedy: "Comedie & Sketch",
   beauty_lifestyle: "Beauty & Lifestyle",
 };
+
+function getCampaignHeroVisualSrc(campaign: Campaign): string | null {
+  const key = `${campaign.pitchSlug ?? ""} ${campaign.brandName}`.toLowerCase();
+  if (key.includes("lumina")) return "/assets/lumina-hero.jpg";
+  if (key.includes("voltz")) return "/assets/voltz-hero.jpg";
+  return null;
+}
 
 export function AgencyShowcase({
   initialAgencySlug,
@@ -38,40 +46,53 @@ export function AgencyShowcase({
   );
   const accentColor = agency.primaryColor || "#2563EB";
   const [liveCreatorsByAgency, setLiveCreatorsByAgency] = useState<Record<string, CreatorProfile[]>>({});
+  const [liveCampaignsByAgency, setLiveCampaignsByAgency] = useState<Record<string, Campaign[]>>({});
   const publicRoster = liveCreatorsByAgency[agency.id] ?? getPublicCreators(agency.id);
 
   useEffect(() => {
     let active = true;
-    const loadCreators = async () => {
+    const loadAgencyData = async () => {
       try {
-        const res = await fetch(`/api/creators?agencyId=${encodeURIComponent(agency.id)}`);
-        if (!res.ok) return;
-        const json = (await res.json()) as { creators?: CreatorProfile[] };
-        if (active && json.creators && json.creators.length > 0) {
-          setLiveCreatorsByAgency((prev) => ({
-            ...prev,
-            [agency.id]: json.creators!,
-          }));
+        const [creatorsRes, campaignsRes] = await Promise.all([
+          fetch(`/api/creators?agencyId=${encodeURIComponent(agency.id)}`),
+          fetch(`/api/campaigns?agencyId=${encodeURIComponent(agency.id)}`),
+        ]);
+        if (creatorsRes.ok) {
+          const json = (await creatorsRes.json()) as { creators?: CreatorProfile[] };
+          if (active && Array.isArray(json.creators)) {
+            setLiveCreatorsByAgency((prev) => ({
+              ...prev,
+              [agency.id]: json.creators!,
+            }));
+          }
+        }
+        if (campaignsRes.ok) {
+          const json = (await campaignsRes.json()) as { campaigns?: Campaign[] };
+          if (active && Array.isArray(json.campaigns)) {
+            setLiveCampaignsByAgency((prev) => ({
+              ...prev,
+              [agency.id]: json.campaigns!,
+            }));
+          }
         }
       } catch {
-        // Retain fallback roster seamlessly if offline
+        // Retain agency-scoped fallback fixtures seamlessly if offline
       }
     };
-    void loadCreators();
+    void loadAgencyData();
     return () => {
       active = false;
     };
   }, [agency.id]);
 
-  const allCampaigns = getAllFallbackCampaigns();
-  const agencyCampaigns = allCampaigns.filter((c) => c.agencyId === agency.id);
-  const showcaseCampaigns = agencyCampaigns.length > 0 ? agencyCampaigns : allCampaigns;
-  const primaryCampaign = showcaseCampaigns[0];
-  const secondaryCampaign = showcaseCampaigns[1] ?? showcaseCampaigns[0];
-  const primarySim = simulateBudgetMix(primaryCampaign, primaryCampaign.budgetEur);
-  const secondarySim = simulateBudgetMix(secondaryCampaign, secondaryCampaign.budgetEur);
-  const primaryPitchUrl = `${ROUTES.pitch(primaryCampaign.pitchSlug ?? primaryCampaign.id)}?budget=${primaryCampaign.budgetEur}`;
-  const secondaryPitchUrl = `${ROUTES.pitch(secondaryCampaign.pitchSlug ?? secondaryCampaign.id)}?budget=${secondaryCampaign.budgetEur}`;
+  const fallbackCampaigns = getFallbackCampaignsByAgency(agency.id);
+  const fallbackById = new Map(fallbackCampaigns.map((c) => [c.id, c]));
+  const agencyCampaigns = liveCampaignsByAgency[agency.id] ?? fallbackCampaigns;
+  const primaryCampaign = agencyCampaigns[0] ?? null;
+  const secondaryCampaign = agencyCampaigns[1] ?? null;
+  const primaryPitchUrl = primaryCampaign
+    ? `${ROUTES.pitch(primaryCampaign.pitchSlug ?? primaryCampaign.id)}?budget=${primaryCampaign.budgetEur}`
+    : null;
 
   const [nicheFilter, setNicheFilter] = useState<"all" | Niche>("all");
   const [brokenAvatars, setBrokenAvatars] = useState<Record<string, boolean>>({});
@@ -176,61 +197,109 @@ export function AgencyShowcase({
                   <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:rotate-45" />
                 </button>
 
-                <Link
-                  href={primaryPitchUrl}
-                  className="group inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#15161C] px-5 py-2.5 font-mono text-xs text-white transition-colors hover:bg-white hover:text-black"
-                >
-                  <span>Exemplu Pitch Live</span>
-                  <ArrowUpRight className="size-3.5 transition-transform duration-300 group-hover:rotate-45" />
-                </Link>
+                {primaryPitchUrl ? (
+                  <Link
+                    href={primaryPitchUrl}
+                    className="group inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#15161C] px-5 py-2.5 font-mono text-xs text-white transition-colors hover:bg-white hover:text-black"
+                  >
+                    <span>Exemplu Pitch Live</span>
+                    <ArrowUpRight className="size-3.5 transition-transform duration-300 group-hover:rotate-45" />
+                  </Link>
+                ) : (
+                  <Link
+                    href={ROUTES.agency}
+                    className="group inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#15161C] px-5 py-2.5 font-mono text-xs text-white transition-colors hover:bg-white hover:text-black"
+                  >
+                    <span>Workspace Agenție</span>
+                    <ArrowUpRight className="size-3.5 transition-transform duration-300 group-hover:rotate-45" />
+                  </Link>
+                )}
               </div>
             </div>
 
-            {/* Right: Studio Noir Campaign Diptych */}
-            <div className="grid grid-cols-2 gap-4 lg:col-span-5">
-              <Link
-                href={primaryPitchUrl}
-                className="group relative aspect-[3/4] overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#0B0C10]"
-              >
-                <Image
-                  src="/assets/voltz-hero.jpg"
-                  alt={`${primaryCampaign.brandName} pitch preview`}
-                  fill
-                  priority
-                  sizes="(max-width: 1024px) 50vw, 22vw"
-                  className="object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/75 to-transparent p-4">
-                  <div className="font-mono text-[10px] tabular-nums" style={{ color: accentColor }}>
-                    {primaryCampaign.budgetEur.toLocaleString("ro-RO")} € • +{primarySim.efficiencyGainPct}% REACH
+            {/* Right: Agency-Scoped Studio Noir Campaigns or Clean Empty State */}
+            <div className="lg:col-span-5">
+              {agencyCampaigns.length === 0 ? (
+                <div className="flex flex-col justify-between rounded-[28px] border border-white/[0.08] bg-[#0B0C10] p-8">
+                  <div>
+                    <div
+                      className="font-mono text-[10px] uppercase tracking-[0.06em]"
+                      style={{ color: accentColor }}
+                    >
+                      {agency.name} • Vitrină Campanii
+                    </div>
+                    <h2 className="mt-3 text-2xl font-medium leading-tight tracking-[-0.03em] text-white">
+                      Încă nu există campanii publice pentru {agency.name}
+                    </h2>
+                    <p className="mt-3 text-sm leading-relaxed text-white/60">
+                      Portofoliul de {publicRoster.length} creatori verificați este pregătit mai jos. Generează primul brief și pitch interactiv din Workspace.
+                    </p>
                   </div>
-                  <div className="mt-0.5 text-lg font-medium tracking-[-0.02em] text-white">
-                    {primaryCampaign.brandName}
-                  </div>
-                </div>
-              </Link>
-
-              <Link
-                href={secondaryPitchUrl}
-                className="group relative mt-6 aspect-[3/4] overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#0B0C10]"
-              >
-                <Image
-                  src="/assets/lumina-hero.jpg"
-                  alt={`${secondaryCampaign.brandName} pitch preview`}
-                  fill
-                  priority
-                  sizes="(max-width: 1024px) 50vw, 22vw"
-                  className="object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/75 to-transparent p-4">
-                  <div className="font-mono text-[10px] tabular-nums text-[#4ADE80]">
-                    {secondaryCampaign.budgetEur.toLocaleString("ro-RO")} € • {Math.round(secondarySim.optimizedOverlapPct * 100)}% OVERLAP
-                  </div>
-                  <div className="mt-0.5 text-lg font-medium tracking-[-0.02em] text-white">
-                    {secondaryCampaign.brandName}
+                  <div className="mt-6">
+                    <Link
+                      href={ROUTES.agency}
+                      className="group inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white px-5 py-2 text-xs font-medium text-black transition-opacity hover:opacity-90"
+                    >
+                      <span>Creează prima campanie</span>
+                      <ArrowUpRight className="size-3.5 transition-transform duration-300 group-hover:rotate-45" />
+                    </Link>
                   </div>
                 </div>
-              </Link>
+              ) : (
+                <div className={secondaryCampaign ? "grid grid-cols-2 gap-4" : "grid grid-cols-1 gap-4"}>
+                  {[primaryCampaign, secondaryCampaign].filter(Boolean).map((campaignItem, idx) => {
+                    const camp = campaignItem!;
+                    const detail = fallbackById.get(camp.id);
+                    const sim = detail ? simulateBudgetMix(detail, detail.budgetEur) : null;
+                    const pitchHref = `${ROUTES.pitch(camp.pitchSlug ?? camp.id)}?budget=${camp.budgetEur}`;
+                    const visualSrc = getCampaignHeroVisualSrc(camp);
+                    const badgeLabel = sim
+                      ? idx === 0
+                        ? `${camp.budgetEur.toLocaleString("ro-RO")} € • +${sim.efficiencyGainPct}% REACH`
+                        : `${camp.budgetEur.toLocaleString("ro-RO")} € • ${Math.round(sim.optimizedOverlapPct * 100)}% OVERLAP`
+                      : `${camp.budgetEur.toLocaleString("ro-RO")} € • ${formatCampaignStatusRo(camp.status)}`;
+                    return (
+                      <Link
+                        key={camp.id}
+                        href={pitchHref}
+                        className={`group relative overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#0B0C10] ${
+                          secondaryCampaign ? "aspect-[3/4]" : "aspect-[4/3]"
+                        } ${idx === 1 ? "mt-6" : ""}`}
+                      >
+                        {visualSrc ? (
+                          <Image
+                            src={visualSrc}
+                            alt={`${camp.brandName} pitch preview`}
+                            fill
+                            priority={idx === 0}
+                            sizes={secondaryCampaign ? "(max-width: 1024px) 50vw, 22vw" : "(max-width: 1024px) 100vw, 40vw"}
+                            className="object-cover transition-transform duration-500 group-hover:scale-105"
+                          />
+                        ) : (
+                          <div
+                            aria-hidden="true"
+                            className="absolute inset-0"
+                            style={{
+                              background: `radial-gradient(circle at 50% 32%, ${accentColor}33, #0B0C10 72%)`,
+                            }}
+                          />
+                        )}
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent p-4">
+                          <div
+                            className="font-mono text-[10px] tabular-nums"
+                            style={{ color: idx === 1 && sim ? "#4ADE80" : accentColor }}
+                          >
+                            {badgeLabel}
+                          </div>
+                          <div className="mt-0.5 text-lg font-medium tracking-[-0.02em] text-white">
+                            {camp.brandName}
+                          </div>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 
@@ -319,78 +388,95 @@ export function AgencyShowcase({
             })}
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {filteredRoster.map((c) => {
-              const initials = c.fullName
-                .split(" ")
-                .map((p) => p[0])
-                .join("")
-                .slice(0, 2)
-                .toUpperCase();
-              const portraitSrc = getCreatorPortraitSrc(c.handle, c.avatarUrl, c.niche);
-              return (
-                <article
-                  key={c.id}
-                  className="group relative aspect-[3/4] overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#0B0C10] text-white"
+          {filteredRoster.length === 0 ? (
+            <div className="rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-10 text-center">
+              <p className="text-sm text-white/65">
+                Niciun creator în această nișă pentru {agency.name}.
+              </p>
+              {nicheFilter !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => setNicheFilter("all")}
+                  className="mt-4 rounded-full bg-[#15161C] px-4 py-1.5 font-mono text-xs text-white transition-colors hover:bg-white hover:text-black"
                 >
-                  {!brokenAvatars[c.id] ? (
-                    <Image
-                      src={portraitSrc}
-                      alt={`${c.fullName} — portret editorial ${NICHE_LABELS[c.niche]}`}
-                      fill
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                      onError={() =>
-                        setBrokenAvatars((prev) => ({ ...prev, [c.id]: true }))
-                      }
-                      className="object-cover object-top grayscale contrast-[1.04] transition-all duration-500 group-hover:scale-105 group-hover:grayscale-0"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-[#0B0C10] text-4xl font-medium text-white/60">
-                      {initials}
-                    </div>
-                  )}
-
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/65 via-transparent to-transparent"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/80 to-transparent"
-                  />
-
-                  <div className="relative z-10 flex items-center justify-between gap-2 p-4 font-mono text-[10px]">
-                    <span className="rounded-full border border-white/15 bg-black/75 px-2.5 py-0.5 uppercase tracking-[0.04em] text-white/80 backdrop-blur-md">
-                      {NICHE_LABELS[c.niche]}
-                    </span>
-                    <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/15 px-2 py-0.5 tabular-nums text-[#4ADE80] backdrop-blur-md">
-                      {c.brandSafetyScore}
-                    </span>
-                  </div>
-
-                  <div className="absolute inset-x-0 bottom-0 z-10 p-5">
-                    <div className="text-xl font-medium leading-tight tracking-[-0.02em]">
-                      {c.fullName}
-                    </div>
-                    <div className="mt-0.5 font-mono text-xs text-white/55">{c.handle}</div>
-                    {c.bioSummary && (
-                      <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-white/70">
-                        {c.bioSummary}
-                      </p>
+                  Arată toate nișele
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {filteredRoster.map((c) => {
+                const initials = c.fullName
+                  .split(" ")
+                  .map((p) => p[0])
+                  .join("")
+                  .slice(0, 2)
+                  .toUpperCase();
+                const portraitSrc = getCreatorPortraitSrc(c.handle, c.avatarUrl, c.niche);
+                return (
+                  <article
+                    key={c.id}
+                    className="group relative aspect-[3/4] overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#0B0C10] text-white"
+                  >
+                    {!brokenAvatars[c.id] ? (
+                      <Image
+                        src={portraitSrc}
+                        alt={`${c.fullName} — portret editorial ${NICHE_LABELS[c.niche]}`}
+                        fill
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                        onError={() =>
+                          setBrokenAvatars((prev) => ({ ...prev, [c.id]: true }))
+                        }
+                        className="object-cover object-top grayscale contrast-[1.04] transition-all duration-500 group-hover:scale-105 group-hover:grayscale-0"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-[#0B0C10] text-4xl font-medium text-white/60">
+                        {initials}
+                      </div>
                     )}
-                    <div className="mt-3 flex items-center justify-between border-t border-white/[0.1] pt-3 font-mono text-xs">
-                      <span className="tabular-nums text-white">
-                        {Math.round(c.followers / 1000)}K fani
+
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/65 via-transparent to-transparent"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/80 to-transparent"
+                    />
+
+                    <div className="relative z-10 flex items-center justify-between gap-2 p-4 font-mono text-[10px]">
+                      <span className="rounded-full border border-white/15 bg-black/75 px-2.5 py-0.5 uppercase tracking-[0.04em] text-white/80 backdrop-blur-md">
+                        {NICHE_LABELS[c.niche]}
                       </span>
-                      <span className="tabular-nums" style={{ color: accentColor }}>
-                        {(c.engagementRate * 100).toFixed(1)}% ER
+                      <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/15 px-2 py-0.5 tabular-nums text-[#4ADE80] backdrop-blur-md">
+                        {c.brandSafetyScore}
                       </span>
                     </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+
+                    <div className="absolute inset-x-0 bottom-0 z-10 p-5">
+                      <div className="text-xl font-medium leading-tight tracking-[-0.02em]">
+                        {c.fullName}
+                      </div>
+                      <div className="mt-0.5 font-mono text-xs text-white/55">{c.handle}</div>
+                      {c.bioSummary && (
+                        <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-white/70">
+                          {c.bioSummary}
+                        </p>
+                      )}
+                      <div className="mt-3 flex items-center justify-between border-t border-white/[0.1] pt-3 font-mono text-xs">
+                        <span className="tabular-nums text-white">
+                          {Math.round(c.followers / 1000)}K fani
+                        </span>
+                        <span className="tabular-nums" style={{ color: accentColor }}>
+                          {(c.engagementRate * 100).toFixed(1)}% ER
+                        </span>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 
@@ -441,13 +527,23 @@ export function AgencyShowcase({
               Managerul {agency.name} a primit detaliile și va genera link-ul privat de Pitch.
             </p>
             <div className="mt-6 flex justify-center">
-              <Link
-                href={primaryPitchUrl}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-medium text-black"
-              >
-                <Sparkles className="size-3.5" style={{ color: accentColor }} />
-                Vezi un Pitch generat live
-              </Link>
+              {primaryPitchUrl ? (
+                <Link
+                  href={primaryPitchUrl}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-medium text-black"
+                >
+                  <Sparkles className="size-3.5" style={{ color: accentColor }} />
+                  Vezi un Pitch generat live
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-medium text-black"
+                >
+                  Înapoi la vitrină
+                </button>
+              )}
             </div>
           </div>
         ) : (
