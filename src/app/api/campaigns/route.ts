@@ -11,6 +11,7 @@ import {
   type CampaignsResponse,
 } from "@/types/schema";
 import { createCampaign, UnknownAgencyError } from "./create-campaign";
+import { dbDeadline } from "./db-deadline";
 
 const AgencyQuerySchema = z.object({ agencyId: z.string().uuid() });
 
@@ -35,7 +36,8 @@ export async function GET(request: NextRequest) {
       .select("*")
       .eq("agency_id", agencyId)
       .order("created_at", { ascending: false })
-      .limit(100);
+      .limit(100)
+      .abortSignal(dbDeadline());
     if (error) throw error;
 
     const campaigns = (data as CampaignRow[]).map(toCampaign);

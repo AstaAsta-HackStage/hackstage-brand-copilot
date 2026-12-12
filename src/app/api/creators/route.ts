@@ -5,6 +5,7 @@ import { createAdminSupabase } from "@/lib/supabase/admin";
 import { CREATOR_SELECT, toCreatorProfile, type CreatorRow } from "@/lib/supabase/mappers";
 import { resolveAgencyId } from "@/lib/supabase/tenant";
 import { CreatorsQuerySchema, type ApiError, type CreatorsResponse } from "@/types/schema";
+import { dbDeadline } from "../campaigns/db-deadline";
 
 export async function GET(request: NextRequest) {
   // Forms often send `niche=` for "any"; treat empty params as absent instead of rejecting them.
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
     if (niche) query = query.eq("niche", niche);
     if (maxRateEur !== undefined) query = query.lte("rate_eur", maxRateEur);
 
-    const { data, error } = await query;
+    const { data, error } = await query.abortSignal(dbDeadline());
     if (error) throw error;
 
     const creators = (data as CreatorRow[]).map(toCreatorProfile);
