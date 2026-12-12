@@ -40,7 +40,8 @@ Fișiere demo: `BASE/demo-samples/VOLTZ_Energy_Brief.pdf`, `voltz-fail.mp4` (fă
 | 0:00–0:35 | Speaker | — (slide 1 din `docs/pitch-slides.html`, F = fullscreen) | „0 creatori pe wbt.ro” |
 | 0:35–1:35 | Op. Agenție | Tab A → trage `VOLTZ_Energy_Brief.pdf` în „Trage aici PDF-ul brief-ului” (sau butonul **Demo rapid**) | „Analiză în curs” → card Exa Risk → graf suprapunere. Comută mixul pe **„Optimizat · reach unic”**: **42% → 8%**, **+35%** reach |
 | 1:35–2:25 | Op. Creator | Telefon: concepte → preview audio (eticheta AI vizibilă) → **„Încarcă video din galerie”** → alege `voltz-fail.mp4` → **„Trimite către Agenție”** | Raport AI pe secunde: **2 alerte** — lipsă `#ad` + RedPeak la **00:07**. Pe Laptop 1 (Tab B, QA Gate) clipul apare „nou · live” |
-| 2:25–3:15 | Op. Brand | Tab D: arată QR-ul (juriul scanează) → mișcă sliderul **15.000 → 20.000 €** → tab **02 · Clipuri Verificate** → Tab E → **„Aprobă clip”** | Doar clipul curat (`voltz-pass.mp4`, „#ad OK”) → „Aprobat pentru postare” |
+| 2:25 | Op. Agenție | Tab B (`?tab=qa`) → la clipul `@alex.lifts.cluj` („De verificat”) → **„Aprobă pentru Brand”** | Clipul trece în Istoric. **Fără pasul ăsta, pe `/brand` nu există niciun clip de aprobat** (cel al lui `@mara.beats` e deja aprobat în starea inițială). |
+| 2:25–3:15 | Op. Brand | Tab D: arată QR-ul (juriul scanează) → mișcă sliderul **15.000 → 20.000 €** → tab **02 · Clipuri Verificate** → Tab E (`/brand`) → la clipul `@alex.lifts.cluj` → **„Aprobă clip”** | Doar clipuri curate (`voltz-pass.mp4`, „#ad OK”) → „Aprobat pentru postare” |
 | 3:15–3:45 | Speaker | Slide final (`agency_id`, multi-tenant) | „Mulțumim!” |
 
 Dacă trece de 3:50 → taie din 2:25–3:15, dar păstrează QR-ul.
@@ -50,6 +51,7 @@ Dacă trece de 3:50 → taie din 2:25–3:15, dar păstrează QR-ul.
 - [ ] Laptop 1: în topbar apasă punctul de **Reset Demo** → confirmă. Pagina se reîncarcă curată.
 - [ ] **Demo Safe** (butonul din topbar) **ON** pe Laptop 1, Laptop 2 și telefon — e cookie per browser (`hs_demo_safe=1`), trebuie pornit pe fiecare dispozitiv.
 - [ ] Agenția activă = **Wave Talent Lab** (punct albastru în topbar).
+- [ ] În QA Gate (Tab B), clipul `@alex.lifts.cluj` e la „De verificat” (încă **neaprobat** — îl aprobi live la 2:25).
 - [ ] Toate tab-urile din §1 deschise și încărcate o dată (cache cald).
 - [ ] Telefon: Wi-Fi conectat, mod avion off, luminozitate max, notificări oprite (Nu deranja), oglindire testată.
 - [ ] Laptop: notificări oprite, zoom browser 100%, bara de bookmark-uri ascunsă.
