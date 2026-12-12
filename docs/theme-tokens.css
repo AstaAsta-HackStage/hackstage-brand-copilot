@@ -1,6 +1,6 @@
 /* =====================================================================
    VALORI de token pentru src/app/globals.css (P6 → P1)
-   Respectă DESIGN.md de pe main (Editorial Talent Studio). NU schimbă numele
+   Respectă DESIGN.md v2 (Studio Noir, dark only). NU schimbă numele
    tokenurilor din globals.css; înlocuiește doar VALORILE din :root,
    și adaugă tokenurile marcate NOU în @theme inline.
    --brand rămâne setat la runtime din primaryColor al agenției
@@ -8,44 +8,51 @@
    ===================================================================== */
 
 :root {
-  --radius: 0.75rem;                 /* 12px carduri; butoane/input = radius-lg (8px) via calc */
+  /* DESIGN.md v2 · Studio Noir (dark only) */
+  --radius: 1.75rem;                 /* 28px carduri; butoanele sunt pastile (rounded-full) */
   --brand: #2563EB;                  /* implicit = Wave Talent Lab; suprascris la runtime */
   --brand-foreground: #FFFFFF;
   --topbar-h: 56px;
 
-  --background: #F8F7F4;             /* Warm Alabaster */
-  --foreground: #09090B;             /* Deep Ink */
-  --card: #FFFFFF;
-  --card-foreground: #09090B;
-  --popover: #FFFFFF;
-  --popover-foreground: #09090B;
-  --primary: #09090B;
-  --primary-foreground: #F8F7F4;
-  --secondary: #F1EFEA;
-  --secondary-foreground: #09090B;
-  --muted: #F1EFEA;
-  --muted-foreground: #52525B;
-  --accent: #F1EFEA;
-  --accent-foreground: #09090B;
-  --destructive: #DC2626;
-  --success: #16A34A;
-  --warning: #D97706;
-  --border: #E4E4E7;
-  --input: #E4E4E7;
+  --stage: #000000;
+  --surface: #0B0C10;
+  --surface-2: #15161C;
+  --hairline: rgb(255 255 255 / 0.08);
+  --hairline-strong: rgb(255 255 255 / 0.15);
+
+  --background: #000000;
+  --foreground: #FFFFFF;
+  --card: #0B0C10;
+  --card-foreground: #FFFFFF;
+  --popover: #15161C;
+  --popover-foreground: #FFFFFF;
+  --primary: #FFFFFF;
+  --primary-foreground: #000000;
+  --secondary: #15161C;
+  --secondary-foreground: #FFFFFF;
+  --muted: #15161C;
+  --muted-foreground: rgb(255 255 255 / 0.55);
+  --accent: #15161C;
+  --accent-foreground: #FFFFFF;
+  --destructive: #F87171;
+  --success: #4ADE80;
+  --warning: #FBBF24;
+  --border: rgb(255 255 255 / 0.08);
+  --input: rgb(255 255 255 / 0.15);
   --ring: #2563EB;
 
-  /* NOU — registrul Pitch (P5), din DESIGN.md */
-  --obsidian: #070B14;
-  --ivory: #F4EFE6;
+  /* păstrate pentru P5 până migrează pitch-ul (alias spre v2) */
+  --obsidian: #000000;
+  --ivory: #FFFFFF;
   --gold: #C6A87D;
   --amber: #D4A36A;
-  --on-obsidian-muted: #9BA3B4;
-  --hairline-ivory: rgb(244 239 230 / 0.14);
+  --on-obsidian-muted: rgb(255 255 255 / 0.55);
+  --hairline-ivory: rgb(255 255 255 / 0.08);
 
-  /* NOU — fundaluri semantice (stări reale) */
-  --success-soft: #F0FDF4;  --success-line: #BBF7D0;
-  --destructive-soft: #FEF2F2; --destructive-line: #FECACA;
-  --warning-soft: #FFFBEB;  --warning-line: #FDE68A;
+  /* fundaluri semantice (stări reale), variantă dark */
+  --success-soft: rgb(22 163 74 / 0.15);  --success-line: rgb(22 163 74 / 0.30);
+  --destructive-soft: rgb(220 38 38 / 0.15); --destructive-line: rgb(220 38 38 / 0.30);
+  --warning-soft: rgb(217 119 6 / 0.15);  --warning-line: rgb(217 119 6 / 0.30);
 }
 
 /* Adaugă în @theme inline: */
