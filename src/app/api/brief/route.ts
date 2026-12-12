@@ -56,21 +56,21 @@ export async function POST(request: NextRequest) {
     try {
       form = await request.formData();
     } catch {
-      return badRequest("Could not read the upload");
+      return badRequest("Nu am putut citi fișierul încărcat");
     }
     const parsed = BriefRequestSchema.safeParse({
       agencyId: form.get("agencyId"),
       url: form.get("url") || undefined,
       demoKey: form.get("demoKey") || undefined,
     });
-    if (!parsed.success) return badRequest("Invalid brief request", z.flattenError(parsed.error).fieldErrors);
+    if (!parsed.success) return badRequest("Cererea pentru brief e invalidă", z.flattenError(parsed.error).fieldErrors);
     req = parsed.data;
 
     const upload = form.get("file");
     if (upload instanceof File && upload.size > 0) {
-      if (upload.type !== "application/pdf") return badRequest("The brief must be a PDF");
+      if (upload.type !== "application/pdf") return badRequest("Brief-ul trebuie să fie un PDF");
       if (upload.size > MAX_BRIEF_BYTES) {
-        return badRequest(`The PDF is larger than ${MAX_BRIEF_BYTES / 1024 / 1024} MB`);
+        return badRequest(`PDF-ul depășește ${MAX_BRIEF_BYTES / 1024 / 1024} MB`);
       }
       file = upload;
     }
@@ -79,19 +79,19 @@ export async function POST(request: NextRequest) {
     try {
       body = await request.json();
     } catch {
-      return badRequest("Body must be JSON or multipart/form-data");
+      return badRequest("Corpul cererii trebuie să fie JSON sau multipart/form-data");
     }
     const parsed = BriefRequestSchema.safeParse(body);
-    if (!parsed.success) return badRequest("Invalid brief request", z.flattenError(parsed.error).fieldErrors);
+    if (!parsed.success) return badRequest("Cererea pentru brief e invalidă", z.flattenError(parsed.error).fieldErrors);
     req = parsed.data;
   }
 
   if (!file && !req.url && !req.demoKey) {
-    return badRequest("Send a PDF brief, a brand URL or a demoKey");
+    return badRequest("Trimite un PDF cu brief-ul, linkul brandului sau un demoKey");
   }
   // The schema accepts any URL, javascript: and file: included; this one is fetched and saved as the brand's site.
   if (req.url && !["http:", "https:"].includes(URL.parse(req.url)?.protocol ?? "")) {
-    return badRequest("The link must start with http:// or https://");
+    return badRequest("Linkul trebuie să înceapă cu http:// sau https://");
   }
 
   const demoKey = req.demoKey ?? guessDemoKey(file?.name ?? req.url);
@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
       meta: { source: "live", ms: Date.now() - started },
     });
   } catch (err) {
-    if (err instanceof UnknownAgencyError) return badRequest("Unknown agency");
+    if (err instanceof UnknownAgencyError) return badRequest("Agenția nu există");
     console.error("[api/brief] failed to save the campaign, answering from the cache", {
       agencyId: req.agencyId,
       brand: brief.brandName,
