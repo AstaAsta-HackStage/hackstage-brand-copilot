@@ -39,7 +39,10 @@ export function useCampaignRealtime(
     // client.channel(name) hands back an existing channel with the same name, and removeChannel is
     // async: a second component, or React's dev double-mount, would then add listeners to an
     // already-subscribed channel and throw. A per-subscription suffix keeps every channel separate.
-    const suffix = crypto.randomUUID().slice(0, 8);
+    const suffix =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID().slice(0, 8)
+        : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`.slice(-8);
 
     const campaignChannel = supabase
       .channel(`${REALTIME.campaign(campaignId)}:${suffix}`)
