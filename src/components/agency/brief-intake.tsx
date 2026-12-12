@@ -32,7 +32,28 @@ class BriefError extends Error {
 
 const MAX_BRIEF_BYTES = 4 * 1024 * 1024; // P2 route limit (Vercel refuses bodies > 4.5 MB before it runs)
 
-async function postBrief(agencyId: string, input: { file?: File; url?: string; demoKey?: DemoKey }): Promise<BriefResponse> {
+/**
+ * P2 marks every cached /api/brief answer with `x-brief-fallback` (SYNC_LOG 19:13). Demo Safe is a choice,
+ * not a failure, so it gets a neutral note; the others say what happened. `preset` (demo buttons) says nothing.
+ */
+type Notice = { text: string; tone: "info" | "warn" };
+function fallbackNotice(reason: string | null): Notice {
+  switch (reason) {
+    case "demo-safe":
+      return { text: "Demo Safe e pornit: am deschis brief-ul demo.", tone: "info" };
+    case "limit":
+      return { text: "Ai atins limita de analize live pentru acum. Am deschis brief-ul demo.", tone: "warn" };
+    case "save-failed":
+      return { text: "Nu am putut salva campania nouă. Am deschis brief-ul demo.", tone: "warn" };
+    default:
+      return { text: "Analiza live n-a mers, am deschis brief-ul demo.", tone: "warn" };
+  }
+}
+
+async function postBrief(
+  agencyId: string,
+  input: { file?: File; url?: string; demoKey?: DemoKey },
+): Promise<{ data: BriefResponse; fallback: string | null }> {
   let res: Response;
   if (input.file) {
     const body = new FormData();
@@ -51,7 +72,7 @@ async function postBrief(agencyId: string, input: { file?: File; url?: string; d
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
     throw new BriefError(res.status === 413 ? "PDF-ul e prea mare (maxim 4 MB)." : (body?.error ?? null));
   }
-  return res.json();
+  return { data: (await res.json()) as BriefResponse, fallback: res.headers.get("x-brief-fallback") };
 }
 
 export function BriefIntake({ agency }: { agency: AgencyTenant }) {
@@ -63,7 +84,7 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null); // shown on the busy panel before a fallback redirect
+  const [notice, setNotice] = useState<Notice | null>(null); // shown on the busy panel before a fallback redirect
   const [slow, setSlow] = useState(false); // live PDF/URL extraction takes 20–35 s, demo presets a few ms
 
   useEffect(() => {
@@ -95,11 +116,11 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
         }
         dropCache("brief", key);
       }
-      const data = await postBrief(agency.id, input);
-      // P2 answers 200 + the demo brief when live analysis fails (AI down, per-IP limit): say so, open the
-      // demo campaign under its owner, and do not remember it as this PDF / URL's result.
+      const { data, fallback } = await postBrief(agency.id, input);
+      // P2 answers 200 + the demo brief instead of a live analysis (Demo Safe, per-IP limit, AI down): say why,
+      // open the demo campaign under its owner, and do not remember it as this PDF / URL's result.
       if (!input.demoKey && data.meta?.source !== "live" && data.campaignId) {
-        setNotice("Analiza live n-a mers, am deschis brief-ul demo.");
+        setNotice(fallbackNotice(fallback));
         await Promise.all([minDelay, new Promise((r) => setTimeout(r, 1800))]);
         return goDemo(data.campaignId);
       }
@@ -140,7 +161,17 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
     return (
       <section className="flex flex-col gap-6 rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-8 text-white md:p-12" aria-live="polite">
         <p className={`${label} text-white/50`}>analiză în curs{slow ? " · ~30 s" : ""}</p>
-        {notice && <p className="rounded-full border border-[#D97706]/30 bg-[#D97706]/15 px-4 py-2 text-sm text-[#FBBF24] self-start">{notice}</p>}
+        {notice && (
+          <p
+            role="status"
+            className={cn(
+              "self-start rounded-full border px-4 py-2 text-sm",
+              notice.tone === "info" ? "border-white/15 bg-white/[0.06] text-white/80" : "border-[#D97706]/30 bg-[#D97706]/15 text-[#FBBF24]",
+            )}
+          >
+            {notice.text}
+          </p>
+        )}
         <ul className="flex flex-col gap-1">
           {STEPS.map((l, i) => (
             <li
