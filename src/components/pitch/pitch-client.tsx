@@ -213,7 +213,8 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
           />
           <BrandSafetyProof
             brandName={campaign.brandName}
-            risk={campaign.risk}
+            creators={campaign.creators}
+            selectedIds={simulation.selectedCreatorIds}
             brief={campaign.brief}
             accentColor={accentColor}
           />

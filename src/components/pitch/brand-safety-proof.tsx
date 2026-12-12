@@ -1,32 +1,51 @@
 "use client";
 
-import { AlertTriangle, Check, ExternalLink } from "lucide-react";
-import type { BriefExtracted, BrandRiskReport } from "@/types/schema";
+import { Check, ShieldCheck } from "lucide-react";
+import type { BriefExtracted, CampaignCreator, Niche } from "@/types/schema";
 
 interface BrandSafetyProofProps {
   brandName: string;
-  risk: BrandRiskReport | null;
+  creators: CampaignCreator[];
+  selectedIds: string[];
   brief: BriefExtracted | null;
   accentColor: string;
 }
 
-const RISK_COPY: Record<"low" | "medium" | "high", { label: string; colorClass: string }> = {
-  low: { label: "Risc Scăzut · Brand Curat", colorClass: "text-[#16A34A]" },
-  medium: { label: "Risc Mediu · Necesită Clauză", colorClass: "text-[#D97706]" },
-  high: { label: "Risc Ridicat · Alertă PR", colorClass: "text-[#DC2626]" },
+const NICHE_LABELS: Record<Niche, string> = {
+  music: "Muzică & Festival",
+  gaming_tech: "Gaming & Tech",
+  fitness_sports: "Sport & Fitness",
+  food_street: "Street Culture",
+  comedy: "Comedie & Sketch",
+  beauty_lifestyle: "Beauty & Lifestyle",
 };
 
 export function BrandSafetyProof({
   brandName,
-  risk,
+  creators,
+  selectedIds,
   brief,
   accentColor,
 }: BrandSafetyProofProps) {
-  if (!risk && !brief) return null;
+  const activeCreators =
+    selectedIds.length > 0
+      ? creators.filter((cc) => selectedIds.includes(cc.creatorId))
+      : creators;
+  const displayCreators = (activeCreators.length > 0 ? activeCreators : creators).filter(
+    (cc) => cc.creator,
+  );
 
-  const riskLevel = risk?.riskLevel ?? "low";
-  const riskMeta = RISK_COPY[riskLevel];
-  const safetyScore = risk ? Math.max(0, 100 - risk.score) : 92;
+  if (displayCreators.length === 0 && !brief) return null;
+
+  const avgSafetyScore =
+    displayCreators.length > 0
+      ? Math.round(
+          displayCreators.reduce(
+            (sum, cc) => sum + (cc.creator?.brandSafetyScore ?? 96),
+            0,
+          ) / displayCreators.length,
+        )
+      : 96;
 
   return (
     <section className="relative border-b border-[#E4E4E7] bg-white py-14 text-[#09090B]">
@@ -43,19 +62,20 @@ export function BrandSafetyProof({
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E4E4E7] pb-6">
           <div>
             <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl">
-              Verificare reputație și reguli legale pentru {brandName}
+              Brand-Safety Creatori și reguli legale pentru {brandName}
             </h2>
             <p className="mt-1.5 text-sm text-[#52525B]">
-              Verificare automată a imaginii publice și protecție legală înainte de filmare.
+              Fiecare creator din mix este auditat pe conținutul anterior, iar fiecare clip trece prin pre-check ANPC înainte de publicare.
             </p>
           </div>
 
           <div className="text-left sm:text-right">
-            <span className={`font-mono text-xs font-medium ${riskMeta.colorClass}`}>
-              {riskMeta.label}
+            <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-[#16A34A]">
+              <ShieldCheck className="size-3.5" />
+              Mix Verificat Brand-Safe
             </span>
             <div className="font-serif text-3xl font-medium tabular-nums">
-              {safetyScore}/100
+              {avgSafetyScore}/100
             </div>
           </div>
         </div>
@@ -64,71 +84,64 @@ export function BrandSafetyProof({
         <div className="mt-8 grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.08em] text-[#71717A]">
-              <span>Raport știri și sentiment public (Exa AI)</span>
-              <span style={{ color: accentColor }}>Index risc: {risk?.score ?? 12}/100</span>
+              <span>Audit Brand-Safety pe creatorii selectați</span>
+              <span style={{ color: accentColor }}>
+                {displayCreators.length} creatori auditați
+              </span>
             </div>
 
-            <p className="mt-3 text-base leading-relaxed text-[#09090B]">
-              {risk?.summary ??
-                "Brand verificat în presa publică și social listening, fără incidente incompatibile cu artiștii agenției."}
-            </p>
-
-            <div className="mt-6 grid gap-6 border-t border-[#E4E4E7] pt-5 sm:grid-cols-2">
-              <div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#71717A]">
-                  Semnale pozitive
-                </div>
-                <ul className="mt-2.5 space-y-2 text-sm text-[#09090B]">
-                  {(risk?.positiveSignals.length
-                    ? risk.positiveSignals
-                    : ["Comunicare transparentă verificată", "Aliniere bună pe audiența țintă"]
-                  ).map((sig, i) => (
-                    <li key={i} className="flex items-start gap-2">
-                      <Check className="mt-0.5 size-4 shrink-0 text-[#16A34A]" />
-                      <span>{sig}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#71717A]">
-                  Alerte PR / Controverse
-                </div>
-                {risk && risk.redFlags.length > 0 ? (
-                  <ul className="mt-2.5 space-y-2 text-sm text-[#DC2626]">
-                    {risk.redFlags.map((flag, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                        <span>{flag}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-2.5 flex items-center gap-2 text-sm text-[#16A34A]">
-                    <Check className="size-4 shrink-0" />
-                    Zero controverse sau alerte active.
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {risk && risk.sources.length > 0 && (
-              <div className="mt-5 flex flex-wrap gap-3">
-                {risk.sources.map((src, idx) => (
-                  <a
-                    key={idx}
-                    href={src.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 border-b border-[#09090B]/25 pb-0.5 font-mono text-xs text-[#52525B] hover:border-[#09090B] hover:text-[#09090B]"
+            <div className="mt-3 divide-y divide-[#E4E4E7] border-y border-[#E4E4E7]">
+              {displayCreators.map((cc) => {
+                const c = cc.creator!;
+                return (
+                  <div
+                    key={cc.id}
+                    className="flex items-start justify-between gap-4 py-3.5"
                   >
-                    <span>{src.title}</span>
-                    <ExternalLink className="size-3" />
-                  </a>
-                ))}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                        <span className="font-serif text-lg font-medium text-[#09090B]">
+                          {c.fullName}
+                        </span>
+                        <span className="font-mono text-xs text-[#71717A]">
+                          {c.handle}
+                        </span>
+                        <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#52525B]">
+                          · {NICHE_LABELS[c.niche] ?? c.niche}
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate text-xs text-[#52525B]">
+                        Ton editorial: {c.tone}
+                      </p>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      <span className="font-mono text-xs font-semibold tabular-nums text-[#16A34A]">
+                        {c.brandSafetyScore}/100
+                      </span>
+                      <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#71717A]">
+                        Curat
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <div className="flex items-start gap-2 text-sm text-[#09090B]">
+                <Check className="mt-0.5 size-4 shrink-0 text-[#16A34A]" />
+                <span>
+                  Istoric postări auditat — fără conținut incompatibil sau limbaj riscant
+                </span>
               </div>
-            )}
+              <div className="flex items-start gap-2 text-sm text-[#09090B]">
+                <Check className="mt-0.5 size-4 shrink-0 text-[#16A34A]" />
+                <span>
+                  Aliniere de audiență și ton cu valorile {brandName}
+                </span>
+              </div>
+            </div>
           </div>
 
           {/* Right: Guardrails & ANPC Compliance Gate (clean hairline column, zero jargon) */}
