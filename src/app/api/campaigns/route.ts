@@ -1,0 +1,75 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { AGENCY_COOKIE } from "@/lib/routes";
+import { createAdminSupabase } from "@/lib/supabase/admin";
+import { toCampaign, type CampaignRow } from "@/lib/supabase/mappers";
+import { resolveAgencyId } from "@/lib/supabase/tenant";
+import {
+  CreateCampaignRequestSchema,
+  type ApiError,
+  type CampaignResponse,
+  type CampaignsResponse,
+} from "@/types/schema";
+import { createCampaign, UnknownAgencyError } from "./create-campaign";
+
+const AgencyQuerySchema = z.object({ agencyId: z.string().uuid() });
+
+export async function GET(request: NextRequest) {
+  // Without agencyId, use the agency picked in the topbar (hs_agency cookie), then Wave. A wrong explicit id still fails.
+  const parsed = AgencyQuerySchema.safeParse({
+    agencyId:
+      request.nextUrl.searchParams.get("agencyId") ||
+      resolveAgencyId(request.cookies.get(AGENCY_COOKIE)?.value),
+  });
+  if (!parsed.success) {
+    return NextResponse.json<ApiError>(
+      { error: "Invalid query", details: z.flattenError(parsed.error).fieldErrors },
+      { status: 400 },
+    );
+  }
+  const { agencyId } = parsed.data;
+
+  try {
+    const { data, error } = await createAdminSupabase()
+      .from("campaigns")
+      .select("*")
+      .eq("agency_id", agencyId)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw error;
+
+    const campaigns = (data as CampaignRow[]).map(toCampaign);
+    return NextResponse.json<CampaignsResponse>({ campaigns });
+  } catch (err) {
+    console.error("[api/campaigns] failed to list campaigns", { agencyId, err });
+    return NextResponse.json<ApiError>({ error: "Could not load campaigns" }, { status: 502 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json<ApiError>({ error: "Body must be JSON" }, { status: 400 });
+  }
+  const parsed = CreateCampaignRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json<ApiError>(
+      { error: "Invalid campaign", details: z.flattenError(parsed.error).fieldErrors },
+      { status: 400 },
+    );
+  }
+  const req = parsed.data;
+
+  try {
+    const campaign = await createCampaign(req);
+    return NextResponse.json<CampaignResponse>({ campaign }, { status: 201 });
+  } catch (err) {
+    if (err instanceof UnknownAgencyError) {
+      return NextResponse.json<ApiError>({ error: "Unknown agency" }, { status: 400 });
+    }
+    console.error("[api/campaigns] failed to create campaign", { agencyId: req.agencyId, err });
+    return NextResponse.json<ApiError>({ error: "Could not create campaign" }, { status: 502 });
+  }
+}

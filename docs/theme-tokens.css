@@ -1,0 +1,72 @@
+/* =====================================================================
+   VALORI de token pentru src/app/globals.css (P6 → P1)
+   Respectă DESIGN.md de pe main (Editorial Talent Studio). NU schimbă numele
+   tokenurilor din globals.css; înlocuiește doar VALORILE din :root,
+   și adaugă tokenurile marcate NOU în @theme inline.
+   --brand rămâne setat la runtime din primaryColor al agenției
+   (Wave Talent Lab #2563EB, Nova Records #E11D48).
+   ===================================================================== */
+
+:root {
+  --radius: 0.75rem;                 /* 12px carduri; butoane/input = radius-lg (8px) via calc */
+  --brand: #2563EB;                  /* implicit = Wave Talent Lab; suprascris la runtime */
+  --brand-foreground: #FFFFFF;
+  --topbar-h: 56px;
+
+  --background: #F8F7F4;             /* Warm Alabaster */
+  --foreground: #09090B;             /* Deep Ink */
+  --card: #FFFFFF;
+  --card-foreground: #09090B;
+  --popover: #FFFFFF;
+  --popover-foreground: #09090B;
+  --primary: #09090B;
+  --primary-foreground: #F8F7F4;
+  --secondary: #F1EFEA;
+  --secondary-foreground: #09090B;
+  --muted: #F1EFEA;
+  --muted-foreground: #52525B;
+  --accent: #F1EFEA;
+  --accent-foreground: #09090B;
+  --destructive: #DC2626;
+  --success: #16A34A;
+  --warning: #D97706;
+  --border: #E4E4E7;
+  --input: #E4E4E7;
+  --ring: #2563EB;
+
+  /* NOU — registrul Pitch (P5), din DESIGN.md */
+  --obsidian: #070B14;
+  --ivory: #F4EFE6;
+  --gold: #C6A87D;
+  --amber: #D4A36A;
+  --on-obsidian-muted: #9BA3B4;
+  --hairline-ivory: rgb(244 239 230 / 0.14);
+
+  /* NOU — fundaluri semantice (stări reale) */
+  --success-soft: #F0FDF4;  --success-line: #BBF7D0;
+  --destructive-soft: #FEF2F2; --destructive-line: #FECACA;
+  --warning-soft: #FFFBEB;  --warning-line: #FDE68A;
+}
+
+/* Adaugă în @theme inline: */
+@theme inline {
+  --color-obsidian: var(--obsidian);
+  --color-ivory: var(--ivory);
+  --color-gold: var(--gold);
+  --color-amber: var(--amber);
+  --color-on-obsidian-muted: var(--on-obsidian-muted);
+  --color-success-soft: var(--success-soft);
+  --color-success-line: var(--success-line);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-line: var(--destructive-line);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-line: var(--warning-line);
+  --font-display: var(--font-cormorant), Georgia, serif;   /* Pitch (P5) */
+  --font-heading: var(--font-space-grotesk), system-ui, sans-serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-space-mono), ui-monospace, monospace;
+}
+
+/* Fonturi (layout.tsx, P1): Cormorant_Garamond 400/500/600 (--font-cormorant),
+   Space_Grotesk 500/600/700 (--font-space-grotesk), Inter 400/500/600 (--font-inter),
+   Space_Mono 400/700 (--font-space-mono). Cifre: tabular-nums pe slider/KPI/timestamp. */
