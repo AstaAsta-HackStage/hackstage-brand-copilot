@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { requireAgencyAccess, requireCreatorOrAgency } from "@/lib/auth";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { fromUpdateDeliverable, toDeliverableItem, type DeliverableRow } from "@/lib/supabase/mappers";
 import {
@@ -10,6 +11,7 @@ import {
   type ApiError,
   type DeliverableResponse,
   type DeliverableStatus,
+  type UpdateDeliverableRequest,
 } from "@/types/schema";
 import { dbDeadline } from "../campaigns/db-deadline";
 
@@ -34,6 +36,20 @@ const CreateFromUrlSchema = CreateDeliverableFieldsSchema.extend({
 });
 
 const DurationFieldSchema = z.coerce.number().positive().optional();
+
+/**
+ * Who may make a change: the agency decides on clips, the clip's creator (or the agency) saves the AI check and
+ * re-uploads, and the brand approves or asks for a revision from the public Delivery Room, without an account.
+ */
+function actorFor(req: UpdateDeliverableRequest, from: DeliverableStatus): "agency" | "creator" | "brand" {
+  const to = req.status && req.status !== from ? req.status : undefined;
+  if (to === "agency_approved" || to === "agency_rejected") return "agency";
+  if (req.audit !== undefined || to === "ai_checked" || to === "uploaded") return "creator";
+  return "brand";
+}
+
+/** `campaigns(agency_id)` embedded through the foreign key: one row, or null when the campaign is gone. */
+const agencyOf = (row: { campaigns: unknown }) => (row.campaigns as { agency_id: string } | null)?.agency_id ?? "";
 
 function badRequest(error: string, details?: unknown) {
   return NextResponse.json<ApiError>({ error, ...(details ? { details } : {}) }, { status: 400 });
@@ -101,7 +117,7 @@ export async function POST(request: NextRequest) {
     supabase = createAdminSupabase();
     const { data: member, error: memberError } = await supabase
       .from("campaign_creators")
-      .select("id")
+      .select("id, campaigns(agency_id)")
       .eq("campaign_id", fields.campaignId)
       .eq("creator_id", fields.creatorId)
       .abortSignal(dbDeadline())
@@ -110,6 +126,8 @@ export async function POST(request: NextRequest) {
     if (!member) {
       return NextResponse.json<ApiError>({ error: "Creatorul nu face parte din campanie" }, { status: 404 });
     }
+    const denied = await requireCreatorOrAgency(fields.creatorId, agencyOf(member));
+    if (denied) return denied;
 
     if (file) {
       uploadedPath = `${fields.campaignId}/${fields.creatorId}/${crypto.randomUUID()}.${VIDEO_EXTENSIONS[file.type]}`;
@@ -167,7 +185,7 @@ export async function PATCH(request: NextRequest) {
     const supabase = createAdminSupabase();
     const { data: current, error: readError } = await supabase
       .from("deliverables")
-      .select("status")
+      .select("status, creator_id, campaigns(agency_id)")
       .eq("id", req.id)
       .abortSignal(dbDeadline())
       .maybeSingle();
@@ -185,6 +203,15 @@ export async function PATCH(request: NextRequest) {
         },
         { status: 409 },
       );
+    }
+
+    const actor = actorFor(req, from);
+    if (actor !== "brand") {
+      const denied =
+        actor === "agency"
+          ? await requireAgencyAccess(agencyOf(current))
+          : await requireCreatorOrAgency(current.creator_id, agencyOf(current));
+      if (denied) return denied;
     }
 
     // Matching on the old status too means a concurrent decision can't be silently overwritten.
