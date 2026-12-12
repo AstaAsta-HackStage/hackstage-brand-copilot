@@ -58,16 +58,16 @@ export function CreatorRoster({
     <section
       id="creator-roster"
       data-reveal
-      className="border-b border-[#E4E4E7] bg-[#F8F7F4] py-14 text-[#09090B] print:!opacity-100 print:!transform-none"
+      className="border-b border-[#141413]/10 bg-[#FAF8F4] py-16 text-[#141413] print:!opacity-100 print:!transform-none"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
           <div>
             <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl">
-              Creatorii propuși pentru campanie
+              Echipa propusă
             </h2>
-            <p className="mt-1.5 text-sm text-[#52525B]">
-              Apasă pe orice portret pentru cifrele reale de engagement și cât public împarte cu restul echipei.
+            <p className="mt-1.5 text-sm text-[#5B574F]">
+              Apasă pe orice portret pentru cifre și suprapunerea de public.
             </p>
           </div>
           <div className="flex flex-col items-start gap-1 sm:items-end">
@@ -99,7 +99,7 @@ export function CreatorRoster({
                     ? { borderColor: accentColor, borderWidth: "2px" }
                     : undefined
                 }
-                className={`group relative block aspect-[3/4] w-full overflow-hidden rounded-[2px] border border-[#E4E4E7] bg-[#070B14] text-left transition-all duration-300 ${
+                className={`group relative block aspect-[3/4] w-full overflow-hidden rounded-xl border border-[#141413]/12 bg-[#070B14] text-left transition-all duration-300 ${
                   isIncluded || isExpanded ? "opacity-100" : "opacity-70 hover:opacity-100"
                 }`}
               >
@@ -191,7 +191,7 @@ export function CreatorRoster({
 
         {/* Clean Architectural Inspector Strip below gallery */}
         {inspected && inspected.creator && (
-          <div className="mt-6 border border-[#E4E4E7] bg-white p-5 sm:p-6">
+          <div className="mt-6 rounded-2xl border border-[#141413]/10 bg-white p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E4E7] pb-4">
               <div>
                 <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#71717A]">

@@ -69,7 +69,7 @@ export function PitchQrFooter({
     <footer
       id="pitch-approval"
       data-reveal
-      className="relative overflow-hidden bg-[#070B14] py-16 text-[#F4EFE6] print:break-inside-avoid print:!opacity-100 print:!transform-none"
+      className="relative overflow-hidden bg-[#141413] py-16 text-[#F4EFE6] print:break-inside-avoid print:!opacity-100 print:!transform-none"
     >
       {/* Giant subtle background watermark */}
       <div
@@ -82,12 +82,12 @@ export function PitchQrFooter({
       <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 sm:px-8 lg:grid-cols-12">
         {/* Left: Live scannable QR Code */}
         <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center lg:col-span-6">
-          <div className="shrink-0 rounded-[2px] border border-[#F4EFE6]/20 bg-white p-3.5">
+          <div className="shrink-0 rounded-2xl border border-[#F4EFE6]/15 bg-white p-3.5">
             <QRCodeSVG
               value={shareUrl}
-              size={148}
+              size={140}
               bgColor="#FFFFFF"
-              fgColor="#070B14"
+              fgColor="#141413"
               level="M"
             />
           </div>
@@ -98,14 +98,14 @@ export function PitchQrFooter({
             <h3 className="mt-1 font-serif text-2xl font-medium">
               Scanează QR-ul pe telefon
             </h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#9BA3B4]">
-              Linkul păstrează bugetul simulat ({budget.toLocaleString("ro-RO")} €) și ascunde panoul intern al agenției.
+            <p className="mt-1.5 text-sm leading-relaxed text-[#A3A19A]">
+              Păstrează bugetul de {budget.toLocaleString("ro-RO")} € în format curat pentru client.
             </p>
-            <div className="mt-3 flex flex-wrap items-center gap-2.5 print:hidden">
+            <div className="mt-3.5 flex flex-wrap items-center gap-2 print:hidden">
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex items-center gap-2 rounded-[2px] border border-[#F4EFE6]/20 px-3 py-1.5 font-mono text-xs text-[#F4EFE6] hover:bg-[#F4EFE6]/10"
+                className="inline-flex items-center gap-2 rounded-full border border-[#F4EFE6]/20 px-4 py-1.5 font-mono text-xs text-[#F4EFE6] hover:bg-[#F4EFE6]/10"
               >
                 {copied ? <Check className="size-3.5 text-[#16A34A]" /> : <Copy className="size-3.5" />}
                 {copied ? "Link copiat!" : "Copiază link privat"}
@@ -113,7 +113,7 @@ export function PitchQrFooter({
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-2 rounded-[2px] border border-[#F4EFE6]/20 px-3 py-1.5 font-mono text-xs text-[#C6A87D] hover:bg-[#F4EFE6]/10"
+                className="inline-flex items-center gap-2 rounded-full border border-[#F4EFE6]/20 px-4 py-1.5 font-mono text-xs text-[#C6A87D] hover:bg-[#F4EFE6]/10"
               >
                 <Printer className="size-3.5" />
                 Export PDF
@@ -123,7 +123,7 @@ export function PitchQrFooter({
         </div>
 
         {/* Right: Single Primary Approval CTA */}
-        <div className="rounded-[2px] border border-[#F4EFE6]/15 bg-[#0D1322]/90 p-6 lg:col-span-6">
+        <div className="rounded-2xl border border-[#F4EFE6]/15 bg-[#1D1C1A] p-6 lg:col-span-6">
           <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#C6A87D]">
             Decizie campanie · 1 click
           </div>
@@ -132,20 +132,20 @@ export function PitchQrFooter({
               ? "Campanie aprobată și trimisă către creatori"
               : "Trimite undă verde echipei"}
           </h3>
-          <p className="mt-2 text-sm text-[#9BA3B4]">
+          <p className="mt-2 text-sm text-[#A3A19A]">
             {isAlreadyApproved
-              ? "Creatorii din mix au primit ofertele și conceptele pe telefon. Urmărește clipurile verificate în tab-ul Delivery Room."
-              : "La un click distanță, creatorii primesc invitația și briefing-ul în telefon, iar tu urmărești aici doar clipurile gata verificate ANPC."}
+              ? "Creatorii din mix au primit ofertele pe telefon. Urmărește clipurile în Delivery Room."
+              : "Creatorii primesc instant briefing-ul, iar tu vezi aici doar clipurile verificate ANPC."}
           </p>
 
           <button
             type="button"
             disabled={isAlreadyApproved || approving}
             onClick={handleApproveCampaign}
-            className={`mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[2px] px-6 py-3 font-mono text-xs font-semibold uppercase tracking-[0.1em] transition-all sm:w-auto ${
+            className={`mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-6 py-3 font-mono text-xs font-semibold uppercase tracking-[0.1em] transition-all sm:w-auto ${
               isAlreadyApproved
                 ? "border border-[#BBF7D0]/30 bg-[#16A34A]/20 text-[#86EFAC]"
-                : "bg-[#F4EFE6] text-[#070B14] hover:opacity-90"
+                : "bg-[#F4EFE6] text-[#141413] hover:opacity-90"
             }`}
           >
             {isAlreadyApproved && <CheckCircle2 className="size-4" />}
