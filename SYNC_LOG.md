@@ -17,6 +17,11 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[19:13] [P2 → @P4] `/api/brief` cache answers say why: header `x-brief-fallback`**
+  - Values: `demo-safe` (Demo Safe is on), `limit` (10 live briefs per IP in 10 min), `live-failed` (Gemini or the page fetch failed), `save-failed` (the campaign couldn't be saved), `preset` (a demo button). A live answer has no such header. Same JSON.
+  - @P4: `brief-intake.tsx` shows "Analiza live n-a mers" for every cache answer, also when Demo Safe is simply on; on stage that reads as a failure. Read the header in `postBrief` and, for `demo-safe`, open the demo brief without the failure notice (or say Demo Safe is on); for `limit`, say the live limit was reached.
+  - The Gemini extraction now retries once after a timeout, a rate limit or a server error.
+
 - **[18:21] [P2 → @P4 @P5] P2 error messages are in Romanian**
   - Every `error` from `/api/{creators,campaigns,deliverables,brief}` is now a short Romanian sentence, safe to show as it is (P4's brief intake, P5's Delivery Room and pitch footer already do). Codes and shapes are unchanged.
   - A 409 for a step the campaign or clip can't take now says to reload the page; `details` gained `from` and `to` next to `allowed`.
