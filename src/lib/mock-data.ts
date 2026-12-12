@@ -79,8 +79,8 @@ export const DEMO_CREATOR_ID: string = C.raduRespawn;
 /* Agencies                                                           */
 /* ================================================================== */
 export const MOCK_AGENCIES: AgencyTenant[] = [
-  { id: "11111111-1111-4111-8111-111111111111", slug: "wave-talent-lab", name: "Wave Talent Lab", logoUrl: null, primaryColor: "#0EA5E9" },
-  { id: "22222222-2222-4222-8222-222222222222", slug: "nova-records", name: "Nova Records", logoUrl: null, primaryColor: "#F97316" },
+  { id: "11111111-1111-4111-8111-111111111111", slug: "wave-talent-lab", name: "Wave Talent Lab", logoUrl: null, primaryColor: "#2563EB" },
+  { id: "22222222-2222-4222-8222-222222222222", slug: "nova-records", name: "Nova Records", logoUrl: null, primaryColor: "#E11D48" },
 ];
 
 /* ================================================================== */
