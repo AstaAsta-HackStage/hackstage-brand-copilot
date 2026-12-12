@@ -213,7 +213,7 @@ export function CreatorRoster({
                 type="button"
                 onClick={() => setExpandedId(null)}
                 aria-label="Închide inspector creator"
-                className="flex size-9 items-center justify-center rounded-full bg-[#15161C] text-white/70 transition-colors hover:bg-white hover:text-black"
+                className="flex size-11 items-center justify-center rounded-full bg-[#15161C] text-white/70 transition-colors hover:bg-white hover:text-black"
               >
                 <X className="size-4" />
               </button>

@@ -853,7 +853,7 @@ export function AgencyShowcase({
             type="button"
             aria-label="Închide"
             onClick={() => setModalOpen(false)}
-            className="flex size-9 items-center justify-center rounded-full bg-[#15161C] text-white/70 hover:bg-white hover:text-black"
+            className="flex size-11 items-center justify-center rounded-full bg-[#15161C] text-white/70 hover:bg-white hover:text-black"
           >
             <X className="size-4" />
           </button>

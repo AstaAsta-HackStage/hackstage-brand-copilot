@@ -153,17 +153,23 @@ export function BudgetSimulator({
             </span>
           </div>
 
-          <input
-            type="range"
-            min={6000}
-            max={25000}
-            step={1000}
-            value={budget}
-            aria-label="Buget campanie în euro"
-            onChange={(e) => onBudgetChange(Number(e.target.value))}
-            style={{ accentColor }}
-            className="mt-6 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 print:hidden"
-          />
+          <div className="relative mt-4 flex h-11 items-center print:hidden">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 h-1.5 rounded-full bg-white/15"
+            />
+            <input
+              type="range"
+              min={6000}
+              max={25000}
+              step={1000}
+              value={budget}
+              aria-label="Buget campanie în euro"
+              onChange={(e) => onBudgetChange(Number(e.target.value))}
+              style={{ accentColor }}
+              className="relative z-10 h-11 w-full cursor-pointer appearance-none bg-transparent"
+            />
+          </div>
           <div className="mt-2.5 flex justify-between font-mono text-xs tabular-nums text-white/50 print:hidden">
             <span>6.000 €</span>
             <span>{recommendedBudget.toLocaleString("ro-RO")} € recomandat</span>

@@ -195,7 +195,7 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
                   <Link
                     key={c.id}
                     href={ROUTES.pitch(targetSlug)}
-                    className={`inline-flex min-h-[32px] items-center rounded-full px-3 py-1 font-mono text-xs transition-colors ${
+                    className={`inline-flex min-h-[40px] items-center rounded-full px-3 py-1 font-mono text-xs transition-colors ${
                       active
                         ? "bg-white font-medium text-black"
                         : "text-white/55 hover:text-white"
