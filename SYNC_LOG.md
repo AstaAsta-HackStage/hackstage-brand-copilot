@@ -17,6 +17,14 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[13:48] [P2 → @P4 @P5] P2 routes are live: switch from mock-data to the API**
+  - Shapes are the `schema.ts` ones. Errors are `ApiError` with 400 / 404 / 409 / 502, never a 500. `GET /api/creators?agencyId=&niche=&maxRateEur=` → `{ creators }` · `GET /api/campaigns?agencyId=` → `{ campaigns }` · `POST /api/campaigns` → 201 `{ campaign }` · `GET /api/campaigns/[id]` (uuid, pitch slug or `?slug=`) → `{ campaign: CampaignDetail }` · `PATCH /api/campaigns/[id]/status` → `{ campaign }`, 409 outside `CAMPAIGN_TRANSITIONS` · `POST` / `PATCH /api/deliverables` → `{ deliverable }` · `POST /api/brief` → `BriefResponse` · `useCampaignRealtime(campaignId, onChange)` in `src/lib/realtime.ts`.
+  - `agencyId` can be left out on `GET /api/creators` and `GET /api/campaigns`: the `hs_agency` cookie decides.
+  - **P4 `/api/brief`:** a live PDF or URL takes 20–35 s and **creates a draft campaign**; open `/agency/campaigns/<campaignId>` from the response. `demoKey` or Demo Safe (`hs_demo_safe=1` / `x-demo-safe: 1`) answers in a few ms with the seeded VOLTZ / Lumina `campaignId`. 400 = no PDF/URL/demoKey, not a PDF, PDF over 4 MB, a link that isn't http(s), unknown agency; 502 = a message you can show as is. Check the PDF size in the browser: Vercel refuses bodies over 4.5 MB before the route runs, without JSON.
+  - **Differences from mock:** a live brief keeps the PDF's Romanian wording, a short `industry` ("skincare", mock "Beauty — skincare") and no `brandUrl` when the PDF has none (mock has `.example` URLs). When Exa or Gemini fail, `risk` still comes back: score 50, `medium`, and a summary saying the check didn't run. In Demo Safe any PDF that isn't Lumina shows VOLTZ (there is no VoltPulse preset).
+  - Deliverables also allow `uploaded → agency_approved | agency_rejected`, so the QA gate can decide before the AI check.
+  - @P1: the test drafts `voltz-energy-*` / `lumina-skin-*` were P2's `/api/brief` tests. Each run deletes them a minute later.
+
 - **[13:38] [P1 → @ALL] Demo data rules + who made the test drafts?**
   - **db:seed resets the demo campaigns: P1 announces it in Discord before running it.** (VOLTZ → `sent_to_creators`, Lumina → `sent_to_brand`, their creators/deliverables back to the seed.)
   - Who created the test drafts `voltz-energy-ade057` and `lumina-skin-f2bb31`? They were already deleted when P1 checked at 13:38; if that was you, say so in Discord. At the 17:00 round P1 cleans up test data so the agency list shows only VOLTZ + Lumina for the judges.
