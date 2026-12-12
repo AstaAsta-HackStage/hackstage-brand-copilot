@@ -31,7 +31,9 @@ Rulează la **17:00** (după Checkpoint #1), la **01:00** și la **08:30**. Note
 - [ ] Butonul `Reset Demo` readuce campania la starea inițială
 - [ ] Lighthouse mobil: Performance ≥ 70, Accessibility ≥ 90 pe `/pitch/[slug]`
 - [ ] 3D (DESIGN.md v2 §5): sfere pe `/agency`; pe `/creator` doar la ≥ 1024 px (0 `canvas` la 390 px); ~60 fps; fallback static fără WebGL / `prefers-reduced-motion`
-- [ ] Pe `/brand` campania implicită e VOLTZ (nicio campanie de test rămasă pe Vercel)
+- [ ] Pe `/brand` campania implicită e VOLTZ (nicio campanie de test rămasă pe Vercel); pe scenă se folosește `/brand?campaign=d0000000-0000-4000-8000-000000000001`
+- [ ] Eticheta `AI-Assisted · EU AI Act` apare pe: constatările auditului (QA Gate + Delivery Room), cardurile de brief/risc, conceptele TikTok, player-ul audio (promisiunea din README)
+- [ ] Reset demo rulat doar după ce `reset_demo v4` e aplicată (P1)
 
 ## Design (față de DESIGN.md)
 - [ ] 1 singur CTA primar / ecran

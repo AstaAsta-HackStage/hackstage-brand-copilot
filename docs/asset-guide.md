@@ -25,5 +25,5 @@ Toate sunt desenate manual (SVG), originale, fără material terț (Art. 9.1). N
 ## Utilizare GSAP 2.5D (P5)
 Stivuiește `hero-voltz-bg.svg` (jos), `hero-voltz-can.svg` (poziționat peste, ~40% din lățime, dreapta), titlul HTML (Cormorant), apoi `grain.svg`. Parallax `y` diferit per strat cu `ScrollTrigger` în `useGSAP()`.
 
-## Fonturi
-SVG-urile cer `Cormorant Garamond`, `Space Grotesk`, `Space Mono`; dacă nu sunt încărcate, fac fallback la Georgia/Helvetica/Courier. Pentru randare exactă, folosește-le inline în pagină (nu prin `<img>`), sau exportă PNG.
+## Fonturi (doar pentru SVG-urile v1)
+Aplicația folosește acum Manrope + IBM Plex Mono. SVG-urile vechi cer `Cormorant Garamond`, `Space Grotesk`, `Space Mono`; dacă nu sunt încărcate, fac fallback la Georgia/Helvetica/Courier. Pentru randare exactă, folosește-le inline în pagină (nu prin `<img>`), sau exportă PNG.

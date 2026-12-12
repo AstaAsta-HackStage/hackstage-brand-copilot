@@ -1,4 +1,4 @@
-import { GoogleGenAI, ThinkingLevel, type Part } from "@google/genai";
+import { ApiError as GeminiApiError, GoogleGenAI, ThinkingLevel, type Part } from "@google/genai";
 import Exa from "exa-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
@@ -95,11 +95,12 @@ export async function POST(request: NextRequest) {
   }
 
   const demoKey = req.demoKey ?? guessDemoKey(file?.name ?? req.url);
-  if (isDemoSafe(request) || (req.demoKey && !file && !req.url)) return cachedBrief(demoKey, started);
+  if (req.demoKey && !file && !req.url) return cachedBrief(demoKey, started, "preset");
+  if (isDemoSafe(request)) return cachedBrief(demoKey, started, "demo-safe");
 
   if (!allowLiveBrief(clientIp(request))) {
     console.warn("[api/brief] live brief limit reached, answering from the cache", { agencyId: req.agencyId });
-    return cachedBrief(demoKey, started);
+    return cachedBrief(demoKey, started, "limit");
   }
 
   let brief: BriefExtracted;
@@ -124,7 +125,7 @@ export async function POST(request: NextRequest) {
       file: file?.name,
       err,
     });
-    return cachedBrief(demoKey, started);
+    return cachedBrief(demoKey, started, "live-failed");
   }
 
   // The agency UI opens the campaign next, so a brief that can't be saved answers with the cached one and its campaign.
@@ -150,19 +151,27 @@ export async function POST(request: NextRequest) {
       brand: brief.brandName,
       err,
     });
-    return cachedBrief(demoKey, started);
+    return cachedBrief(demoKey, started, "save-failed");
   }
 }
 
-/** A cached preset with its seeded campaign. The live brief isn't mixed in: the campaign page must match it. */
-function cachedBrief(demoKey: DemoKey, started: number) {
+type FallbackReason = "preset" | "demo-safe" | "limit" | "live-failed" | "save-failed";
+
+/**
+ * A cached preset with its seeded campaign. The live brief isn't mixed in: the campaign page must match it.
+ * `x-brief-fallback` says why, so the UI and the browser's network tab can tell Demo Safe from a failure.
+ */
+function cachedBrief(demoKey: DemoKey, started: number, reason: FallbackReason) {
   const { brief, risk } = MOCK_BRIEF_BY_DEMO_KEY[demoKey];
-  return NextResponse.json<BriefResponse>({
-    brief,
-    risk,
-    campaignId: DEMO_CAMPAIGN_IDS[demoKey],
-    meta: { source: "cache", ms: Date.now() - started },
-  });
+  return NextResponse.json<BriefResponse>(
+    {
+      brief,
+      risk,
+      campaignId: DEMO_CAMPAIGN_IDS[demoKey],
+      meta: { source: "cache", ms: Date.now() - started },
+    },
+    { headers: { "x-brief-fallback": reason } },
+  );
 }
 
 // The route is public and every live brief pays for Gemini and Exa calls, so each IP gets a few per window
@@ -209,6 +218,8 @@ function exaClient(): Exa {
 
 // Hydrogen on low thinking, like the P3 routes: the cheapest Gemini 4 setting that still reads the briefs right.
 const GEMINI_MODEL = "gemini-4-hydrogen";
+// Reading a 2-page brief takes 5-8 s. A one-off Gemini failure (overload, rate limit, timeout) gets one retry
+// instead of the demo brief.
 const EXTRACT_TIMEOUT_MS = 20_000;
 // On neon (medium) this summary took 16-29 s and once 67 s; on hydrogen (low) a whole brief takes 12-19 s.
 // The wide budget is kept for the rare slow answer, which would otherwise fall back to neutral.
@@ -300,13 +311,25 @@ async function extractBrief(source: BriefSource): Promise<BriefExtracted> {
     throw new Error("extractBrief needs a PDF or a URL");
   }
 
-  const brief = await generateJson(
-    [briefPart, { text: EXTRACT_PROMPT }],
-    BriefExtractedSchema,
-    BRIEF_JSON_SCHEMA,
-    EXTRACT_TIMEOUT_MS,
-  );
+  const extract = () =>
+    generateJson([briefPart, { text: EXTRACT_PROMPT }], BriefExtractedSchema, BRIEF_JSON_SCHEMA, EXTRACT_TIMEOUT_MS);
+  let brief: BriefExtracted;
+  try {
+    brief = await extract();
+  } catch (err) {
+    if (!isWorthRetrying(err)) throw err;
+    console.warn("[api/brief] Gemini extraction failed once, retrying", { err });
+    brief = await extract();
+  }
   return { ...brief, brandUrl: brief.brandUrl ?? source.url };
+}
+
+/** A timeout, an unreadable answer, a rate limit or a server error can pass; a rejected request would fail again. */
+function isWorthRetrying(err: unknown): boolean {
+  if (!(err instanceof GeminiError)) return false;
+  if (err.kind !== "failed") return true;
+  const status = err.cause instanceof GeminiApiError ? err.cause.status : undefined;
+  return status === undefined || status === 429 || status >= 500;
 }
 
 async function fetchPageText(url: string): Promise<string> {
