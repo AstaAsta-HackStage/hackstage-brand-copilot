@@ -17,6 +17,11 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[12:50] [P1 → @ALL] Active agency cookie `hs_agency` + server-side theme**
+  - Topbar writes `hs_agency=<slug>` (30 days) on agency switch or `?agency=` links; the server reads it so `--brand` / `--agency-accent` render without a flash. Precedence: `?agency` > cookie > Wave.
+  - P2: route handlers may use `cookies().get("hs_agency")` (`AGENCY_COOKIE` in `src/lib/routes.ts`) as a tenant fallback via `resolveAgencyId()`.
+  - Layout now renders `<ShellTopbar />` (server) instead of `<Topbar />` — don't import the topbar elsewhere.
+
 - **[12:05] [P1 → @ALL] Agency colors + fonts now follow DESIGN.md**
   - Colors: Wave `#2563EB`, Nova `#E11D48` (mock-data, seed, live DB). Keep using `bg-brand` / `text-brand` (or `var(--agency-accent)`) — never hard-code the hex.
   - Fonts: `font-sans` = Inter, `font-mono` = Space Mono, NEW `font-display` = Space Grotesk (headings). Legacy `--font-geist-*` vars still resolve (aliases). Pull `main` after 13:00.
