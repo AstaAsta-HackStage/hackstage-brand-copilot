@@ -1,0 +1,261 @@
+import { NextResponse } from "next/server";
+import {
+  PayloadTooLargeError,
+  detectVideoMimeType,
+  loadVideoBuffer,
+  runGeminiVideoAudit,
+} from "@/lib/ai/audit";
+import {
+  getGeminiClient,
+  getSupabaseReadClient,
+  getSupabaseWriteClient,
+} from "@/lib/ai/client";
+import { getFallbackAudit, getFallbackBrief } from "@/lib/ai/fallback";
+import {
+  AuditVideoRouteInputSchema,
+  isP3DemoSafe,
+  isValidUuid,
+  logP3,
+} from "@/lib/ai/schemas";
+import {
+  BriefExtractedSchema,
+  MAX_VIDEO_BYTES,
+  type AuditVideoResponse,
+  type BriefExtracted,
+  type ResponseMeta,
+  type VideoAuditReport,
+} from "@/types/schema";
+
+export const maxDuration = 60;
+
+async function resolveBrief(params: {
+  providedBrief?: BriefExtracted;
+  campaignId?: string;
+  deliverableId?: string;
+  hint?: string;
+}): Promise<BriefExtracted> {
+  if (params.providedBrief) {
+    return params.providedBrief;
+  }
+
+  const db = getSupabaseReadClient();
+  if (db) {
+    try {
+      let targetCampaignId = isValidUuid(params.campaignId) ? params.campaignId : undefined;
+
+      if (!targetCampaignId && isValidUuid(params.deliverableId)) {
+        const { data: delivRow } = await db
+          .from("deliverables")
+          .select("campaign_id")
+          .eq("id", params.deliverableId)
+          .maybeSingle();
+        if (delivRow && typeof delivRow.campaign_id === "string") {
+          targetCampaignId = delivRow.campaign_id;
+        }
+      }
+
+      if (targetCampaignId) {
+        const { data: campRow } = await db
+          .from("campaigns")
+          .select("brief_json")
+          .eq("id", targetCampaignId)
+          .maybeSingle();
+        const parsed = BriefExtractedSchema.safeParse(campRow?.brief_json);
+        if (parsed.success) {
+          return parsed.data;
+        }
+      }
+    } catch {
+    }
+  }
+
+  return getFallbackBrief(params.campaignId ?? params.hint);
+}
+
+async function persistAuditResult(
+  deliverableId: string | undefined,
+  audit: VideoAuditReport,
+): Promise<boolean> {
+  if (!isValidUuid(deliverableId)) return false;
+  const db = getSupabaseWriteClient();
+  if (!db) return false;
+
+  try {
+    const { data, error } = await db
+      .from("deliverables")
+      .update({
+        audit_json: audit,
+        status: "ai_checked",
+      })
+      .eq("id", deliverableId)
+      .eq("status", "uploaded")
+      .select("id")
+      .maybeSingle();
+    return !error && Boolean(data);
+  } catch {
+    return false;
+  }
+}
+
+export async function POST(req: Request) {
+  const startedAt = Date.now();
+  const contentType = (req.headers.get("content-type") ?? "").toLowerCase();
+
+  let deliverableId: string | undefined;
+  let campaignId: string | undefined;
+  let videoUrl = "";
+  let durationSec: number | undefined;
+  let providedBrief: BriefExtracted | undefined;
+  let inlineFileBuffer: Buffer | null = null;
+  let inlineFileMime: "video/mp4" | "video/quicktime" = "video/mp4";
+
+  if (contentType.includes("multipart/form-data")) {
+    let form: FormData;
+    try {
+      form = await req.formData();
+    } catch {
+      return NextResponse.json({ error: "Invalid multipart form data" }, { status: 400 });
+    }
+
+    const fileEntry = form.get("file");
+    const formVideoUrl = form.get("videoUrl");
+    const formCampaignId = form.get("campaignId");
+    const formDeliverableId = form.get("deliverableId");
+    const formDuration = form.get("durationSec");
+    const formBrief = form.get("brief");
+
+    campaignId = typeof formCampaignId === "string" && formCampaignId.trim() ? formCampaignId.trim() : undefined;
+    deliverableId = typeof formDeliverableId === "string" && formDeliverableId.trim() ? formDeliverableId.trim() : undefined;
+    videoUrl = typeof formVideoUrl === "string" ? formVideoUrl.trim() : "";
+
+    if (typeof formDuration === "string" && formDuration.trim()) {
+      const parsedDur = Number(formDuration);
+      if (Number.isFinite(parsedDur) && parsedDur > 0) {
+        durationSec = parsedDur;
+      }
+    }
+
+    if (typeof formBrief === "string" && formBrief.trim()) {
+      try {
+        const parsedBrief = BriefExtractedSchema.safeParse(JSON.parse(formBrief));
+        if (!parsedBrief.success) {
+          return NextResponse.json(
+            { error: "Invalid brief payload", details: parsedBrief.error.flatten() },
+            { status: 400 },
+          );
+        }
+        providedBrief = parsedBrief.data;
+      } catch {
+        return NextResponse.json({ error: "Invalid brief JSON string" }, { status: 400 });
+      }
+    }
+
+    if (fileEntry && typeof fileEntry === "object" && "arrayBuffer" in fileEntry) {
+      const file = fileEntry as File;
+      if (file.size > MAX_VIDEO_BYTES) {
+        return NextResponse.json({ error: "Video exceeds 30 MB limit" }, { status: 413 });
+      }
+      inlineFileBuffer = Buffer.from(await file.arrayBuffer());
+      inlineFileMime = detectVideoMimeType(file.type, file.name);
+      if (!videoUrl) {
+        videoUrl = file.name || "uploaded.mp4";
+      }
+    } else if (!videoUrl) {
+      return NextResponse.json(
+        { error: "Provide either a video file or videoUrl" },
+        { status: 400 },
+      );
+    }
+  } else {
+    let rawBody: unknown;
+    try {
+      rawBody = await req.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
+
+    const parsed = AuditVideoRouteInputSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid audit-video payload", details: parsed.error.flatten() },
+        { status: 400 },
+      );
+    }
+
+    deliverableId = parsed.data.deliverableId;
+    campaignId = parsed.data.campaignId;
+    videoUrl = parsed.data.videoUrl;
+    durationSec = parsed.data.durationSec;
+    providedBrief = parsed.data.brief;
+  }
+
+  const demoSafe = isP3DemoSafe(req);
+  const videoHint = `${videoUrl} ${deliverableId ?? ""}`;
+  let audit: VideoAuditReport;
+  let source: ResponseMeta["source"];
+  let usedModel = "fallback";
+
+  if (demoSafe || !getGeminiClient()) {
+    audit = getFallbackAudit(videoHint);
+    source = "cache";
+  } else {
+    try {
+      const brief = await resolveBrief({
+        providedBrief,
+        campaignId,
+        deliverableId,
+        hint: videoHint,
+      });
+
+      const media = inlineFileBuffer
+        ? { buffer: inlineFileBuffer, mimeType: inlineFileMime }
+        : await loadVideoBuffer(videoUrl);
+
+      if (media) {
+        const aiResult = await runGeminiVideoAudit({
+          buffer: media.buffer,
+          mimeType: media.mimeType,
+          brief,
+          durationSec,
+        });
+        if (aiResult) {
+          audit = aiResult.report;
+          usedModel = aiResult.model;
+          source = "live";
+        } else {
+          audit = getFallbackAudit(videoHint);
+          source = "cache";
+        }
+      } else {
+        audit = getFallbackAudit(videoHint);
+        source = "cache";
+      }
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        return NextResponse.json({ error: err.message }, { status: 413 });
+      }
+      audit = getFallbackAudit(videoHint);
+      source = "cache";
+    }
+  }
+
+  const updatedDb = await persistAuditResult(deliverableId, audit);
+  const ms = Date.now() - startedAt;
+
+  logP3("audit-video", {
+    campaignId: campaignId ?? "none",
+    deliverableId: deliverableId ?? "none",
+    model: usedModel,
+    updatedDb,
+    durationMs: ms,
+    mode: source,
+    overallStatus: audit.overallStatus,
+    status: 200,
+  });
+
+  const payload: AuditVideoResponse = {
+    audit,
+    meta: { source, ms },
+  };
+  return NextResponse.json(payload, { status: 200 });
+}
