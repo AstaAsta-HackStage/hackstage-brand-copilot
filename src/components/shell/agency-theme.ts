@@ -1,6 +1,7 @@
 /**
  * White-label agency theme helpers (owner: P1). Safe to import from server AND client modules.
  * Precedence for the active agency: ?agency=<slug>  >  hs_agency cookie  >  Wave Talent Lab.
+ * Exception: /pitch/* always uses the campaign's own agency_id (the brand sees the agency that made the pitch).
  */
 import { MOCK_AGENCIES } from "@/lib/mock-data";
 import { AGENCY_COOKIE } from "@/lib/routes";
