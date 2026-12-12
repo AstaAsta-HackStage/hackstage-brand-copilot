@@ -56,14 +56,15 @@ Fonturi (licență OFL, `next/font/google`): Cormorant Garamond, Space Grotesk, 
 | Gemini `text-embedding-004` | embeddings creatori pentru `pgvector` |
 | Exa AI (`exa-js`) | Brand Reputation Risk (căutare știri) |
 | ElevenLabs (`@elevenlabs/elevenlabs-js`) | preview audio voiceover (cache în Supabase Storage) |
+| Google Gemini (Veo) | generarea celor 2 clipuri de test din `public/demo-samples/` (marcate `AI-Assisted · EU AI Act` direct în video) |
 | Nano Banana 3 / Ideogram 4.6 | doar pentru vizualele care îl menționează explicit (vezi `docs/asset-guide.md`) |
 | Claude (Anthropic) | asistare la dezvoltare, documentație, brief-uri fictive, scripturi de QA |
 
 **Transparență (Art. 9.2, EU AI Act):** tot conținutul generat de AI afișat în aplicație (concepte, audio, alerte de audit, imagini generate) poartă eticheta vizibilă `AI-Assisted · EU AI Act`. Auditul AI este un Pre-Check / Copilot — decizia finală aparține omului (QA Gate).
 
 ## Date și conformitate
-- **Art. 9.5 (GDPR):** toate datele sunt **100% sintetice**: cei 40 de creatori, audiențele, tarifele, agențiile (*Wave Talent Lab*, *Nova Records*), brandurile (*VoltPulse Zero*, *Lumina Skin*) și brief-urile din `public/demo-samples/`. Fără scraping, fără persoane reale. Clipurile de test sunt filmate de echipă, cu acordul participanților.
-- **Art. 9.1:** asseturile din `public/assets/` sunt originale (SVG desenate de echipă), fără materiale cu copyright de la terți. Produsul concurent din clipul de test apare exclusiv ca scenariu de test.
+- **Art. 9.5 (GDPR):** toate datele sunt **100% sintetice**: cei 40 de creatori, audiențele, tarifele, agențiile (*Wave Talent Lab*, *Nova Records*), brandurile (*VoltPulse Zero*, *Lumina Skin*) și brief-urile din `public/demo-samples/`. Fără scraping, fără persoane reale. Clipurile de test sunt **generate integral cu AI** (persoana din ele nu există) și poartă eticheta EU AI Act.
+- **Art. 9.1:** asseturile din `public/assets/` sunt originale (SVG desenate de echipă), fără materiale cu copyright de la terți. Concurentul din clipul de test este brandul **fictiv** *BlitzVolt*; nu apar mărci reale.
 - **Art. 5.2:** cod de aplicație scris după Sâmbătă 10:00; dependențele și tool-urile AI sunt declarate mai sus.
 
 ## Rulare locală
@@ -76,5 +77,5 @@ npm run dev
 
 ## Resurse demo (`public/demo-samples/`)
 - `VoltPulse_Zero_Brief.pdf`, `Lumina_Skin_Brief.pdf` — brief-uri fictive.
-- `clip_a_fail_test.mp4` (lipsă `#ad` + concurent la `00:07`), `clip_b_pass_test.mp4` (curat).
+- `clip_a_fail_test.mp4` (lipsă `#ad` + concurentul fictiv BlitzVolt la `00:07`), `clip_b_pass_test.mp4` (curat, `#ad • Parteneriat Plătit` de la `00:01`). Ambele generate AI, etichetate.
 - Design: `DESIGN.md`. Valori de token pentru `globals.css`: `docs/theme-tokens.css`.
