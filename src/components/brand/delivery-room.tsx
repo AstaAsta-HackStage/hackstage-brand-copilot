@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { Check, Clock, Film, MessageSquareWarning, Play } from "lucide-react";
-import type { CampaignCreator, DeliverableItem, DeliverableStatus } from "@/types/schema";
+import { AI_LABEL, type CampaignCreator, type DeliverableItem, type DeliverableStatus } from "@/types/schema";
 
 interface DeliveryRoomProps {
   deliverables: DeliverableItem[];
@@ -156,6 +156,9 @@ export function DeliveryRoom({
             <p className="mt-2 text-sm text-white/60">
               Materiale pre-auditate de agenție pentru ANPC și concurență.
             </p>
+            <span className="mt-2.5 inline-block rounded-full border border-white/10 bg-[#15161C] px-3 py-1 font-mono text-xs text-white/65">
+              {AI_LABEL}
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -343,9 +346,14 @@ export function DeliveryRoom({
                     {markers.length > 0 && (
                       <div className="mt-4 space-y-3">
                         <div>
-                          <div className="mb-1 flex items-center justify-between font-mono text-xs uppercase tracking-[0.04em] text-white/55">
+                          <div className="mb-1 flex flex-wrap items-center justify-between gap-2 font-mono text-xs uppercase tracking-[0.04em] text-white/55">
                             <span>00:00 • Timeline Audit AI</span>
-                            <span className="tabular-nums">{formatTime(duration)}</span>
+                            <div className="flex items-center gap-2">
+                              <span className="rounded-full border border-white/10 bg-[#15161C] px-2.5 py-0.5 normal-case tracking-normal text-white/70">
+                                {AI_LABEL}
+                              </span>
+                              <span className="tabular-nums">{formatTime(duration)}</span>
+                            </div>
                           </div>
                           <div className="relative flex h-11 items-center">
                             <div className="h-[2px] w-full bg-white/15" />
