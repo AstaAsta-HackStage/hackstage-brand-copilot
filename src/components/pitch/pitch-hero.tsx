@@ -3,8 +3,9 @@
 import { useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { ShieldCheck, Sparkles } from "lucide-react";
+import { ShieldCheck, Sparkles, Volume2, VolumeX } from "lucide-react";
 import type { AgencyTenant, CampaignDetail } from "@/types/schema";
+import { AI_LABEL } from "@/types/schema";
 import type { BudgetSimulation } from "./pitch-fallback-data";
 
 gsap.registerPlugin(useGSAP);
@@ -19,22 +20,22 @@ interface PitchHeroProps {
 const HOTSPOTS = [
   {
     id: "reach",
-    x: "26%",
+    x: "24%",
     y: "34%",
     label: "Audiență unică fără dubluri",
     detail: "Optimizare matematică pe 4 nișe complementare (Music, Gaming, Fitness, Street)",
   },
   {
     id: "anpc",
-    x: "68%",
+    x: "70%",
     y: "28%",
     label: "Pre-Check ANPC & Concurență",
     detail: "Fiecare clip trece prin audit multimodal Gemini înainte să ajungă în Delivery Room",
   },
   {
     id: "risk",
-    x: "52%",
-    y: "66%",
+    x: "56%",
+    y: "62%",
     label: "Brand Safety Verificat",
     detail: "Verificare live Exa AI pe știri publice și ton aliniat cu artiștii agenției",
   },
@@ -46,9 +47,37 @@ function formatCompact(num: number): string {
   return String(num);
 }
 
+function playSoftClickTone() {
+  if (typeof window === "undefined") return;
+  try {
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(520, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(320, ctx.currentTime + 0.06);
+    gain.gain.setValueAtTime(0.035, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.065);
+  } catch {
+    // Ignore autoplay blocks
+  }
+}
+
 export function PitchHero({ campaign, agency, simulation, onJumpToBudget }: PitchHeroProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [activeSpot, setActiveSpot] = useState(HOTSPOTS[0]);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+
+  const isLumina =
+    campaign.pitchSlug?.includes("lumina") ||
+    campaign.brandName.toLowerCase().includes("lumina");
+  const heroImageSrc = isLumina ? "/assets/lumina-hero.jpg" : "/assets/voltz-hero.jpg";
 
   useGSAP(
     () => {
@@ -71,7 +100,7 @@ export function PitchHero({ campaign, agency, simulation, onJumpToBudget }: Pitc
         const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
         const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
         gsap.to(".hero-layer-back", { x: nx * -14, y: ny * -10, duration: 0.6, ease: "power2.out" });
-        gsap.to(".hero-layer-front", { x: nx * 18, y: ny * 12, duration: 0.6, ease: "power2.out" });
+        gsap.to(".hero-layer-front", { x: nx * 16, y: ny * 12, duration: 0.6, ease: "power2.out" });
       };
 
       const node = containerRef.current;
@@ -122,15 +151,29 @@ export function PitchHero({ campaign, agency, simulation, onJumpToBudget }: Pitc
               {agency.name} × {campaign.brandName}
             </span>
           </div>
-          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-[#9BA3B4]">
-            <ShieldCheck className="size-3.5 text-[#C6A87D]" />
-            <span>Propunere confidențială · White-Label Pitch</span>
+          <div className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.08em] text-[#9BA3B4]">
+            <button
+              type="button"
+              onClick={() => {
+                const next = !soundEnabled;
+                setSoundEnabled(next);
+                if (next) playSoftClickTone();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#F4EFE6]/15 px-2.5 py-1 text-[10px] hover:text-[#F4EFE6]"
+            >
+              {soundEnabled ? <Volume2 className="size-3 text-[#C6A87D]" /> : <VolumeX className="size-3" />}
+              <span>SOUND</span>
+            </button>
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="size-3.5 text-[#C6A87D]" />
+              Propunere confidențială
+            </span>
           </div>
         </div>
 
-        {/* 2-Column Editorial Hero + Interactive 2.5D Hotspot Stage */}
+        {/* 2-Column Editorial Hero + Interactive 2.5D Campaign Product Stage */}
         <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
-          <div className="min-w-0 lg:col-span-7">
+          <div className="min-w-0 lg:col-span-6">
             <p className="hero-stagger mb-3 font-mono text-xs uppercase tracking-[0.14em] text-[#C6A87D]">
               {brief?.industry ?? "Campanie Creators & Artiști"}
             </p>
@@ -145,7 +188,10 @@ export function PitchHero({ campaign, agency, simulation, onJumpToBudget }: Pitc
             <div className="hero-stagger mt-6 flex flex-wrap items-center gap-4 sm:mt-7">
               <button
                 type="button"
-                onClick={onJumpToBudget}
+                onClick={() => {
+                  if (soundEnabled) playSoftClickTone();
+                  onJumpToBudget?.();
+                }}
                 className="inline-flex min-h-11 items-center gap-2 rounded-[2px] bg-[#F4EFE6] px-6 py-3 font-mono text-xs font-medium uppercase tracking-[0.1em] text-[#070B14] transition-opacity hover:opacity-90"
               >
                 Simulează bugetul live
@@ -157,37 +203,36 @@ export function PitchHero({ campaign, agency, simulation, onJumpToBudget }: Pitc
             </div>
           </div>
 
-          {/* 2.5D Layered Stage with Spatial Interactive Hotspots (Zero heavy WebGL) */}
-          <div className="hero-stagger min-w-0 lg:col-span-5">
-            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[2px] border border-[#F4EFE6]/15 bg-[#0D1322] p-5">
-              {/* Back depth plane */}
+          {/* 2.5D Layered Bespoke Studio Visual + Interactive Solenne Hotspots */}
+          <div className="hero-stagger min-w-0 lg:col-span-6">
+            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14]">
+              {/* Back parallax studio render */}
+              <img
+                src={heroImageSrc}
+                alt={`${campaign.brandName} editorial studio key visual`}
+                className="hero-layer-back absolute inset-[-4%] h-[108%] w-[108%] object-cover object-center opacity-90"
+              />
+
+              {/* Dark gradient vignette for razor-sharp callout contrast */}
               <div
                 aria-hidden="true"
-                className="hero-layer-back absolute inset-4 rounded-[2px] border border-[#C6A87D]/25 bg-[radial-gradient(circle_at_30%_30%,rgba(198,168,125,0.18),transparent_62%)]"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070B14] via-[#070B14]/30 to-transparent"
               />
-              {/* Mid vector orbital architecture */}
+
+              {/* Mid orbital frame layer */}
               <svg
-                viewBox="0 0 360 260"
-                className="hero-layer-front relative h-full w-full"
-                aria-label="Harta arhitecturală a campaniei"
+                viewBox="0 0 360 225"
+                className="hero-layer-front pointer-events-none relative h-full w-full opacity-55"
+                aria-hidden="true"
               >
-                <circle cx="180" cy="130" r="92" fill="none" stroke="rgba(244,239,230,0.12)" strokeDasharray="3 5" />
-                <circle cx="180" cy="130" r="56" fill="none" stroke="rgba(198,168,125,0.3)" />
-                <line x1="94" y1="88" x2="180" y2="130" stroke="rgba(244,239,230,0.22)" />
-                <line x1="245" y1="74" x2="180" y2="130" stroke="rgba(244,239,230,0.22)" />
-                <line x1="187" y1="172" x2="180" y2="130" stroke="rgba(198,168,125,0.45)" />
-                <text
-                  x="180"
-                  y="134"
-                  textAnchor="middle"
-                  fill="#F4EFE6"
-                  fontSize="12"
-                  fontFamily="monospace"
-                  letterSpacing="2"
-                >
-                  {campaign.brandName.split(" ")[0].toUpperCase()}
-                </text>
+                <circle cx="220" cy="110" r="82" fill="none" stroke="rgba(198,168,125,0.28)" strokeDasharray="3 5" />
+                <circle cx="220" cy="110" r="48" fill="none" stroke="rgba(244,239,230,0.22)" />
               </svg>
+
+              {/* Art. 9.2 EU AI Act credit pill */}
+              <div className="absolute right-3 top-3 rounded-full border border-[#F4EFE6]/15 bg-[#070B14]/75 px-2.5 py-0.5 font-mono text-[10px] text-[#9BA3B4] backdrop-blur-sm">
+                Visual · {AI_LABEL}
+              </div>
 
               {/* Interactive Solenne-style pulsing hotspots */}
               {HOTSPOTS.map((spot) => {
@@ -196,7 +241,10 @@ export function PitchHero({ campaign, agency, simulation, onJumpToBudget }: Pitc
                   <button
                     key={spot.id}
                     type="button"
-                    onClick={() => setActiveSpot(spot)}
+                    onClick={() => {
+                      if (soundEnabled) playSoftClickTone();
+                      setActiveSpot(spot);
+                    }}
                     style={{ left: spot.x, top: spot.y }}
                     aria-label={spot.label}
                     className="group absolute -translate-x-1/2 -translate-y-1/2 p-2"
@@ -204,8 +252,8 @@ export function PitchHero({ campaign, agency, simulation, onJumpToBudget }: Pitc
                     <span
                       className={`block size-3.5 rounded-full border transition-transform ${
                         isActive
-                          ? "scale-125 border-[#F4EFE6] bg-[#C6A87D] shadow-[0_0_0_6px_rgba(198,168,125,0.22)]"
-                          : "border-[#F4EFE6]/70 bg-[#070B14] group-hover:scale-110"
+                          ? "scale-125 border-[#F4EFE6] bg-[#C6A87D] shadow-[0_0_0_6px_rgba(198,168,125,0.25)]"
+                          : "border-[#F4EFE6]/80 bg-[#070B14]/80 group-hover:scale-110"
                       }`}
                     />
                   </button>
@@ -213,7 +261,7 @@ export function PitchHero({ campaign, agency, simulation, onJumpToBudget }: Pitc
               })}
 
               {/* Floating active callout anchored bottom */}
-              <div className="absolute inset-x-4 bottom-4 rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14]/90 px-3.5 py-2.5 backdrop-blur-sm">
+              <div className="absolute inset-x-3.5 bottom-3.5 rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14]/90 px-3.5 py-2.5 backdrop-blur-sm">
                 <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#C6A87D]">
                   {activeSpot.label}
                 </div>

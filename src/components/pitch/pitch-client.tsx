@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { parseAsInteger, parseAsStringLiteral, useQueryState } from "nuqs";
 import { ArrowLeft, CheckCircle2, Film, Layers } from "lucide-react";
 import type { CampaignDetail, CampaignStatus } from "@/types/schema";
 import { ROUTES } from "@/lib/routes";
 import {
+  getAllFallbackCampaigns,
   resolveAgencyClient,
   resolveCampaignClient,
   simulateBudgetMix,
@@ -14,9 +15,11 @@ import {
 import { PitchHero } from "./pitch-hero";
 import { BudgetSimulator } from "./budget-simulator";
 import { CreatorRoster } from "./creator-roster";
+import { BrandSafetyProof } from "./brand-safety-proof";
 import { ConceptsStudio } from "./concepts-studio";
 import { PitchQrFooter } from "./pitch-qr-footer";
 import { DeliveryRoom } from "../brand/delivery-room";
+import { useCampaignRealtimeSafe } from "./use-campaign-realtime-safe";
 
 interface PitchClientProps {
   slug: string;
@@ -40,31 +43,38 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
     parseAsInteger.withDefault(campaign.budgetEur || 15000),
   );
 
-  // Hydrate live campaign from P2's /api/campaigns/[id] when deployed
+  const fetchLiveCampaign = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/campaigns/${encodeURIComponent(slug)}?slug=${encodeURIComponent(slug)}`);
+      if (!res.ok) return;
+      const json = (await res.json()) as { campaign?: CampaignDetail };
+      if (json.campaign) {
+        setCampaign(json.campaign);
+      }
+    } catch {
+      // Silently retain typed fallback until /api/campaigns/[id] is wired
+    }
+  }, [slug]);
+
   useEffect(() => {
     let active = true;
-    const loadLive = async () => {
-      try {
-        const res = await fetch(`/api/campaigns/${encodeURIComponent(slug)}?slug=${encodeURIComponent(slug)}`);
-        if (!res.ok) return;
-        const json = (await res.json()) as { campaign?: CampaignDetail };
-        if (active && json.campaign) {
-          setCampaign(json.campaign);
-        }
-      } catch {
-        // Silently retain typed fallback until /api/campaigns/[id] is wired
-      }
+    const init = async () => {
+      if (active) await fetchLiveCampaign();
     };
-    loadLive();
+    init();
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [fetchLiveCampaign]);
+
+  // Live Supabase Realtime sync (updates Delivery Room / status automatically when Agency approves!)
+  useCampaignRealtimeSafe(campaign.id, fetchLiveCampaign);
 
   const agency = resolveAgencyClient(agencySlug ?? campaign.agencyId);
   const accentColor = agency.primaryColor || "#2563EB";
   const effectiveStatus = statusOverride ?? campaign.status;
   const simulation = simulateBudgetMix(campaign, budget);
+  const demoCampaigns = getAllFallbackCampaigns();
 
   const visibleDeliverablesCount = campaign.deliverables.filter((d) =>
     ["agency_approved", "brand_approved", "revision_requested"].includes(d.status),
@@ -81,19 +91,40 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
       {/* Unified Client Navigation Bar (hides internal agency topbar completely in ?view=client QR mode) */}
       <div className="sticky top-0 z-40 border-b border-[#F4EFE6]/15 bg-[#070B14]/95 px-4 py-3 text-[#F4EFE6] backdrop-blur sm:px-8">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             {!isClientQrView && (
               <Link
-                href={ROUTES.agency}
+                href={ROUTES.brand}
                 className="inline-flex items-center gap-1 rounded-[2px] border border-[#F4EFE6]/20 px-2.5 py-1 font-mono text-[11px] text-[#9BA3B4] hover:text-[#F4EFE6]"
               >
                 <ArrowLeft className="size-3" />
-                Înapoi
+                Portal
               </Link>
             )}
             <span className="font-mono text-xs tracking-wide text-[#F4EFE6]">
               <strong style={{ color: accentColor }}>{agency.name}</strong> · {campaign.brandName}
             </span>
+            {!isClientQrView && (
+              <div className="hidden items-center gap-1 md:flex">
+                {demoCampaigns.map((c) => {
+                  const targetSlug = c.pitchSlug ?? c.id;
+                  const active = targetSlug === slug || c.id === campaign.id;
+                  return (
+                    <Link
+                      key={c.id}
+                      href={ROUTES.pitch(targetSlug)}
+                      className={`rounded-[2px] px-2 py-0.5 font-mono text-[10px] transition-colors ${
+                        active
+                          ? "border border-[#C6A87D]/50 text-[#C6A87D]"
+                          : "text-[#9BA3B4] hover:text-[#F4EFE6]"
+                      }`}
+                    >
+                      {c.brandName.split(" ")[0]}
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* 2 Unified Client Tabs */}
@@ -156,6 +187,12 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
           <CreatorRoster
             creators={campaign.creators}
             selectedIds={simulation.selectedCreatorIds}
+            accentColor={accentColor}
+          />
+          <BrandSafetyProof
+            brandName={campaign.brandName}
+            risk={campaign.risk}
+            brief={campaign.brief}
             accentColor={accentColor}
           />
           <ConceptsStudio creators={campaign.creators} accentColor={accentColor} />

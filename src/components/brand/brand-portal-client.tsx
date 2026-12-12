@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowUpRight, CheckCircle2, QrCode } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Globe, QrCode } from "lucide-react";
 import type { CampaignDetail } from "@/types/schema";
 import { QUERY_KEYS, ROUTES } from "@/lib/routes";
 import {
@@ -11,6 +11,7 @@ import {
   resolveAgencyClient,
   resolveCampaignClient,
 } from "@/components/pitch/pitch-fallback-data";
+import { useCampaignRealtimeSafe } from "@/components/pitch/use-campaign-realtime-safe";
 import { DeliveryRoom } from "./delivery-room";
 
 export function BrandPortalClient() {
@@ -21,29 +22,35 @@ export function BrandPortalClient() {
   const [campaigns, setCampaigns] = useState<CampaignDetail[]>(() => getAllFallbackCampaigns());
   const [selectedId, setSelectedId] = useState<string | null>(campaignParam);
 
+  const loadCampaigns = useCallback(async () => {
+    try {
+      const res = await fetch("/api/campaigns");
+      if (!res.ok) return;
+      const json = (await res.json()) as { campaigns?: CampaignDetail[] };
+      if (json.campaigns && json.campaigns.length > 0) {
+        setCampaigns(json.campaigns);
+      }
+    } catch {
+      // Fallback fixtures active until P2 /api/campaigns is live
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
-    const load = async () => {
-      try {
-        const res = await fetch("/api/campaigns");
-        if (!res.ok) return;
-        const json = (await res.json()) as { campaigns?: CampaignDetail[] };
-        if (active && json.campaigns && json.campaigns.length > 0) {
-          setCampaigns(json.campaigns);
-        }
-      } catch {
-        // Fallback fixtures active until P2 /api/campaigns is live
-      }
+    const run = async () => {
+      if (active) await loadCampaigns();
     };
-    load();
+    run();
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadCampaigns]);
 
   const activeCampaign =
     campaigns.find((c) => c.id === selectedId || c.pitchSlug === selectedId) ??
     resolveCampaignClient(campaignParam);
+
+  useCampaignRealtimeSafe(activeCampaign.id, loadCampaigns);
 
   const agency = resolveAgencyClient(agencyParam ?? activeCampaign.agencyId);
   const accentColor = agency.primaryColor || "#2563EB";
@@ -86,6 +93,14 @@ export function BrandPortalClient() {
             </select>
 
             <Link
+              href="/brand/showcase"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-[2px] border border-[#F4EFE6]/20 px-4 py-2.5 font-mono text-xs text-[#F4EFE6] hover:bg-[#F4EFE6]/10"
+            >
+              <Globe className="size-3.5 text-[#C6A87D]" />
+              Vitrină Publică
+            </Link>
+
+            <Link
               href={`${ROUTES.pitch(slug)}?budget=${activeCampaign.budgetEur}`}
               style={{ backgroundColor: accentColor }}
               className="inline-flex min-h-11 items-center gap-2 rounded-[2px] px-5 py-2.5 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-white transition-opacity hover:opacity-90"
@@ -99,7 +114,7 @@ export function BrandPortalClient() {
       </section>
 
       <DeliveryRoom
-        key={activeCampaign.id}
+        key={`${activeCampaign.id}-${activeCampaign.deliverables.length}`}
         deliverables={activeCampaign.deliverables}
         creators={activeCampaign.creators}
         accentColor={accentColor}
