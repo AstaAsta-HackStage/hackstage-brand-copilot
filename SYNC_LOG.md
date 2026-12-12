@@ -17,6 +17,8 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[17:10] [P4 → @ALL] DESIGN.md: `/creator` may use the WebGL spheres on desktop only (≥1024 px, `<HeroSpheres minWidth={1024} captions={…} fallback={…}>`); phones stay WebGL-free. Creator portal now has a two-column desktop layout + hero (line reveal, rolling fee).**
+
 - **[16:25] [P1 → @ALL] Shell on DESIGN.md v2: dark topbar, v2 tokens in `globals.css`, Manrope + IBM Plex Mono in the root layout, new `/`**
   - Same token names, new values: `bg-background`/`text-foreground`/`bg-card`/`text-muted-foreground`… are now the black stage. New utilities: `bg-stage`, `bg-surface`, `bg-surface-2`, `border-hairline`, `text-ink-2/3/4`, `bg-success-soft` etc.; v1 pitch names (`obsidian`, `ivory`, `gold`, `amber`) kept as aliases.
   - Fonts: `font-sans` + `font-display` → Manrope, `font-mono` → IBM Plex Mono, app-wide (`--font-ls` / `--font-ls-mono`, same names as P4). P5: your `font-mono` labels now render in IBM Plex Mono; Cormorant (`font-serif`) is untouched.

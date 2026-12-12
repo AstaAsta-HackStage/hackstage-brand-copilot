@@ -1,14 +1,15 @@
 "use client";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { ArrowRight } from "lucide-react";
+import { Reveal } from "@/components/agency/lusion-fx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useCampaignRealtime } from "@/lib/realtime";
-import { display, initials } from "@/components/agency/labels";
-import { cn, formatCompact } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { CampaignCreator, CampaignDetail, DeliverableItem } from "@/types/schema";
 import { ConceptStudio } from "./concept-studio";
+import { CreatorHero } from "./creator-hero";
 import { OfferCard, canFilm } from "./offer-card";
 import { UploadAudit } from "./upload-audit";
 
@@ -33,19 +34,19 @@ export function CreatorPortal({ campaign, offer, previous }: { campaign: Campaig
         next ? "pb-28" : "pb-6",
       )}
     >
-      {/* Desktop: left rail (who · switch creator · tabs), content on the right. Mobile: one column. */}
+      <div className="lg:col-span-2 lg:mb-4">
+        <CreatorHero
+          key={offer.creatorId}
+          firstName={creator?.fullName.split(" ")[0] ?? ""}
+          handle={creator?.handle ?? ""}
+          followers={creator?.followers ?? 0}
+          brandName={campaign.brandName}
+          feeEur={offer.allocatedFeeEur}
+          ready={canFilm(campaign)}
+        />
+      </div>
+      {/* Desktop: left rail (switch creator · tabs), content on the right. Mobile: one column. */}
       <aside className="contents lg:sticky lg:top-24 lg:flex lg:flex-col lg:gap-6">
-      <header className="flex items-center gap-3">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-semibold text-brand-foreground">
-          {initials(creator?.handle ?? "")}
-        </span>
-        <div className="flex min-w-0 flex-col">
-          <span className={cn(display, "truncate text-lg font-semibold")}>Salut, {creator?.fullName.split(" ")[0]}</span>
-          <span className="truncate text-xs text-white/55">
-            {creator?.handle} · {formatCompact(creator?.followers ?? 0)} urmăritori
-          </span>
-        </div>
-      </header>
 
       {campaign.creators.length > 1 && (
         <nav aria-label="Schimbă creatorul (demo)" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
@@ -58,7 +59,9 @@ export function CreatorPortal({ campaign, offer, previous }: { campaign: Campaig
               ref={c.creatorId === offer.creatorId ? (el) => el?.scrollIntoView({ block: "nearest", inline: "nearest" }) : undefined}
               className={cn(
                 "flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full border px-3.5 text-xs lg:text-sm",
-                c.creatorId === offer.creatorId ? "border-brand bg-brand/25 text-white" : "border-white/[0.08] bg-[#0B0C10] text-white/70",
+                c.creatorId === offer.creatorId
+                  ? "border-brand bg-brand/25 text-white"
+                  : "border-white/[0.08] bg-[#0B0C10] text-white/70 transition-colors duration-300 hover:bg-white hover:text-black",
               )}
             >
               {c.creator?.handle}
@@ -88,8 +91,11 @@ export function CreatorPortal({ campaign, offer, previous }: { campaign: Campaig
       </aside>
 
       <section className="flex min-w-0 flex-col gap-4 lg:gap-6">
-      {tab === "offer" && <OfferCard campaign={campaign} offer={offer} />}
-      {tab === "ideas" && <ConceptStudio key={offer.creatorId} concepts={offer.concepts.slice(0, 3)} campaignId={campaign.id} />}
+      <Reveal key={`${tab}-${offer.creatorId}`}>
+        {tab === "offer" && <OfferCard campaign={campaign} offer={offer} />}
+        {tab === "ideas" && <ConceptStudio key={offer.creatorId} concepts={offer.concepts.slice(0, 3)} campaignId={campaign.id} />}
+        {tab === "upload" && <UploadAudit key={offer.creatorId} campaignId={campaign.id} creatorId={offer.creatorId} brief={campaign.brief} previous={previous} />}
+      </Reveal>
       {next && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-black/95 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
           <button
@@ -98,13 +104,12 @@ export function CreatorPortal({ campaign, offer, previous }: { campaign: Campaig
               void setTab(next.to);
               window.scrollTo({ top: 0 });
             }}
-            className="mx-auto flex h-12 w-full max-w-[408px] items-center lg:mx-0 lg:w-auto lg:px-7 justify-center gap-2 rounded-full bg-brand text-[15px] font-medium text-brand-foreground"
+            className="group mx-auto flex h-12 w-full max-w-[408px] items-center lg:mx-0 lg:w-auto lg:px-7 justify-center gap-2 rounded-full bg-brand text-[15px] font-medium text-brand-foreground"
           >
-            {next.label} <ArrowRight className="size-4" />
+            {next.label} <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-1" />
           </button>
         </div>
       )}
-      {tab === "upload" && <UploadAudit key={offer.creatorId} campaignId={campaign.id} creatorId={offer.creatorId} brief={campaign.brief} previous={previous} />}
       </section>
     </div>
   );
