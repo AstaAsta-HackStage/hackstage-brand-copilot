@@ -226,7 +226,7 @@ function createLuminaLabelTexture(maxAniso: number): THREE.CanvasTexture {
 
     ctx.fillStyle = "#A69682";
     ctx.font = '400 28px "Manrope", "Inter", system-ui, sans-serif';
-    ctx.fillText("Niacinamide 5% · Invisible Urban Defense", 1024, 625);
+    ctx.fillText("Niacinamide 10% · Fără parfum · Dermatologic", 1024, 625);
 
     ctx.fillStyle = "rgba(212, 180, 131, 0.65)";
     ctx.font = '500 24px "IBM Plex Mono", ui-monospace, monospace';
@@ -788,7 +788,7 @@ export function Pitch3DStage({
           }
         }
 
-        const targetStageX = isDesktop ? -1.75 : 0;
+        const targetStageX = isDesktop ? -1.95 : 0;
         const targetStageY = isDesktop ? 0.08 : 1.38;
         stageGroup.position.x = THREE.MathUtils.lerp(stageGroup.position.x, targetStageX, 0.08);
         stageGroup.position.y = THREE.MathUtils.lerp(stageGroup.position.y, targetStageY, 0.08);
@@ -822,8 +822,8 @@ export function Pitch3DStage({
           const radius = THREE.MathUtils.lerp(1.42, 2.02, fanFactor);
           const y = baseCardHeights[i] + Math.sin(t * 1.2 + i * 1.4) * 0.06 + fanFactor * 0.08;
           const z = Math.cos(angle) * radius - (1 - fanFactor) * 0.85;
-          const rawX = Math.sin(angle) * radius * (isDesktop ? 0.88 : 0.76);
-          const x = isDesktop ? Math.min(rawX, 1.48) : rawX;
+          const rawX = Math.sin(angle) * radius * (isDesktop ? 0.84 : 0.76);
+          const x = isDesktop ? Math.min(rawX, 0.92) : rawX;
 
           mesh.position.set(x, y, z);
           mesh.rotation.y = Math.sin(angle) * -0.45 + currentHoverY * 0.25;

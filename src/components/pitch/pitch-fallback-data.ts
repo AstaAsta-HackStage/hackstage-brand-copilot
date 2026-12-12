@@ -546,19 +546,29 @@ export function getFallbackCampaignsByAgency(agencyId: string): CampaignDetail[]
   return getAllFallbackCampaigns().filter((c) => c.agencyId === agencyId);
 }
 
-export function resolveCampaignClient(slugOrId?: string | null): CampaignDetail {
+const DEMO_SLUG_ALIASES: Record<string, string> = {
+  "voltz-energy": "voltz-genz-energy",
+  "voltz-genz-energy": "voltz-energy",
+  "lumina-skin": "lumina-skin-glow",
+  "lumina-skin-glow": "lumina-skin",
+};
+
+export function findCampaignClient(slugOrId?: string | null): CampaignDetail | null {
+  if (!slugOrId) return null;
   const pool = getAllFallbackCampaigns();
-  if (!slugOrId) return pool[0];
   const exact = pool.find((c) => c.pitchSlug === slugOrId || c.id === slugOrId);
   if (exact) return exact;
 
-  const lower = slugOrId.toLowerCase();
-  const fuzzy = pool.find(
-    (c) =>
-      c.pitchSlug?.toLowerCase().includes(lower) ||
-      lower.includes(c.brandName.toLowerCase().split(" ")[0] ?? ""),
-  );
-  return fuzzy ?? pool[0];
+  const alias = DEMO_SLUG_ALIASES[slugOrId.toLowerCase()];
+  if (alias) {
+    return pool.find((c) => c.pitchSlug === alias) ?? null;
+  }
+  return null;
+}
+
+export function resolveCampaignClient(slugOrId?: string | null): CampaignDetail {
+  const pool = getAllFallbackCampaigns();
+  return findCampaignClient(slugOrId) ?? pool[0];
 }
 
 const MALE_HANDLES_OR_PREFIXES = [
