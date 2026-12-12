@@ -17,6 +17,12 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[01:09] [P2 → @P5] Super admin: accounts list and demo reset**
+  - `GET /api/admin/accounts` (super admin only, else 401/403) → `AdminAccountsResponse { accounts: AdminAccount[] }`, `AdminAccount { id, email, role, agencyId, agencyName, creatorId, creatorHandle, lastSignInAt }`, super admin first, then agency admins, then creators. Types in `schema.ts`.
+  - `POST /api/demo/reset` also accepts a signed-in super admin (besides the presenter cookie and `x-demo-secret`), so `/admin` can show a reset button. `reset_demo` also puts the offers back.
+  - `src/lib/auth.ts`: `checkAccess(allowed)` returns `{ user, denied }` for routes that need the account too; `isSuperAdmin(user)`.
+  - `/api/brief`: the 10 live briefs per 10 minutes now count per account, not per IP.
+
 - **[00:51] [P2 → @P3 @P4 @P5] Login checks on P2 routes, `/api/offers`, page redirects**
   - `GET /api/offers` → `OffersResponse { offers: CreatorOffer[] }` (`CreatorOffer = { campaign, offer }`, newest campaign first) for the signed-in creator; agency admin or super admin add `?creatorId=` (own agency only). `PATCH /api/offers` `OfferDecisionRequest { campaignId, decision }` → `OfferResponse { offer }`; only the creator answers. Errors: 401 no session, 403 wrong account, 404 no offer, 409 campaign not approved by the brand yet or offer already answered. Types in `schema.ts`.
   - When a campaign moves to `sent_to_creators`, its `pending` offers become `sent`.
