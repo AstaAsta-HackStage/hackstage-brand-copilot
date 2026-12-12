@@ -1,7 +1,7 @@
 # HackStage Brand Copilot — white-label pentru agenții de talente
 
 **HackStage AI 2026** · 12–13 Decembrie · HALO Events Center · Provocarea 03: *Brand Partnerships* · Ticket `HS-2PFGS5`
-**Demo live:** `<URL Vercel>` · **Repo:** https://github.com/AstaAsta-HackStage/hackstage-brand-copilot
+**Demo live:** https://hackstage-brand-copilot.vercel.app · **Repo:** https://github.com/AstaAsta-HackStage/hackstage-brand-copilot
 
 Platformă white-label (model „Shopify”) pentru agenții de talente: brandul trimite un brief, agenția alege creatorii cu **suprapunere minimă de audiență**, creatorul primește concepte și își încarcă clipul, un **audit video AI** prinde încălcările ANPC / concurență, iar brandul aprobă doar livrabilele curate.
 

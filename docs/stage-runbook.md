@@ -2,7 +2,7 @@
 
 > Pentru oricine prezintă (nu neapărat P6). 4:00 demo + 3:00 Q&A.
 > Textul complet de spus e în `docs/pitch-script.md`; aici e **cine, unde, pe ce dă click și când**.
-> `BASE` = URL-ul Vercel: **`<URL Vercel>`** (completează după ce îl dă P1).
+> `BASE` = URL-ul Vercel: **https://hackstage-brand-copilot.vercel.app**
 
 ---
 
