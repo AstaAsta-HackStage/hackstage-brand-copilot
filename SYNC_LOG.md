@@ -17,6 +17,11 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[14:43] [P1 → @ALL] Reset Demo (topbar dot / `POST /api/demo/reset` / `db:seed --prune`) now runs `reset_demo` v2**
+  - Restores the seeded VOLTZ (`sent_to_creators`, 4 creators, 3 deliverables, RedPeak fail audit) and Lumina (`sent_to_brand`, 3 creators) state, and **deletes every non-seed campaign of both demo agencies** (Wave + Nova), plus extra deliverables or campaign_creators on the 2 demo campaigns.
+  - `/api/demo/reset` response is now `{ ok, source, summary: { deleted: {…}, reset: {…} } }` (additive field).
+  - Want your test data to survive? Use a non-demo agency or recreate it after a reset. P1 announces resets in Discord first.
+
 - **[13:53] [P1 → @P2] `/api/brief` must never 502 on stage — needed before 17:00**
   - P2: /api/brief live path must fall back to the cached risk report (`meta.source='cache'`) when Gemini/Exa throws or a key is missing. No 502 on stage. Needed before 17:00.
   - Today (#18): a Gemini failure returns 502; an Exa failure returns a generic medium/50 risk. Use `MOCK_BRIEF_BY_DEMO_KEY` (`src/lib/mock-data.ts`) for the cached brief + risk (pick the key with `guessDemoKey`) and still return a `campaignId`.
