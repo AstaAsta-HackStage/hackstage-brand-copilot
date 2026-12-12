@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, Lock, Mail } from "lucide-react";
 import { createBrowserSupabase } from "@/lib/supabase/client";
@@ -38,7 +38,6 @@ function translateAuthError(message: string): string {
 }
 
 export function LoginForm() {
-  const router = useRouter();
   const params = useSearchParams();
 
   const [email, setEmail] = useState("");
@@ -80,8 +79,9 @@ export function LoginForm() {
       const nextUrl = resolveSafeNext(params.get("next"));
       const target = nextUrl ?? (role ? ROLE_HOME[role] : ROUTES.home);
 
-      router.replace(target);
-      router.refresh();
+      // A full load, not router.replace: before sign-in the router prefetched /agency and /creator as redirects
+      // to /login and would replay them; the server has to see the new session cookie.
+      window.location.assign(target);
     } catch {
       setErrorMsg("Eroare de rețea. Verifică conexiunea și reîncearcă.");
     } finally {
