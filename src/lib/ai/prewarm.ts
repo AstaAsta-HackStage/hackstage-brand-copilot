@@ -3,11 +3,13 @@ import { config as loadEnv } from "dotenv";
 loadEnv({ path: ".env.local", quiet: true });
 
 import {
+  PRESET_VOICES,
   VOICEOVER_MODEL_ID,
   VOICEOVER_OUTPUT_FORMAT,
+  VOICEOVER_VOICE_SETTINGS,
   buildVoiceoverStoragePath,
   checkVoiceoverCache,
-  resolvePresetVoiceId,
+  resolveVoiceForCreator,
   streamToBuffer,
   syncConceptAudioUrl,
   truncateVoiceoverText,
@@ -56,7 +58,7 @@ async function main() {
   for (const { campaignId, concept } of allConcepts) {
     const rawText = `${concept.hook0to3s} ${concept.scriptBeats.map((b) => b.voiceover).join(" ")}`;
     const cleanText = truncateVoiceoverText(rawText, 450);
-    const voiceId = resolvePresetVoiceId(undefined, campaignId === MOCK_CAMPAIGN_IDS.lumina ? "calm" : "energetic");
+    const voiceId = resolveVoiceForCreator({ creatorId: concept.creatorId });
     const storagePath = buildVoiceoverStoragePath(concept.id, voiceId, cleanText);
 
     const existingUrl = await checkVoiceoverCache(storagePath);
@@ -66,25 +68,40 @@ async function main() {
       continue;
     }
 
-    try {
-      const stream = await withTimeout(
-        elevenLabs.textToSpeech.convert(voiceId, {
-          text: cleanText,
-          modelId: VOICEOVER_MODEL_ID,
-          outputFormat: VOICEOVER_OUTPUT_FORMAT,
-        }),
-        14_000,
-        `prewarm-${concept.id}`,
-      );
-      const buffer = await streamToBuffer(stream);
-      const uploadedUrl = await uploadVoiceoverToStorage(storagePath, buffer);
-      if (uploadedUrl) {
-        await syncConceptAudioUrl(campaignId, concept.creatorId, concept.id, uploadedUrl);
-        generated++;
-      } else {
-        failed++;
+    const candidates =
+      voiceId === PRESET_VOICES.energetic
+        ? [voiceId]
+        : [voiceId, PRESET_VOICES.energetic];
+
+    let done = false;
+    for (const activeVoiceId of candidates) {
+      try {
+        const stream = await withTimeout(
+          elevenLabs.textToSpeech.convert(activeVoiceId, {
+            text: cleanText,
+            modelId: VOICEOVER_MODEL_ID,
+            outputFormat: VOICEOVER_OUTPUT_FORMAT,
+            voiceSettings: VOICEOVER_VOICE_SETTINGS,
+          }),
+          14_000,
+          `prewarm-${concept.id}`,
+        );
+        const buffer = await streamToBuffer(stream);
+        const activePath =
+          activeVoiceId === voiceId
+            ? storagePath
+            : buildVoiceoverStoragePath(concept.id, activeVoiceId, cleanText);
+        const uploadedUrl = await uploadVoiceoverToStorage(activePath, buffer);
+        if (uploadedUrl) {
+          await syncConceptAudioUrl(campaignId, concept.creatorId, concept.id, uploadedUrl);
+          generated++;
+          done = true;
+          break;
+        }
+      } catch {
       }
-    } catch {
+    }
+    if (!done) {
       failed++;
     }
   }
@@ -93,6 +110,7 @@ async function main() {
     JSON.stringify({
       ok: failed === 0,
       status,
+      format: VOICEOVER_OUTPUT_FORMAT,
       totalConcepts: allConcepts.length,
       cacheHits: hits,
       newlyGenerated: generated,
