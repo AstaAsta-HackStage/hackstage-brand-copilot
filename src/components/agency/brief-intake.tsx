@@ -3,7 +3,7 @@
  * A1 · Hero Brief Input. PDF dropzone OR brand URL + 2 one-click demo presets.
  * POST /api/brief (P2). Demo presets fall back to the mock campaigns while the route isn't live.
  */
-import { ArrowUpRight, Loader2, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, FileText, Loader2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { MOCK_BRIEF_LUMINA, MOCK_BRIEF_VOLTZ, MOCK_CAMPAIGN_IDS, getAgency, getCampaign } from "@/lib/mock-data";
@@ -276,7 +276,7 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
             onClick={() => run({ demoKey: d.key }, d.fallbackId)}
             className={`${pill} bg-[#15161C] hover:bg-white hover:text-black`}
           >
-            <Sparkles className="size-4" />
+            <FileText className="size-4 opacity-60" />
             {d.label}
             <span className="font-[family-name:var(--font-ls-mono)] text-[12px] tabular-nums opacity-60">{formatEur(d.budget)}</span>
           </button>

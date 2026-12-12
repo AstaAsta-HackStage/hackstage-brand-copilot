@@ -41,10 +41,11 @@ export function RiskCard({ risk }: { risk: BrandRiskReport | null }) {
 
       {risk.redFlags.length > 0 && (
         <ul className="flex flex-col gap-2">
-          {risk.redFlags.slice(0, 3).map((flag) => (
+          {/* two flags, written out in full (a row of "…" read as filler on the projector) */}
+          {risk.redFlags.slice(0, 2).map((flag) => (
             <li key={flag} className="flex gap-2 text-[13px] leading-snug">
               <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[#DC2626]" />
-              <span className="line-clamp-2">{flag}</span>
+              <span>{flag}</span>
             </li>
           ))}
         </ul>

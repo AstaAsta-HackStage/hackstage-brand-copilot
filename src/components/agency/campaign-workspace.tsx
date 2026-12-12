@@ -28,7 +28,11 @@ async function sendToBrand(id: string): Promise<CampaignStatus> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ status: "sent_to_brand" }),
   });
-  if (!res.ok) throw new Error(`status ${res.status}`);
+  if (!res.ok) {
+    // P2 errors are short Romanian sentences, safe to show as they are (SYNC_LOG 18:21)
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(body?.error ?? "");
+  }
   return "sent_to_brand";
 }
 
@@ -121,8 +125,8 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
     setSending(true);
     try {
       setStatus(await sendToBrand(campaign.id));
-    } catch {
-      setSendError("Nu am putut trimite acum. Încearcă din nou în câteva secunde.");
+    } catch (err) {
+      setSendError((err instanceof Error && err.message) || "Nu am putut trimite acum. Încearcă din nou în câteva secunde.");
     } finally {
       setSending(false);
     }
