@@ -4,8 +4,13 @@
  *   npm run db:seed:dry        validate only — no network, no DB. Exit 1 on any failed invariant.
  *   npm run db:seed            validate → upsert → embed → verify (needs .env.local, see below)
  *   npm run db:seed -- --reembed   also re-embed creators that already have an embedding
- *   npm run db:seed -- --prune     also delete NON-seed campaign_creators / deliverables of the two
- *                                  demo campaigns and stale seed overlap pairs (restores the exact demo state)
+ *   npm run db:seed -- --prune     also call rpc('reset_demo') — the ONE reset path (same as the topbar's
+ *                                  Reset Demo): deletes non-seed campaigns of the demo agencies and non-seed
+ *                                  rows on the 2 demo campaigns, then restores the seeded rows
+ *   npm run db:seed -- --prune --dry-run   read-only: list what reset_demo() would delete / reset
+ *
+ * reset_demo() v2 lives in supabase/migrations/20261212140000_reset_demo_v2.sql, GENERATED from this
+ * seed data by ./seed/reset-sql.ts; the dry run fails if that file is out of date.
  *
  * Order: agencies → creators → creator_overlaps → campaigns → campaign_creators → deliverables,
  * all `upsert … on conflict (primary key)`, so re-running is always safe. Creator embeddings
@@ -45,6 +50,7 @@ import {
 } from "./seed/data";
 import { Report, checkDemoStory, runInvariants, type SeedData } from "./seed/invariants";
 import { pairKey } from "./seed/reach";
+import { RESET_MIGRATION_FILE, resetMigrationIsCurrent } from "./seed/reset-sql";
 import {
   EMBEDDING_DIMS,
   EMBEDDING_MODEL,
@@ -197,45 +203,87 @@ async function findStaleEmbeddings(db: Db): Promise<Set<string>> {
   return stale;
 }
 
-/** --prune: remove rows that are not part of the seed but sit on seed-owned fixtures. */
-async function prune(db: Db) {
-  const children: [table: string, seedIds: Set<string>][] = [
-    ["deliverables", new Set(SEED_DELIVERABLES.map((d) => d.id))],
-    ["campaign_creators", new Set(SEED_CAMPAIGN_CREATORS.map((cc) => cc.id))],
-  ];
-  for (const [table, seedIds] of children) {
-    const { data, error } = await db.from(table).select("id").in("campaign_id", DEMO_CAMPAIGN_ID_LIST);
-    if (error) throw new SeedError(`prune ${table}`, error);
-    const extra = ((data ?? []) as { id: string }[]).map((row) => row.id).filter((id) => !seedIds.has(id));
-    if (extra.length) {
-      const { error: deleteError } = await db.from(table).delete().in("id", extra);
-      if (deleteError) throw new SeedError(`prune ${table}`, deleteError);
-    }
-    log(`prune ${table}: removed ${extra.length} non-seed row(s) from the demo campaigns`);
+/**
+ * --prune: the ONE reset path — rpc('reset_demo') (v2, supabase/migrations/20261212140000_reset_demo_v2.sql).
+ * Runs right after the campaigns upsert so a non-seed row on a seeded (campaign, creator) pair is gone
+ * before campaign_creators are upserted. If the DB still runs v1 (returns void and wipes the demo
+ * campaigns' rows + sets them to draft), the seeded campaigns are re-upserted and the rest of the seed
+ * restores the children, so the end state is still the seed.
+ */
+async function resetDemo(db: Db) {
+  const { data, error } = await db.rpc("reset_demo");
+  if (error) throw new SeedError("rpc reset_demo", error, `apply supabase/migrations/${RESET_MIGRATION_FILE} in the Supabase SQL editor`);
+  if (data == null) {
+    warn(`reset_demo() returned nothing — the DB still runs v1. Apply supabase/migrations/${RESET_MIGRATION_FILE}. Re-upserting the seeded campaigns.`);
+    await upsert(db, "campaigns", SEED_CAMPAIGNS.map(toCampaignRow), "id");
+    return;
   }
+  log(`reset_demo(): ${JSON.stringify(data)}`);
+}
 
-  const seedPairs = new Set(SEED_OVERLAPS.map((o) => pairKey(o.a, o.b)));
-  const seedCreators = new Set(CREATOR_IDS);
-  const { data, error } = await db
-    .from("creator_overlaps")
-    .select("creator_a_id, creator_b_id")
-    .in("agency_id", AGENCY_ID_LIST)
-    .limit(5000);
-  if (error) throw new SeedError("prune creator_overlaps", error);
-  const stalePairs = ((data ?? []) as Pick<CreatorOverlapRow, "creator_a_id" | "creator_b_id">[]).filter(
-    (row) =>
-      seedCreators.has(row.creator_a_id) &&
-      seedCreators.has(row.creator_b_id) &&
-      !seedPairs.has(pairKey(row.creator_a_id, row.creator_b_id)),
+/** --prune --dry-run: read-only listing of what reset_demo() would delete / reset. */
+async function resetDemoPreview(db: Db) {
+  const seedCampaigns = new Map(SEED_CAMPAIGNS.map(toCampaignRow).map((r) => [r.id, r]));
+  const seedCc = new Map(SEED_CAMPAIGN_CREATORS.map(toCampaignCreatorRow).map((r) => [r.id, r]));
+  const createdAt = new Map(SEED_CAMPAIGNS.map((c) => [c.id, c.createdAt]));
+  const seedDeliv = new Map(
+    SEED_DELIVERABLES.map((d) => toDeliverableRow(d, createdAt.get(d.campaignId) ?? SEED_CAMPAIGNS[0].createdAt)).map((r) => [r.id, r]),
   );
-  for (const row of stalePairs) {
-    const { error: deleteError } = await db
-      .from("creator_overlaps")
-      .delete()
-      .match({ creator_a_id: row.creator_a_id, creator_b_id: row.creator_b_id });
-    if (deleteError) throw new SeedError("prune creator_overlaps", deleteError);
+  const read = async <T,>(table: string, columns: string, column: string, ids: string[]) => {
+    const { data, error } = await db.from(table).select(columns).in(column, ids);
+    if (error) throw new SeedError(`read ${table}`, error);
+    return (data ?? []) as T[];
+  };
+  type CRow = { id: string; pitch_slug: string | null; brand_name: string; status: string; created_at: string };
+  type CcRow = { id: string; campaign_id: string; creator_id: string; offer_status: string };
+  type DRow = { id: string; campaign_id: string; status: string; video_url: string; audit_json: unknown; brand_feedback: string | null };
+  const campaigns = await read<CRow>("campaigns", "id, pitch_slug, brand_name, status, created_at", "agency_id", AGENCY_ID_LIST);
+  const ccs = await read<CcRow>("campaign_creators", "id, campaign_id, creator_id, offer_status", "campaign_id", DEMO_CAMPAIGN_ID_LIST);
+  const delivs = await read<DRow>("deliverables", "id, campaign_id, status, video_url, audit_json, brand_feedback", "campaign_id", DEMO_CAMPAIGN_ID_LIST);
+  // jsonb comes back with Postgres' key order, so compare with keys sorted recursively.
+  const canon = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(canon)
+      : v && typeof v === "object"
+        ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon((v as Record<string, unknown>)[k])]))
+        : (v ?? null);
+  const same = (a: unknown, b: unknown) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+
+  const lines: string[] = [];
+  const delC = campaigns.filter((c) => !seedCampaigns.has(c.id));
+  lines.push(`would DELETE ${delC.length} non-seed campaign(s) of the demo agencies (and their rows):`);
+  delC.forEach((c) => lines.push(`    ${c.id}  ${c.pitch_slug ?? "-"}  "${c.brand_name}"  ${c.status}  created ${c.created_at}`));
+  const delCc = ccs.filter((r) => !seedCc.has(r.id));
+  lines.push(`would DELETE ${delCc.length} non-seed campaign_creators on the demo campaigns:`);
+  delCc.forEach((r) => lines.push(`    ${r.id}  campaign ${r.campaign_id.slice(-2)}  creator ${r.creator_id.slice(-2)}  ${r.offer_status}`));
+  const delD = delivs.filter((r) => !seedDeliv.has(r.id));
+  lines.push(`would DELETE ${delD.length} non-seed deliverables on the demo campaigns:`);
+  delD.forEach((r) => lines.push(`    ${r.id}  campaign ${r.campaign_id.slice(-2)}  ${r.status}  ${r.video_url}`));
+
+  lines.push("would RESET (seeded rows that differ from the seed, or are missing):");
+  let resets = 0;
+  for (const [id, seed] of seedCampaigns) {
+    const live = campaigns.find((c) => c.id === id);
+    if (!live) { resets++; lines.push(`    campaign ${seed.pitch_slug}: missing → re-insert`); }
+    else if (live.status !== seed.status) { resets++; lines.push(`    campaign ${seed.pitch_slug}: status ${live.status} → ${seed.status}`); }
   }
-  log(`prune creator_overlaps: removed ${stalePairs.length} stale seed pair(s)`);
+  for (const [id, seed] of seedCc) {
+    const live = ccs.find((r) => r.id === id);
+    if (!live) { resets++; lines.push(`    campaign_creator ${id.slice(-2)}: missing → re-insert`); }
+    else if (live.offer_status !== seed.offer_status) { resets++; lines.push(`    campaign_creator ${id.slice(-2)}: offer_status ${live.offer_status} → ${seed.offer_status}`); }
+  }
+  for (const [id, seed] of seedDeliv) {
+    const live = delivs.find((r) => r.id === id);
+    if (!live) { resets++; lines.push(`    deliverable ${id.slice(-2)}: missing → re-insert`); continue; }
+    const diffs = [
+      live.status !== seed.status && `status ${live.status} → ${seed.status}`,
+      !same(live.audit_json, seed.audit_json) && "audit_json",
+      !same(live.brand_feedback, seed.brand_feedback) && "brand_feedback",
+    ].filter(Boolean);
+    if (diffs.length) { resets++; lines.push(`    deliverable ${id.slice(-2)}: ${diffs.join(", ")}`); }
+  }
+  if (!resets) lines.push("    nothing — status / offer_status / audit_json / brand_feedback already match the seed");
+  lines.forEach((l) => console.log(`         ${l}`));
 }
 
 /* ================================================================== */
@@ -388,7 +436,7 @@ async function verify(db: Db, embedder: Embedder | null, embeddingsExpected: boo
     const ok = found === expected;
     console.log(`         ${ok ? "ok  " : "FAIL"} ${label.padEnd(28)} ${String(found).padStart(4)} / ${expected}${extra ? `   (+${extra} non-seed row(s))` : ""}`);
     if (!ok) problems.push(`${label}: found ${found}, expected ${expected}`);
-    if (extra) notes.push(`${label}: ${extra} non-seed row(s) on seed fixtures — \`npm run db:seed -- --prune\` removes them`);
+    if (extra) notes.push(`${label}: ${extra} non-seed row(s) on seed fixtures — \`npm run db:seed -- --prune\` (reset_demo) removes them`);
   }
   // Embeddings are only a hard requirement when this run was able to write them.
   const allEmbedded = embedded.length === SEED_CREATORS.length;
@@ -498,7 +546,8 @@ async function main() {
         "Usage: npm run db:seed [-- <flags>]   |   npm run db:seed:dry",
         "  --dry-run   validate the seed data and print the report; no network, no DB",
         "  --reembed   re-embed every creator, not only those without an embedding",
-        "  --prune     delete non-seed campaign_creators / deliverables of the two demo campaigns and stale seed overlap pairs",
+        "  --prune     call rpc('reset_demo'): delete non-seed campaigns / rows of the demo agencies, restore the seeded rows",
+        "  --prune --dry-run   read-only: list what reset_demo() would delete / reset (needs .env.local)",
       ].join("\n"),
     );
     return;
@@ -514,12 +563,28 @@ async function main() {
 
   const report = runInvariants(DATA);
   if (flags.dryRun) {
-    console.log("[seed] DRY RUN — no network, no DB writes");
+    console.log(`[seed] DRY RUN — no DB writes${flags.prune ? " (--prune: read-only DB reads for the reset_demo preview)" : ", no network"}`);
     report.print();
+    const migration = resetMigrationIsCurrent();
+    console.log(`         ${migration.ok ? "ok  " : "FAIL"} ${RESET_MIGRATION_FILE} matches the seed data${migration.reason ? ` — ${migration.reason}` : ""}`);
     console.log("");
     log(summarize(report));
     log(`env (.env.local): ${envStatus()}`);
-    process.exit(report.ok ? 0 : 1);
+    let ok = report.ok && migration.ok;
+    if (flags.prune) {
+      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (!url || !key) {
+        warn("--prune --dry-run needs NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY to read the live DB (read-only)");
+        ok = false;
+      } else {
+        const { createClient } = await import("@supabase/supabase-js");
+        const db: Db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+        log("reset_demo() preview (read-only, nothing is written):");
+        await resetDemoPreview(db);
+      }
+    }
+    process.exit(ok ? 0 : 1);
   }
   if (!report.ok) {
     console.error(`[seed] ${summarize(report)}`);
@@ -550,7 +615,7 @@ async function main() {
   await upsert(db, "creators", SEED_CREATORS.map(toCreatorRow), "id");
   await upsert(db, "creator_overlaps", SEED_OVERLAPS.map(toOverlapRow), "creator_a_id,creator_b_id");
   await upsert(db, "campaigns", SEED_CAMPAIGNS.map(toCampaignRow), "id");
-  if (flags.prune) await prune(db);
+  if (flags.prune) await resetDemo(db);
   await upsert(
     db,
     "campaign_creators",

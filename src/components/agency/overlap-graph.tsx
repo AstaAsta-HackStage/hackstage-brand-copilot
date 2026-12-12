@@ -31,7 +31,7 @@ function CreatorCard({ data }: NodeProps<CreatorNode>) {
   return (
     <div
       className={cn(
-        "relative flex w-[196px] items-center gap-2.5 rounded-xl border bg-white px-3 py-2 transition-all duration-300",
+        "relative flex w-[212px] items-center gap-2.5 rounded-xl border bg-white px-3 py-2 transition-all duration-300",
         data.active ? "border-brand shadow-[0_6px_16px_-6px_rgba(43,38,32,0.25)]" : "border-[#E4E4E7] opacity-45",
       )}
     >
@@ -47,7 +47,7 @@ function CreatorCard({ data }: NodeProps<CreatorNode>) {
       <span className="flex min-w-0 flex-col">
         <span className={cn(display, "truncate text-[13px] font-medium")}>{data.label}</span>
         <span className="truncate font-mono text-[10px] tabular-nums text-[#71717A]">
-          {NICHE_LABEL[data.niche as keyof typeof NICHE_LABEL]} · {formatCompact(data.followers)} urmăritori
+          {NICHE_LABEL[data.niche as keyof typeof NICHE_LABEL]} · {formatCompact(data.followers)}
         </span>
       </span>
       <CentreHandles />
@@ -78,7 +78,7 @@ export function OverlapGraph({ graph, brandName, activeIds }: { graph: OverlapGr
       return {
         id: n.id,
         type: "creator",
-        position: { x: RADIUS_X * Math.cos(angle) - 98, y: RADIUS_Y * Math.sin(angle) - 24 },
+        position: { x: RADIUS_X * Math.cos(angle) - 106, y: RADIUS_Y * Math.sin(angle) - 24 },
         data: { label: n.label, niche: n.niche, followers: n.followers, rateEur: n.rateEur, active: active.has(n.id) },
       };
     });
