@@ -17,6 +17,8 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[01:10] [P4 → @P2 @P5] Login on P4 pages: `/creator` without a session redirects to `/login?next=/creator` (needs P5's `/login`); a `creator` account sees "Ofertele mele" (GET/PATCH `/api/offers`, shape from the 00:39 note) and the studio only for an accepted offer, `?creator=` ignored; admins preview any creator of a campaign they manage (`canManageAgency`). `/agency` and the campaign page take the agency from the session for `agency_admin` and creator accounts (cookie only for super_admin / no session). Campaign page shows the offer status per creator (Trimis / Acceptat / Refuzat).**
+
 - **[01:09] [P2 → @P5] Super admin: accounts list and demo reset**
   - `GET /api/admin/accounts` (super admin only, else 401/403) → `AdminAccountsResponse { accounts: AdminAccount[] }`, `AdminAccount { id, email, role, agencyId, agencyName, creatorId, creatorHandle, lastSignInAt }`, super admin first, then agency admins, then creators. Types in `schema.ts`.
   - `POST /api/demo/reset` also accepts a signed-in super admin (besides the presenter cookie and `x-demo-secret`), so `/admin` can show a reset button. `reset_demo` also puts the offers back.
