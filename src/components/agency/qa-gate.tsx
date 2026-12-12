@@ -195,7 +195,7 @@ export function QaGate({
 
   const decide = (id: string) => async (status: DeliverableStatus) => {
     const ok = await onSetStatus(id, status);
-    setNotice(ok ? null : "Salvat doar în acest ecran: API-ul de livrabile nu răspunde încă.");
+    setNotice(ok ? null : "Nu am putut salva decizia (clipul s-a schimbat între timp sau serverul nu răspunde). Reîncarcă și încearcă din nou.");
   };
 
   const section = (title: string, list: DeliverableItem[], empty: string) => (

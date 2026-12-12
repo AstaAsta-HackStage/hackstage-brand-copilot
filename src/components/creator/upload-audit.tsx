@@ -184,13 +184,15 @@ export function UploadAudit({
     const v = videoRef.current;
     setActiveMarker(i);
     if (!v) return;
+    v.scrollIntoView({ behavior: "smooth", block: "start" });
     v.currentTime = sec;
     void v.play().catch(() => {});
   };
 
-  const timelineLength = Math.max(duration, ...(audit?.markers.map((m) => m.timestampSec + 1) ?? [1]));
+  const markers = audit ? [...audit.markers].sort((a, b) => a.timestampSec - b.timestampSec) : [];
+  const timelineLength = Math.max(duration, ...markers.map((m) => m.timestampSec + 1), 1);
   const busy = phase === "uploading" || phase === "auditing" || phase === "sending";
-  const issues = audit?.markers.filter((m) => m.severity !== "pass").length ?? 0;
+  const issues = markers.filter((m) => m.severity !== "pass").length;
 
   return (
     <div className="flex flex-col gap-4 pb-28">
@@ -203,6 +205,7 @@ export function UploadAudit({
               De refăcut la{" "}
               {previous.audit.markers
                 .filter((m) => m.severity === "fail")
+                .sort((a, b) => a.timestampSec - b.timestampSec)
                 .map((m) => mmss(m.timestampSec))
                 .join(", ")}
             </span>
@@ -211,15 +214,20 @@ export function UploadAudit({
       )}
 
       {localUrl ? (
-        <div className="relative mx-auto aspect-[9/16] w-full max-w-[300px] overflow-hidden rounded-xl bg-[#09090B]">
+        <div
+          className={cn(
+            "relative mx-auto aspect-[9/16] w-full scroll-mt-32 overflow-hidden rounded-xl bg-[#09090B]",
+            audit ? "max-w-[240px]" : "max-w-[300px]",
+          )}
+        >
           <video
             ref={videoRef}
+            className="size-full scroll-mt-32 object-contain"
             src={localUrl}
             controls
             playsInline
             preload="metadata"
             onLoadedMetadata={(e) => Number.isFinite(e.currentTarget.duration) && setDuration(e.currentTarget.duration)}
-            className="size-full object-contain"
           />
           {(phase === "uploading" || phase === "auditing") && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/55 px-6 text-center text-white">
@@ -248,7 +256,7 @@ export function UploadAudit({
 
           <div className="relative h-10" role="group" aria-label="Timeline audit">
             <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[#E4E4E7]" />
-            {audit.markers.map((m, i) => (
+            {markers.map((m, i) => (
               <button
                 key={`${m.timestampSec}-${i}`}
                 type="button"
@@ -263,7 +271,7 @@ export function UploadAudit({
           </div>
 
           <ul className="flex flex-col gap-2">
-            {audit.markers.map((m, i) => (
+            {markers.map((m, i) => (
               <li key={`${m.label}-${i}`}>
                 <button
                   type="button"
