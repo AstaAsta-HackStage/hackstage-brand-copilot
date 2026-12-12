@@ -44,10 +44,11 @@ Workflow: branch `feat/pN-<topic>` → PR către `main`; P1 face merge la 2 ore.
 | `@xyflow/react` | graful de suprapunere a audienței |
 | `recharts` | grafice buget / reach |
 | `gsap`, `@gsap/react` | animații pitch microsite |
+| `three`, `@react-three/fiber`, `@react-three/drei` | sferele 3D de audiență (hero Agenție / pitch) |
 | `nuqs` | stare în URL (`?budget=`) |
 | `qrcode.react` | cod QR live |
 
-Fonturi (licență OFL, `next/font/google`): Cormorant Garamond, Space Grotesk, Inter, Space Mono.
+Fonturi (licență OFL, `next/font/google`): Manrope, IBM Plex Mono (DESIGN.md v2 · Studio Noir); pitch-ul folosește încă Cormorant Garamond, Space Grotesk, Inter, Space Mono până migrează.
 
 ## Modele și tool-uri AI folosite (Art. 5.2 / 9.2)
 | Tool / model | Folosire în produs |
