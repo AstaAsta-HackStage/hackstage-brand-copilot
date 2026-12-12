@@ -5,17 +5,17 @@
  */
 import { ArrowLeft, ExternalLink, Loader2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
-import { useMemo, useState } from "react";
-import { computeCreatorUniqueReach, getCreator } from "@/lib/mock-data";
+import { useEffect, useMemo, useState } from "react";
 import { cn, formatCompact, formatEur } from "@/lib/utils";
-import type { CampaignDetail, CampaignStatus } from "@/types/schema";
+import type { CampaignDetail, CampaignStatus, MatchResponse, OverlapGraphData } from "@/types/schema";
 import { KpiStrip } from "./kpi-strip";
 import { NICHE_LABEL, STATUS_LABEL, STATUS_TONE, card, display, eyebrow, initials, withAgency } from "./labels";
 import { OverlapGraph } from "./overlap-graph";
 import { QaGate } from "./qa-gate";
 import { RiskCard } from "./risk-card";
-import { simulateMix } from "./simulate-mix";
+import { graphCreatorReach, simulateMix } from "./simulate-mix";
 import { useQaDeliverables } from "./use-qa-deliverables";
 
 const TABS = ["deal", "qa"] as const;
@@ -31,6 +31,70 @@ async function sendToBrand(id: string): Promise<CampaignStatus> {
   return "sent_to_brand";
 }
 
+/** One /api/match per campaign per page load (React dev double-runs effects; each run costs ~25 s of Gemini). */
+const matchRequests = new Map<string, Promise<MatchResponse>>();
+
+function requestMatch(campaign: CampaignDetail): Promise<MatchResponse> {
+  let p = matchRequests.get(campaign.id);
+  if (!p) {
+    p = fetch("/api/match", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        agencyId: campaign.agencyId,
+        campaignId: campaign.id,
+        brief: campaign.brief,
+        budgetEur: campaign.budgetEur,
+        maxCreators: 4,
+        persist: true,
+      }),
+    }).then(async (res) => {
+      if (!res.ok) throw new Error(`match ${res.status}`);
+      return (await res.json()) as MatchResponse;
+    });
+    p.catch(() => matchRequests.delete(campaign.id)); // allow "Reîncearcă" after a failure
+    matchRequests.set(campaign.id, p);
+  }
+  return p;
+}
+
+/** A fresh draft from /api/brief has no graph yet: run P3's optimizer once and persist it (creators + concepts). */
+function useAutoMatch(campaign: CampaignDetail) {
+  const router = useRouter();
+  const needed = !campaign.matchSummary && Boolean(campaign.brief);
+  const [graph, setGraph] = useState<OverlapGraphData | null>(campaign.matchSummary);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!needed || !campaign.brief) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await requestMatch(campaign);
+        if (cancelled) return;
+        setGraph(data.graph);
+        router.refresh(); // reload creators + concepts the route just saved
+      } catch {
+        if (!cancelled) setError("Nu am putut calcula mixul de creatori. Încearcă din nou.");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- campaign is a server prop; id identifies it
+  }, [needed, attempt, campaign.id, router]);
+
+  return {
+    graph: campaign.matchSummary ?? graph,
+    error,
+    retry: () => {
+      setError(null);
+      setAttempt((a) => a + 1);
+    },
+  };
+}
+
 export function CampaignWorkspace({ campaign, agencySlug }: { campaign: CampaignDetail; agencySlug?: string }) {
   const [tab, setTab] = useQueryState("tab", parseAsStringLiteral(TABS).withDefault("deal"));
   const [view, setView] = useState<View>("optimized");
@@ -39,10 +103,11 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
 
-  const graph = campaign.matchSummary;
+  const match = useAutoMatch(campaign);
+  const graph = match.graph;
   const mix = useMemo(() => (graph ? simulateMix(graph, campaign.budgetEur, budget) : null), [graph, campaign.budgetEur, budget]);
   const shownIds = view === "naive" ? (graph?.naiveMix.creatorIds ?? []) : (mix?.creatorIds ?? []);
-  const qa = useQaDeliverables(campaign.id, campaign.deliverables);
+  const qa = useQaDeliverables(campaign.id, campaign.deliverables, (c) => setStatus(c.status));
   const toReview = qa.items.filter((d) => d.status === "uploaded" || d.status === "ai_checked").length;
 
   const minBudget = Math.max(1_000, Math.round((campaign.budgetEur * 0.3) / 500) * 500);
@@ -97,13 +162,53 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
         <QaGate items={qa.items} creators={campaign.creators} live={qa.live} freshIds={qa.freshIds} onSetStatus={qa.setStatus} />
       ) : !graph || !mix ? (
         <section className={cn(card, "flex items-center gap-3 p-8 text-sm text-[#52525B]")}>
-          <Loader2 className="size-4 animate-spin text-brand" /> Calculăm mixul de creatori…
+          {!campaign.brief ? (
+            "Campania nu are încă un brief."
+          ) : match.error ? (
+            <>
+              <span className="text-[#DC2626]">{match.error}</span>
+              <button type="button" onClick={match.retry} className="text-brand hover:underline">
+                Reîncearcă
+              </button>
+            </>
+          ) : (
+            <>
+              <Loader2 className="size-4 animate-spin text-brand" /> Calculăm mixul de creatori fără audiență dublată… (~30 s)
+            </>
+          )}
         </section>
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[62fr_38fr]">
           {/* ---------- Left: KPI + graph + budget ---------- */}
           <section className={cn(card, "flex flex-col gap-4 p-5")}>
             <KpiStrip mix={mix} naive={graph.naiveMix} />
+            {/* Budget simulator sits right under the KPIs it drives, so it stays above the fold at 1440×900 */}
+            <div className="flex items-center gap-4 rounded-lg bg-[#FAFAF9] px-3 py-2">
+              <label htmlFor="budget" className={cn(eyebrow, "shrink-0")}>
+                Simulare buget live
+              </label>
+              <span className="w-16 shrink-0 text-right font-mono text-[11px] tabular-nums text-[#9BA3B4]">{formatEur(minBudget)}</span>
+              <input
+                id="budget"
+                type="range"
+                min={minBudget}
+                max={maxBudget}
+                step={500}
+                value={budget}
+                onChange={(e) => {
+                  setBudget(Number(e.target.value));
+                  setView("optimized");
+                }}
+                className="h-8 min-w-0 flex-1 accent-[var(--brand)]"
+              />
+              <span className="w-16 shrink-0 font-mono text-[11px] tabular-nums text-[#9BA3B4]">{formatEur(maxBudget)}</span>
+              <span className="w-24 shrink-0 text-right font-mono text-sm font-medium tabular-nums">{formatEur(budget)}</span>
+              {budget !== campaign.budgetEur && (
+                <button type="button" onClick={() => setBudget(campaign.budgetEur)} className="shrink-0 text-xs text-brand hover:underline">
+                  resetează
+                </button>
+              )}
+            </div>
 
             <div className="flex items-center justify-between">
               <p className={eyebrow}>Suprapunere audiență între creatori</p>
@@ -124,38 +229,6 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
 
             <OverlapGraph graph={graph} brandName={campaign.brandName} activeIds={shownIds} />
 
-            <div className="flex flex-col gap-2 border-t border-[#E4E4E7] pt-4">
-              <div className="flex items-baseline justify-between">
-                <label htmlFor="budget" className={eyebrow}>
-                  Simulare buget live
-                </label>
-                <span className="font-mono text-sm tabular-nums">
-                  {formatEur(budget)}
-                  {budget !== campaign.budgetEur && (
-                    <button type="button" onClick={() => setBudget(campaign.budgetEur)} className="ml-3 text-xs text-brand hover:underline">
-                      resetează la {formatEur(campaign.budgetEur)}
-                    </button>
-                  )}
-                </span>
-              </div>
-              <input
-                id="budget"
-                type="range"
-                min={minBudget}
-                max={maxBudget}
-                step={500}
-                value={budget}
-                onChange={(e) => {
-                  setBudget(Number(e.target.value));
-                  setView("optimized");
-                }}
-                className="w-full accent-[var(--brand)]"
-              />
-              <div className="flex justify-between font-mono text-[11px] tabular-nums text-[#9BA3B4]">
-                <span>{formatEur(minBudget)}</span>
-                <span>{formatEur(maxBudget)}</span>
-              </div>
-            </div>
           </section>
 
           {/* ---------- Right: risk + creators + CTA ---------- */}
@@ -171,21 +244,21 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
               </div>
               <ul className="flex flex-col divide-y divide-[#F4F4F5]">
                 {mix.creatorIds.map((id) => {
-                  const c = getCreator(id);
+                  const c = graph.nodes.find((n) => n.id === id);
                   if (!c) return null;
                   return (
                     <li key={id} className="flex items-center gap-3 py-2.5">
                       <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[11px] font-semibold text-brand">
-                        {initials(c.handle)}
+                        {initials(c.label)}
                       </span>
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className={cn(display, "truncate text-sm font-medium")}>{c.handle}</span>
+                        <span className={cn(display, "truncate text-sm font-medium")}>{c.label}</span>
                         <span className="text-xs text-[#71717A]">{NICHE_LABEL[c.niche]}</span>
                       </span>
                       <span className="flex flex-col items-end">
                         <span className="font-mono text-sm tabular-nums">{formatEur(c.rateEur)}</span>
                         <span className="font-mono text-[11px] tabular-nums text-[#71717A]">
-                          {formatCompact(computeCreatorUniqueReach(id, mix.creatorIds))} unici
+                          {formatCompact(graphCreatorReach(graph, id, mix.creatorIds))} unici
                         </span>
                       </span>
                     </li>
@@ -195,7 +268,9 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
               </ul>
             </section>
 
-            {status === "draft" ? (
+            {/* Sticky so the single CTA stays on screen on 800px-tall laptops */}
+            <div className="sticky bottom-4 z-10 rounded-xl bg-[#F8F7F4] shadow-[0_-12px_16px_-8px_#F8F7F4]">
+              {status === "draft" ? (
               <div className="flex flex-col gap-2">
                 <button
                   type="button"
@@ -219,6 +294,7 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
                 </Link>
               )
             )}
+            </div>
           </aside>
         </div>
       )}
