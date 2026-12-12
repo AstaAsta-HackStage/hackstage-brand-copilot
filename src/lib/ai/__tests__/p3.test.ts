@@ -17,7 +17,10 @@ import {
   VOICEOVER_LANGUAGE_CODE,
   VOICEOVER_MODEL_ID,
   VOICEOVER_OUTPUT_FORMAT,
+  VOICE_GENDER_BY_KEY,
   buildVoiceoverStoragePath,
+  getVoiceFallbackChain,
+  inferRomanianGender,
   resolvePresetVoiceId,
   resolveVoiceForCreator,
   truncateVoiceoverText,
@@ -27,6 +30,7 @@ import {
   getConceptsModelChain,
   getSupabaseWriteClient,
 } from "../client";
+import { buildConceptImagePrompt } from "../concept-image";
 import {
   HUMANIZED_CONCEPT_SCRIPTS,
   cleanSpokenRomanian,
@@ -37,11 +41,13 @@ import {
   CALIBRATED_AUDIT_CLIP_B,
   getFallbackAudit,
 } from "../fallback";
-import { allowLiveAiCall } from "../schemas";
+import { MatchRouteInputSchema, allowLiveAiCall } from "../schemas";
 import { POST as auditVideoPost } from "../../../app/api/audit-video/route";
+import { POST as conceptImagePost } from "../../../app/api/concept-image/route";
 import { POST as voiceoverPost } from "../../../app/api/voiceover/route";
 import {
   MOCK_BRIEF_VOLTZ,
+  MOCK_CAMPAIGN_IDS,
   MOCK_CONCEPTS_VOLTZ,
   MOCK_CREATOR_IDS,
 } from "../../mock-data";
@@ -91,21 +97,14 @@ function findCommentLines(source: string): number[] {
 
 async function runTests() {
   {
-    assert.deepEqual(getAuditModelChain(), [
-      "gemini-4-hydrogen",
-      "gemini-3.5-flash-lite",
-    ]);
-    assert.deepEqual(getConceptsModelChain(), [
-      "gemini-4-hydrogen",
-      "gemini-3.5-flash-lite",
-    ]);
+    assert.deepEqual(getAuditModelChain(), ["gemini-4-hydrogen"]);
+    assert.deepEqual(getConceptsModelChain(), ["gemini-4-hydrogen"]);
 
     const prevOverride = process.env.GEMINI_AUDIT_MODEL;
     process.env.GEMINI_AUDIT_MODEL = "gemini-3.8-flash";
     assert.deepEqual(getAuditModelChain(), [
       "gemini-3.8-flash",
       "gemini-4-hydrogen",
-      "gemini-3.5-flash-lite",
     ]);
     if (prevOverride === undefined) {
       delete process.env.GEMINI_AUDIT_MODEL;
@@ -403,7 +402,7 @@ async function runTests() {
     );
     assert.equal(deduped.startsWith("Pot face un beat doar din sunetul unei doze? Hai să auzim Volț Zero, unu contra patru."), true);
 
-    for (let i = 1; i <= 15; i++) {
+    for (let i = 1; i <= 19; i++) {
       const key = `concept-${i}`;
       const script = HUMANIZED_CONCEPT_SCRIPTS[key];
       assert.ok(script && script.length >= 120, `Missing humanized script for ${key}`);
@@ -433,15 +432,51 @@ async function runTests() {
     assert.equal(creatorVoices.size, 4);
 
     const presetSet = new Set<string>(Object.values(PRESET_VOICES));
-    const seededExtraVoices = new Set<string>();
-    for (let i = 13; i <= 40; i++) {
+    const femalePresetSet = new Set<string>(
+      Object.entries(VOICE_GENDER_BY_KEY)
+        .filter(([, g]) => g === "female")
+        .map(([k]) => PRESET_VOICES[k as keyof typeof PRESET_VOICES]),
+    );
+    const malePresetSet = new Set<string>(
+      Object.entries(VOICE_GENDER_BY_KEY)
+        .filter(([, g]) => g === "male")
+        .map(([k]) => PRESET_VOICES[k as keyof typeof PRESET_VOICES]),
+    );
+    const expectedFemaleIds = new Set([
+      1, 3, 6, 7, 9, 10, 14, 15, 19, 21, 24, 27, 28, 30, 32, 33, 34, 35, 38, 40,
+    ]);
+    for (let i = 1; i <= 40; i++) {
       const id = `c0000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
       const voice = resolveVoiceForCreator({ creatorId: id });
       assert.ok(presetSet.has(voice));
       assert.equal(voice, resolveVoiceForCreator({ creatorId: id }));
-      seededExtraVoices.add(voice);
+      const isFemale = expectedFemaleIds.has(i);
+      const allowedSet = isFemale ? femalePresetSet : malePresetSet;
+      assert.ok(
+        allowedSet.has(voice),
+        `Creator #${i} (${isFemale ? "female" : "male"}) received wrong gender voice ${voice}`,
+      );
+      const chain = getVoiceFallbackChain(voice, isFemale ? "female" : "male");
+      for (const fallbackId of chain) {
+        assert.ok(allowedSet.has(fallbackId));
+      }
     }
-    assert.ok(seededExtraVoices.size >= 4);
+
+    assert.equal(inferRomanianGender("Mara Constantinescu"), "female");
+    assert.equal(inferRomanianGender("Luca Pavel"), "male");
+    assert.equal(inferRomanianGender("Mihnea Oprea"), "male");
+    assert.equal(inferRomanianGender("Toma Gheorghiu"), "male");
+    assert.equal(inferRomanianGender("Horia Stanciu"), "male");
+    assert.equal(inferRomanianGender("Iris Bejan"), "female");
+
+    assert.equal(
+      MatchRouteInputSchema.safeParse({
+        agencyId: "wave-talent-lab",
+        brief: MOCK_BRIEF_VOLTZ,
+        budgetEur: 0,
+      }).success,
+      true,
+    );
 
     const badVoiceRes = await voiceoverPost(
       new Request("http://localhost:3000/api/voiceover", {
@@ -509,7 +544,174 @@ async function runTests() {
     assert.equal(headRes.ok, true);
     assert.ok((headRes.headers.get("content-type") ?? "").toLowerCase().includes("audio/mpeg"));
     assert.ok((headRes.headers.get("accept-ranges") ?? "").toLowerCase().includes("bytes"));
-    console.log("[PASS] cache.ts & POST /api/voiceover tests (including live Storage cache hit & iOS Range headers)");
+
+    const nonSeedVoiceRes = await voiceoverPost(
+      new Request("http://localhost:3000/api/voiceover", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-demo-safe": "1",
+        },
+        body: JSON.stringify({
+          conceptId: "ai-fresh-brand-1",
+          creatorId: MOCK_CREATOR_IDS.maraBeats,
+          text: "Text nou de campanie care nu trebuie sa foloseasca audio de la alt brand.",
+        }),
+      }),
+    );
+    assert.equal(nonSeedVoiceRes.status, 200);
+    const nonSeedVoiceJson = (await nonSeedVoiceRes.json()) as {
+      audioUrl: string;
+      cached: boolean;
+      meta: { source: string };
+    };
+    assert.equal(nonSeedVoiceJson.audioUrl, "");
+    assert.equal(nonSeedVoiceJson.cached, false);
+    assert.equal(nonSeedVoiceJson.meta.source, "cache");
+
+    const imgPrompt = buildConceptImagePrompt({
+      brief: MOCK_BRIEF_VOLTZ,
+      conceptId: MOCK_CONCEPTS_VOLTZ[0].id,
+      concept: MOCK_CONCEPTS_VOLTZ[0],
+      creator: {
+        id: MOCK_CREATOR_IDS.maraBeats,
+        fullName: "Mara Constantinescu",
+        niche: "music",
+      },
+    });
+    assert.ok(imgPrompt.includes("VOLTZ Zero"));
+    assert.ok(imgPrompt.includes("Spoken voiceover script to visualize:"));
+    assert.ok(imgPrompt.includes("studio"));
+    assert.ok(imgPrompt.includes("ZERO text anywhere"));
+    assert.ok(imgPrompt.includes("FICTIONAL"));
+    assert.ok(imgPrompt.includes("RedPeak"));
+
+    const customSpeechPrompt = buildConceptImagePrompt({
+      brandName: "BrandNou",
+      speechText: "Alergăm pe pistă la apus cu trotineta electrică.",
+      concept: { title: "Apus pe pistă" },
+    });
+    assert.ok(customSpeechPrompt.includes("BrandNou"));
+    assert.ok(customSpeechPrompt.includes("Alergăm pe pistă la apus"));
+
+    const badImgRes = await conceptImagePost(
+      new Request("http://localhost:3000/api/concept-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conceptId: "" }),
+      }),
+    );
+    assert.equal(badImgRes.status, 400);
+
+    const nonSeedImgRes = await conceptImagePost(
+      new Request("http://localhost:3000/api/concept-image", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-demo-safe": "1",
+        },
+        body: JSON.stringify({
+          campaignId: "00000000-0000-4000-8000-000000000099",
+          creatorId: MOCK_CREATOR_IDS.maraBeats,
+          conceptId: "ai-fresh-brand-1",
+          brandName: "BrandNou",
+          title: "Concept nou",
+          hook: "Hook nou",
+          action: "Actiune noua",
+          niche: "music",
+        }),
+      }),
+    );
+    assert.equal(nonSeedImgRes.status, 200);
+    const nonSeedImgJson = (await nonSeedImgRes.json()) as {
+      imageUrl: string;
+      cached: boolean;
+      meta: { source: string };
+    };
+    assert.equal(nonSeedImgJson.imageUrl, "");
+    assert.equal(nonSeedImgJson.cached, false);
+    assert.equal(nonSeedImgJson.meta.source, "cache");
+
+    const p5FlatVoltzRes = await conceptImagePost(
+      new Request("http://localhost:3000/api/concept-image", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-demo-safe": "1",
+        },
+        body: JSON.stringify({
+          conceptId: "concept-1",
+          campaignId: MOCK_CAMPAIGN_IDS.voltz,
+          creatorId: MOCK_CREATOR_IDS.maraBeats,
+          brandName: "VOLTZ Zero",
+          title: MOCK_CONCEPTS_VOLTZ[0].title,
+          hook: MOCK_CONCEPTS_VOLTZ[0].hook0to3s,
+          action: MOCK_CONCEPTS_VOLTZ[0].scriptBeats[0].action,
+          niche: "music",
+        }),
+      }),
+    );
+    assert.equal(p5FlatVoltzRes.status, 200);
+    const p5FlatVoltzJson = (await p5FlatVoltzRes.json()) as {
+      imageUrl: string;
+      cached: boolean;
+      meta: { source: string };
+    };
+    assert.equal(p5FlatVoltzJson.cached, true);
+    assert.ok(p5FlatVoltzJson.imageUrl.includes(`/concept-images/${MOCK_CAMPAIGN_IDS.voltz}/concept-1-`));
+
+    const crossBrandSeedImgRes = await conceptImagePost(
+      new Request("http://localhost:3000/api/concept-image", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-demo-safe": "1",
+        },
+        body: JSON.stringify({
+          campaignId: MOCK_CAMPAIGN_IDS.lumina,
+          conceptId: "concept-1",
+        }),
+      }),
+    );
+    assert.equal(crossBrandSeedImgRes.status, 200);
+    const crossBrandSeedImgJson = (await crossBrandSeedImgRes.json()) as {
+      imageUrl: string;
+    };
+    assert.equal(crossBrandSeedImgJson.imageUrl, "");
+
+    const seedImgRes = await conceptImagePost(
+      new Request("http://localhost:3000/api/concept-image", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-demo-safe": "1",
+        },
+        body: JSON.stringify({
+          campaignId: MOCK_CAMPAIGN_IDS.voltz,
+          creatorId: MOCK_CREATOR_IDS.maraBeats,
+          conceptId: "concept-1",
+        }),
+      }),
+    );
+    assert.equal(seedImgRes.status, 200);
+    const seedImgJson = (await seedImgRes.json()) as {
+      imageUrl: string;
+      cached: boolean;
+      aiLabel: string;
+      meta: { source: string };
+    };
+    assert.equal(seedImgJson.aiLabel, AI_LABEL);
+    assert.equal(seedImgJson.cached, true);
+    assert.equal(seedImgJson.meta.source, "cache");
+    assert.ok(seedImgJson.imageUrl.includes(`/concept-images/${MOCK_CAMPAIGN_IDS.voltz}/concept-1-`));
+
+    const headImgRes = await fetch(seedImgJson.imageUrl, {
+      method: "HEAD",
+      signal: AbortSignal.timeout(5_000),
+    });
+    assert.equal(headImgRes.ok, true);
+    assert.ok((headImgRes.headers.get("content-type") ?? "").toLowerCase().startsWith("image/"));
+    console.log("[PASS] cache.ts, voiceover & concept-image tests (gender accuracy + anti-cross-brand + live Storage cache hits)");
   }
 
   {
@@ -519,6 +721,7 @@ async function runTests() {
       path.join(root, "src", "app", "api", "match", "route.ts"),
       path.join(root, "src", "app", "api", "audit-video", "route.ts"),
       path.join(root, "src", "app", "api", "voiceover", "route.ts"),
+      path.join(root, "src", "app", "api", "concept-image", "route.ts"),
     ];
     for (const filePath of targets) {
       const content = await readFile(filePath, "utf8");

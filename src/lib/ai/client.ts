@@ -39,7 +39,6 @@ export function getAuditModelChain(): string[] {
   return dedupeModels([
     process.env.GEMINI_AUDIT_MODEL,
     "gemini-4-hydrogen",
-    "gemini-3.5-flash-lite",
   ]);
 }
 
@@ -47,8 +46,11 @@ export function getConceptsModelChain(): string[] {
   return dedupeModels([
     process.env.GEMINI_CONCEPTS_MODEL,
     "gemini-4-hydrogen",
-    "gemini-3.5-flash-lite",
   ]);
+}
+
+export function getConceptImageModel(): string {
+  return process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-3.1-flash-image";
 }
 
 export function getGeminiClient(): GoogleGenAI | null {
@@ -60,7 +62,7 @@ export function getGeminiClient(): GoogleGenAI | null {
   cachedGeminiKey = apiKey;
   cachedGemini = new GoogleGenAI({
     apiKey,
-    httpOptions: { timeout: 30_000 },
+    httpOptions: { timeout: 50_000 },
   });
   return cachedGemini;
 }
