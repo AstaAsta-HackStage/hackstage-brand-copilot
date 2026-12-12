@@ -1,0 +1,56 @@
+# AGENTS.md — HackStage AI (03 Brand Partnerships · Varianta A)
+
+## Product Goal: White-label B2B SaaS (Agency, Mobile-First Creator, Brand Client)
+1. Native PDF/URL brief ingestion + Exa AI Brand Reputation Risk check.
+2. Semantic matchmaking (Supabase pgvector, agency_id tenant) + mathematical Unique Reach optimizer (@xyflow/react).
+3. Multimodal MP4 Video Pre-Check (@google/genai) for ANPC #ad, competitors in frame, and brief compliance.
+4. Interactive Brand Pitch Microsite (GSAP, nuqs, Recharts, ElevenLabs preview) + Verified Delivery Room.
+
+## Hard Rules
+- Strictly follow @DESIGN.md. No generic purple gradients, no box-in-box cards, max 1 primary CTA/screen, no 14-link sidebar.
+- Contract first: all types live in src/types/schema.ts; UI builds immediately against src/lib/mock-data.ts.
+- Folder ownership (Varianta A): P1(supabase,types,mock-data,shell) | P2(api/creators,campaigns,deliverables,brief,realtime) | P3(api/match,audit-video,voiceover,lib/ai) | P4((agency),(creator)) | P5(pitch,(brand)) | P6(DESIGN.md,assets,demo-samples,README).
+- Art. 5.2 & Art. 9: Fictive creators only (GDPR Art. 9.5); server-only API keys; "AI-Assisted (EU AI Act)" badge (Art. 9.2); list all OSS & AI tools in README.md.
+
+## Folder map (who writes where)
+| Owner | Paths |
+|---|---|
+| P1 | `supabase/`, `src/types/`, `src/lib/supabase/`, `src/lib/mock-data.ts`, `src/lib/{routes,demo,utils}.ts`, `src/components/shell/`, `src/app/{layout.tsx,page.tsx,globals.css}`, `src/app/api/demo/`, `next.config.ts`, `package.json`, `public/manifest.json`, `public/icons/` |
+| P2 | `src/app/api/{creators,campaigns,deliverables,brief}/`, `src/lib/realtime.ts` |
+| P3 | `src/app/api/{match,audit-video,voiceover}/`, `src/lib/ai/` |
+| P4 | `src/app/(agency)/agency/`, `src/app/(creator)/creator/`, `src/components/{agency,creator}/` |
+| P5 | `src/app/pitch/[slug]/`, `src/app/(brand)/brand/`, `src/components/{pitch,brand}/` |
+| P6 | `DESIGN.md`, `README.md`, `docs/`, `public/assets/`, `public/demo-samples/` |
+| shared | `src/components/ui/` (shadcn — add components, don't rewrite others') |
+
+## Shared conventions
+- Routes: `/agency`, `/creator`, `/brand`, `/pitch/[slug]` (see `src/lib/routes.ts`). Query params `?agency=<slug>&campaign=<uuid>` survive the Role Switcher.
+- Tenant: every DB query is scoped by `agency_id` (`resolveAgencyId()` in `src/lib/supabase/tenant.ts`).
+- Supabase clients: `server.ts` (request cookies), `admin.ts` (service role, server only), `client.ts` (browser/Realtime).
+- Demo Safe Mode: cookie `hs_demo_safe=1` → AI routes return cached results (`meta.source = "cache"`). Use `isDemoSafe(req)` from `src/lib/demo.ts`.
+- Video uploads (≤30 MB) go **browser → Supabase Storage directly** (Vercel route bodies cap at ~4.5 MB); then POST the URL to `/api/deliverables`.
+- Theme tokens: use `bg-brand`/`text-brand` for the agency color; never hard-code hex.
+- Package installs: ask P1 (package.json/lockfile owner) to avoid lockfile conflicts.
+- Need a contract change? Ask P1 — `schema.ts` is frozen after 10:45.
+
+## Workflow
+- Branch `feat/pN-<topic>` → PR to `main`. P1 merges every 2h (13:00, 15:00, 17:00…).
+- Before pushing: `npm run typecheck`.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

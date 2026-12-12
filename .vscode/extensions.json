@@ -1,0 +1,14 @@
+{
+  "recommendations": [
+    "anthropic.claude-code",
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "bradlc.vscode-tailwindcss",
+    "yoavbls.pretty-ts-errors",
+    "usernamehw.errorlens",
+    "github.vscode-pull-request-github",
+    "eamodio.gitlens",
+    "supabase.vscode-supabase-extension",
+    "ckolkman.vscode-postgres"
+  ]
+}
