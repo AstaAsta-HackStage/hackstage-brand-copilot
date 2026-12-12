@@ -9,6 +9,7 @@
 import { CheckCircle2, Loader2, RotateCcw, Send, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { card, display, eyebrow } from "@/components/agency/labels";
+import { fileKey, readCache, writeCache } from "@/components/agency/rerun-cache";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import {
@@ -144,15 +145,27 @@ export function UploadAudit({
     setLocalUrl(URL.createObjectURL(file));
     setPhase("uploading");
 
-    const durationSec = await readDuration(file);
+    const [durationSec, hash] = await Promise.all([readDuration(file), fileKey(file)]);
+    const cacheKey = `${campaignId}:${hash}`;
     if (durationSec) setDuration(durationSec);
     const videoUrl = await uploadToStorage(file, campaignId, creatorId);
     const deliverable = videoUrl ? await registerDeliverable({ campaignId, creatorId, videoUrl, durationSec }) : null;
     setDeliverableId(deliverable?.id);
 
     setPhase("auditing");
+    // Same clip for the same campaign again: reuse its AI report (the Gemini video audit is the costliest call).
+    // "Trimite către Agenție" still PATCHes this report onto the new deliverable, so the agency sees it as usual.
+    const cachedAudit = readCache<VideoAuditReport>("audit", cacheKey);
+    if (cachedAudit) {
+      setAudit(cachedAudit);
+      setNotice("Același clip ca înainte: am refolosit raportul AI deja generat.");
+      setPhase("done");
+      return;
+    }
     try {
-      setAudit(await runAudit({ file, videoUrl, brief, campaignId, deliverableId: deliverable?.id, durationSec }));
+      const report = await runAudit({ file, videoUrl, brief, campaignId, deliverableId: deliverable?.id, durationSec });
+      writeCache("audit", cacheKey, report);
+      setAudit(report);
       setPhase("done");
     } catch {
       setPhase("idle");
