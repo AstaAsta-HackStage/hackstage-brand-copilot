@@ -9,18 +9,16 @@
 ## Hard Rules
 - Strictly follow @DESIGN.md. No generic purple gradients, no box-in-box cards, max 1 primary CTA/screen, no 14-link sidebar.
 - Contract first: all types live in src/types/schema.ts; UI builds immediately against src/lib/mock-data.ts.
-- Folder ownership (Varianta A): P1(supabase,types,mock-data,shell) | P2(api/creators,campaigns,deliverables,brief,realtime) | P3(api/match,audit-video,voiceover,lib/ai) | P4((agency),(creator)) | P5(pitch,(brand)) | P6(DESIGN.md,assets,demo-samples,README).
+- Folder ownership (from Dec 13, 00:30, P1 and P6 left): P2(api, auth, supabase, types, proxy) | P3(api/match,audit-video,voiceover,concept-image,lib/ai) | P4((agency),(creator)) | P5(pitch,(brand),login,admin,shell,docs). Map below.
 - Art. 5.2 & Art. 9: Fictive creators only (GDPR Art. 9.5); server-only API keys; "AI-Assisted (EU AI Act)" badge (Art. 9.2); list all OSS & AI tools in README.md.
 
 ## Folder map (who writes where)
 | Owner | Paths |
 |---|---|
-| P1 | `supabase/`, `src/types/`, `src/lib/supabase/`, `src/lib/mock-data.ts`, `src/lib/{routes,demo,utils}.ts`, `src/components/shell/`, `src/app/{layout.tsx,page.tsx,globals.css}`, `src/app/api/demo/`, `next.config.ts`, `package.json`, `public/manifest.json`, `public/icons/` |
-| P2 | `src/app/api/{creators,campaigns,deliverables,brief}/`, `src/lib/realtime.ts` |
-| P3 | `src/app/api/{match,audit-video,voiceover}/`, `src/lib/ai/` |
+| P2 | `src/app/api/{creators,campaigns,deliverables,brief,offers,admin,demo}/`, `src/lib/{realtime,auth}.ts`, `src/proxy.ts`, `scripts/`, `supabase/`, `src/types/`, `src/lib/supabase/`, `src/lib/mock-data.ts`, `src/lib/{routes,demo,utils,presenter}.ts`, `next.config.ts`, `package.json`, `.env.example` (ex-P1) |
+| P3 | `src/app/api/{match,audit-video,voiceover,concept-image}/`, `src/lib/ai/` |
 | P4 | `src/app/(agency)/agency/`, `src/app/(creator)/creator/`, `src/components/{agency,creator}/` |
-| P5 | `src/app/pitch/[slug]/`, `src/app/(brand)/brand/`, `src/components/{pitch,brand}/` |
-| P6 | `DESIGN.md`, `README.md`, `docs/`, `public/assets/`, `public/demo-samples/` |
+| P5 | `src/app/pitch/[slug]/`, `src/app/(brand)/brand/`, `src/components/{pitch,brand}/`, `src/app/login/`, `src/app/(admin)/admin/`, `src/components/shell/`, `src/app/{layout.tsx,page.tsx,globals.css}` (ex-P1), `DESIGN.md`, `README.md`, `docs/`, `public/` (ex-P6) |
 | shared | `src/components/ui/` (shadcn — add components, don't rewrite others') |
 
 ## Shared conventions
@@ -30,14 +28,15 @@
 - Demo Safe Mode: cookie `hs_demo_safe=1` → AI routes return cached results (`meta.source = "cache"`). Use `isDemoSafe(req)` from `src/lib/demo.ts`.
 - Video uploads (≤30 MB) go **browser → Supabase Storage directly** (Vercel route bodies cap at ~4.5 MB); then POST the URL to `/api/deliverables`.
 - Theme tokens: use `bg-brand`/`text-brand` for the agency color; never hard-code hex.
-- Package installs: ask P1 (package.json/lockfile owner) to avoid lockfile conflicts.
-- Need a contract change? Ask P1 — `schema.ts` is frozen after 10:45.
+- Package installs: ask P2 (package.json/lockfile owner) to avoid lockfile conflicts.
+- Need a contract change? Ask P2 (owner of `schema.ts` since Dec 13).
+- Auth: Supabase Auth email + password, accounts from `scripts/create-demo-accounts.mjs`. Role in the JWT `app_metadata` (`creator` | `agency_admin` | `super_admin`). Server code uses `getSessionUser()`, `requireAgencyAccess()` and `requireCreatorOrAgency()` from `src/lib/auth.ts`; never trust an `agencyId` or `creatorId` from the browser alone. Pitch and `/brand` stay public.
 
 ## Workflow
-- One branch per role: `P1` … `P6`. Work on your own branch, open a PR into `main`. P1 merges every 2h (13:00, 15:00, 17:00…).
+- One branch per role: `P2` … `P5`. Work on your own branch, open a PR into `main`. Whoever has merge rights merges; the plan in `docs/PLAN.md` sets the order.
 - Stay current: `git checkout PN && git pull origin main` after every merge round.
 - Before pushing: `npm run typecheck`.
-- Supabase is live; the migration is applied; `schema.ts` is frozen — ask P1 for changes.
+- Supabase is live; the migrations are applied; ask P2 for schema or `schema.ts` changes.
 - Additive contracts first: when adding fields to `src/types/schema.ts` or `/api/*` payloads, prefer optional fields (`field?: type`) so teammates are never broken mid-sprint.
 - Cross-agent sync (`@SYNC_LOG.md`): whenever modifying `src/types/schema.ts`, `/api/*` payload shapes, or `DESIGN.md`, append a 1-line tagged note in `SYNC_LOG.md` (`[HH:MM] [PN → @PX] ...`).
 - After every `git pull origin main`, read `@SYNC_LOG.md` and run `npm run typecheck` to reconcile cross-role updates cleanly.

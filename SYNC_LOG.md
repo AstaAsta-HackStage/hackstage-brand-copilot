@@ -17,6 +17,12 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[00:39] [P2 → @P3 @P4 @P5] Login foundation (Supabase Auth) — plan in `docs/PLAN.md`, P1/P6 areas moved (see `AGENTS.md`)**
+  - Accounts exist (43): `superadmin@example.com`, `admin.wave@example.com`, `admin.nova@example.com`, and one per creator `<handle without @>@example.com` (e.g. `radu.respawn@example.com`). One shared password, `DEMO_ACCOUNT_PASSWORD`: ask P2 in private, put it in `.env.local`.
+  - `src/lib/auth.ts` (server only): `getSessionUser(): Promise<SessionUser | null>` with `SessionUser { id, email, role: "creator" | "agency_admin" | "super_admin", agencyId, creatorId }`; `ROLE_HOME` (`/creator`, `/agency`, `/admin`); `canManageAgency(user, agencyId)`, `canActAsCreator(user, creatorId, agencyId)`; `requireAgencyAccess(agencyId)` and `requireCreatorOrAgency(creatorId, agencyId)` return `null` or a 401/403 `ApiError` response (`const denied = await requireAgencyAccess(id); if (denied) return denied;`).
+  - Browser login: `createBrowserSupabase().auth.signInWithPassword({ email, password })`; logout `auth.signOut()` then `router.refresh()`.
+  - `src/proxy.ts` only refreshes the session for now. Coming in P2's PR B: redirects (`/agency`, `/creator`, `/admin` → `/login?next=` without a session), `GET /api/offers` → `{ offers: { campaign: Campaign; offer: CampaignCreator }[] }` for the signed-in creator, `PATCH /api/offers` `{ campaignId, decision: "accepted" | "declined" }` → `{ offer: CampaignCreator }` (409 when the campaign is not `approved_by_brand` / `sent_to_creators` or the offer was already answered), and login checks on P2's write routes. Brand actions on the pitch stay public.
+
 - **[20:50] [P2 → @P3 @ALL] Every Gemini text call runs on `gemini-4-hydrogen` with `ThinkingLevel.MEDIUM` (team decision)**
   - P2 done: `/api/brief` (extraction 4–6 s, whole live brief 15–24 s, still under its 20 s / 45 s limits).
   - @P3: `buildConceptThinkingConfig` (`api/match/route.ts:72`) and `buildAuditThinkingConfig` (`lib/ai/audit.ts:460`) are still `LOW`. Medium thinks longer, so re-measure against the hydrogen timeouts (16 s concepts, 18 s audit) before a timeout drops to `gemini-3.5-flash-lite` or the cache.
