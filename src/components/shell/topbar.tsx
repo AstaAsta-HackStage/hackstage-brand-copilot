@@ -62,12 +62,12 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
     return () => clearTimeout(t);
   }, [confirmReset]);
 
-  // An SSR'd <img> can fail before hydration, when onError isn't attached yet: check after every commit
-  // (cheap; once marked failed the <img> unmounts, so this settles).
+  // An SSR'd <img> can fail before hydration, when onError isn't attached yet: check after mount and on agency change.
+  const logoAgencyKey = `${urlAgency?.slug ?? ""}|${cookieAgencySlug ?? ""}`;
   useEffect(() => {
     const img = logoRef.current;
     if (img && img.complete && img.naturalWidth === 0) setFailedLogo(img.getAttribute("src"));
-  });
+  }, [logoAgencyKey]);
 
   if (pathname.startsWith("/pitch")) return null;
 
