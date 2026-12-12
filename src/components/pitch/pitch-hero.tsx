@@ -1,13 +1,19 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { ArrowUpRight } from "lucide-react";
 import { AI_LABEL, type AgencyTenant, type CampaignDetail } from "@/types/schema";
 import { getCreatorPortraitSrc, type BudgetSimulation } from "./pitch-fallback-data";
-import { Pitch3DStage, type StageCreatorCard } from "./pitch-3d-stage";
+import type { StageCreatorCard } from "./pitch-3d-stage";
+
+const Pitch3DStage = dynamic(
+  () => import("./pitch-3d-stage").then((m) => m.Pitch3DStage),
+  { ssr: false },
+);
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
