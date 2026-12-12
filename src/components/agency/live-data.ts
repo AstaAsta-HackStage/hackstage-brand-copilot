@@ -4,6 +4,8 @@
  * to mock-data.ts when Supabase is unreachable or the row is missing, so the demo never shows an empty page.
  * Server Components only (uses request cookies via createServerSupabase).
  */
+import { unstable_rethrow } from "next/navigation";
+import { connection } from "next/server";
 import { getCampaign, getCampaignsByAgency } from "@/lib/mock-data";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
@@ -23,6 +25,8 @@ export type DataSource = "live" | "mock";
 const byNewest = (a: Campaign, b: Campaign) => b.createdAt.localeCompare(a.createdAt);
 
 export async function loadCampaigns(agencyId: string): Promise<{ campaigns: Campaign[]; source: DataSource }> {
+  // request-time data: never start the Supabase fetch while Next prerenders (it would be aborted and logged)
+  await connection();
   if (isSupabaseConfigured()) {
     try {
       const supabase = await createServerSupabase();
@@ -35,6 +39,8 @@ export async function loadCampaigns(agencyId: string): Promise<{ campaigns: Camp
       if (error) throw error;
       return { campaigns: (data as CampaignRow[]).map(toCampaign), source: "live" };
     } catch (err) {
+      // let Next's own control-flow errors through (e.g. "fetch() rejects when the prerender is complete")
+      unstable_rethrow(err);
       console.error("[p4/live-data] campaigns fell back to mock", err);
     }
   }
@@ -42,6 +48,7 @@ export async function loadCampaigns(agencyId: string): Promise<{ campaigns: Camp
 }
 
 export async function loadCampaignDetail(id: string): Promise<{ campaign: CampaignDetail | null; source: DataSource }> {
+  await connection();
   if (isSupabaseConfigured()) {
     try {
       const supabase = await createServerSupabase();
@@ -68,6 +75,7 @@ export async function loadCampaignDetail(id: string): Promise<{ campaign: Campai
         };
       }
     } catch (err) {
+      unstable_rethrow(err);
       console.error("[p4/live-data] campaign detail fell back to mock", err);
     }
   }
