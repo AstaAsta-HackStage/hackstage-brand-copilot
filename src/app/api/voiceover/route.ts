@@ -19,6 +19,7 @@ import {
 import { getElevenLabsClient } from "@/lib/ai/client";
 import {
   VoiceoverRouteInputSchema,
+  allowLiveAiCall,
   isP3DemoSafe,
   logP3,
   withTimeout,
@@ -90,7 +91,7 @@ export async function POST(req: Request) {
   const elevenLabs = getElevenLabsClient();
   const demoSafe = isP3DemoSafe(req);
 
-  if (demoSafe || !elevenLabs) {
+  if (demoSafe || !elevenLabs || !allowLiveAiCall(req, "voiceover", 40)) {
     const fallbackUrl = await getPrewarmedFallbackVoiceoverUrl(
       input.creatorId,
       input.conceptId,
