@@ -2,20 +2,54 @@ import { createHash } from "node:crypto";
 import { getSupabaseWriteClient } from "@/lib/ai/client";
 import { SimpleLruCache } from "@/lib/ai/optimizer";
 import { isValidUuid } from "@/lib/ai/schemas";
-import { BUCKETS } from "@/types/schema";
+import { MOCK_CREATORS } from "@/lib/mock-data";
+import { BUCKETS, type Niche } from "@/types/schema";
 
 export const VOICEOVER_MODEL_ID = "eleven_multilingual_v2";
-export const VOICEOVER_OUTPUT_FORMAT = "mp3_44100_128" as const;
+export const VOICEOVER_OUTPUT_FORMAT = "mp3_44100_192" as const;
+
+export const VOICEOVER_VOICE_SETTINGS = {
+  stability: 0.42,
+  similarityBoost: 0.78,
+  style: 0.35,
+  useSpeakerBoost: true,
+} as const;
 
 export const PRESET_VOICES = {
   energetic: process.env.ELEVENLABS_VOICE_ENERGETIC?.trim() || "JBFqnCBsd6RMkjVDRZzb",
   calm: process.env.ELEVENLABS_VOICE_CALM?.trim() || "EXAVITQu4vr4xnSDxMaL",
   hype: process.env.ELEVENLABS_VOICE_HYPE?.trim() || "TX3LPaxmHKxFdv7VOQHJ",
-  editorial: process.env.ELEVENLABS_VOICE_EDITORIAL?.trim() || "EXAVITQu4vr4xnSDxMaL",
+  editorial: process.env.ELEVENLABS_VOICE_EDITORIAL?.trim() || "XrExE9yKIg1WjnnlVkGX",
+  playful: process.env.ELEVENLABS_VOICE_PLAYFUL?.trim() || "cgSgspJ2msm6clMCkdW9",
+  narrator: process.env.ELEVENLABS_VOICE_NARRATOR?.trim() || "pNInz6obpgDQGcFmaJgB",
 } as const;
 
 const ALLOWED_PRESET_IDS = new Set<string>(Object.values(PRESET_VOICES));
 const voiceoverUrlMemoryCache = new SimpleLruCache<string, string>(128, 30 * 60 * 1000);
+
+const CREATOR_VOICE_BY_ID: Record<string, keyof typeof PRESET_VOICES> = {
+  "c0000000-0000-4000-8000-000000000001": "playful",
+  "c0000000-0000-4000-8000-000000000002": "narrator",
+  "c0000000-0000-4000-8000-000000000003": "playful",
+  "c0000000-0000-4000-8000-000000000004": "narrator",
+  "c0000000-0000-4000-8000-000000000005": "hype",
+  "c0000000-0000-4000-8000-000000000006": "playful",
+  "c0000000-0000-4000-8000-000000000007": "editorial",
+  "c0000000-0000-4000-8000-000000000008": "hype",
+  "c0000000-0000-4000-8000-000000000009": "calm",
+  "c0000000-0000-4000-8000-000000000010": "editorial",
+  "c0000000-0000-4000-8000-000000000011": "narrator",
+  "c0000000-0000-4000-8000-000000000012": "energetic",
+};
+
+const NICHE_VOICE_MAP: Record<Niche, keyof typeof PRESET_VOICES> = {
+  music: "playful",
+  comedy: "narrator",
+  gaming_tech: "hype",
+  fitness_sports: "editorial",
+  beauty_lifestyle: "calm",
+  food_street: "energetic",
+};
 
 export function resolvePresetVoiceId(voiceId?: string, voiceStyle?: string): string {
   if (voiceId && ALLOWED_PRESET_IDS.has(voiceId)) {
@@ -30,6 +64,36 @@ export function resolvePresetVoiceId(voiceId?: string, voiceStyle?: string): str
   }
   if (style.includes("editorial") || style.includes("brand")) {
     return PRESET_VOICES.editorial;
+  }
+  if (style.includes("playful") || style.includes("music") || style.includes("gen-z")) {
+    return PRESET_VOICES.playful;
+  }
+  if (style.includes("narrator") || style.includes("street") || style.includes("comedy")) {
+    return PRESET_VOICES.narrator;
+  }
+  return PRESET_VOICES.energetic;
+}
+
+export function resolveVoiceForCreator(params: {
+  voiceId?: string;
+  voiceStyle?: string;
+  creatorId?: string;
+}): string {
+  if (params.voiceId && ALLOWED_PRESET_IDS.has(params.voiceId)) {
+    return params.voiceId;
+  }
+  if (params.voiceStyle) {
+    return resolvePresetVoiceId(undefined, params.voiceStyle);
+  }
+  if (params.creatorId) {
+    const direct = CREATOR_VOICE_BY_ID[params.creatorId];
+    if (direct) {
+      return PRESET_VOICES[direct];
+    }
+    const creator = MOCK_CREATORS.find((c) => c.id === params.creatorId);
+    if (creator) {
+      return PRESET_VOICES[NICHE_VOICE_MAP[creator.niche]];
+    }
   }
   return PRESET_VOICES.energetic;
 }
@@ -67,7 +131,9 @@ export function buildVoiceoverStoragePath(
   const safeConceptId =
     conceptId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 48) || "concept";
   const digest = createHash("sha256")
-    .update(`${voiceId}:${VOICEOVER_MODEL_ID}:${normalizeVoiceoverText(text)}`)
+    .update(
+      `${voiceId}:${VOICEOVER_MODEL_ID}:${VOICEOVER_OUTPUT_FORMAT}:${normalizeVoiceoverText(text)}`,
+    )
     .digest("hex")
     .slice(0, 16);
   return `${safeConceptId}/${digest}.mp3`;

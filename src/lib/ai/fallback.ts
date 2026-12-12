@@ -224,7 +224,12 @@ export function getFallbackConcepts(
 
 export function getFallbackAudit(videoHint?: string): VideoAuditReport {
   const hint = (videoHint ?? "").toLowerCase();
-  if (hint.includes("pass") || hint.includes("clean") || hint.includes("ok")) {
+  if (
+    hint.includes("pass") ||
+    hint.includes("clip_b") ||
+    hint.includes("clean") ||
+    hint.includes("ok")
+  ) {
     return MOCK_AUDIT_PASS;
   }
   return MOCK_AUDIT_FAIL;
