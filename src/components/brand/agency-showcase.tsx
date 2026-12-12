@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowUpRight, CheckCircle2, Send, ShieldCheck, Sparkles, X } from "lucide-react";
 import { QUERY_KEYS, ROUTES } from "@/lib/routes";
+import { AgencyWordmark } from "@/components/pitch/agency-wordmark";
 import {
-  getAgencyLogoSrc,
   getAllFallbackCampaigns,
   getCreatorPortraitSrc,
   getPublicCreators,
@@ -55,6 +56,23 @@ export function AgencyShowcase({
   const [budgetTier, setBudgetTier] = useState("10.000 € – 25.000 €");
   const [goal, setGoal] = useState("");
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const pressedOutsideRef = useRef(false);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (modalOpen) {
+      if (!dialog.open) dialog.showModal();
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [modalOpen]);
+
+  const isOutsideDialog = (e: React.PointerEvent<HTMLDialogElement>, dialog: HTMLDialogElement) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
 
   const filteredRoster =
     nicheFilter === "all"
@@ -83,15 +101,9 @@ export function AgencyShowcase({
         <div className="relative mx-auto max-w-6xl px-4 sm:px-8">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#F4EFE6]/15 pb-4">
             <div className="flex items-center gap-3">
-              <span className="inline-flex items-center rounded-[2px] bg-[#F4EFE6] px-2.5 py-1">
-                <img
-                  src={getAgencyLogoSrc(agency.slug)}
-                  alt={agency.name}
-                  className="h-5 w-auto object-contain"
-                />
-              </span>
+              <AgencyWordmark slug={agency.slug} name={agency.name} className="h-7 w-auto" />
               <span className="font-mono text-xs tracking-wide text-[#C6A87D]">
-                Parteneriate Branduri
+                · Parteneriate Branduri
               </span>
             </div>
             <div className="flex items-center gap-4 font-mono text-xs">
@@ -122,6 +134,9 @@ export function AgencyShowcase({
                   onClick={() => {
                     setSubmittedRef(null);
                     setModalOpen(true);
+                    if (dialogRef.current && !dialogRef.current.open) {
+                      dialogRef.current.showModal();
+                    }
                   }}
                   className="inline-flex min-h-12 items-center gap-2 rounded-[2px] bg-[#F4EFE6] px-6 py-3 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[#070B14] transition-opacity hover:opacity-90"
                 >
@@ -145,10 +160,13 @@ export function AgencyShowcase({
                 href={primaryPitchUrl}
                 className="group relative aspect-[3/4] overflow-hidden rounded-[2px] border border-[#F4EFE6]/15 bg-[#0D1322]"
               >
-                <img
+                <Image
                   src="/assets/voltz-hero.jpg"
                   alt={`${primaryCampaign.brandName} pitch preview`}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  fill
+                  priority
+                  sizes="(max-width: 1024px) 50vw, 22vw"
+                  className="object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#070B14] via-[#070B14]/70 to-transparent p-3.5">
                   <div className="font-mono text-[10px] text-[#C6A87D]">
@@ -162,10 +180,13 @@ export function AgencyShowcase({
                 href={secondaryPitchUrl}
                 className="group relative mt-6 aspect-[3/4] overflow-hidden rounded-[2px] border border-[#F4EFE6]/15 bg-[#0D1322]"
               >
-                <img
+                <Image
                   src="/assets/lumina-hero.jpg"
                   alt={`${secondaryCampaign.brandName} pitch preview`}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  fill
+                  priority
+                  sizes="(max-width: 1024px) 50vw, 22vw"
+                  className="object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#070B14] via-[#070B14]/70 to-transparent p-3.5">
                   <div className="font-mono text-[10px] text-[#C6A87D]">
@@ -264,11 +285,14 @@ export function AgencyShowcase({
                   className="group grid items-center gap-4 py-4 sm:grid-cols-12"
                 >
                   <div className="flex items-center gap-3.5 sm:col-span-4">
-                    {!brokenAvatars[c.id] ? (
+                    {getCreatorPortraitSrc(c.handle, c.avatarUrl) && !brokenAvatars[c.id] ? (
                       <div className="relative size-10 shrink-0 overflow-hidden rounded-[2px] border border-[#E4E4E7] bg-[#070B14]">
-                        <img
-                          src={getCreatorPortraitSrc(c.handle, c.avatarUrl)}
+                        <Image
+                          src={getCreatorPortraitSrc(c.handle, c.avatarUrl)!}
                           alt={c.fullName}
+                          width={40}
+                          height={40}
+                          unoptimized
                           onError={() =>
                             setBrokenAvatars((prev) => ({ ...prev, [c.id]: true }))
                           }
@@ -306,119 +330,132 @@ export function AgencyShowcase({
         </div>
       </section>
 
-      {/* Safe B2B Lead Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#070B14]/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-[2px] border border-[#E4E4E7] bg-white p-6 text-[#09090B] shadow-2xl">
-            <div className="flex items-start justify-between gap-3 border-b border-[#E4E4E7] pb-3">
-              <div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#71717A]">
-                  Solicitare ofertă B2B
-                </div>
-                <h3 className="mt-1 font-serif text-2xl font-medium">
-                  Cere o propunere personalizată
-                </h3>
-              </div>
-              <button
-                type="button"
-                aria-label="Închide"
-                onClick={() => setModalOpen(false)}
-                className="rounded-[2px] p-1 text-[#71717A] hover:bg-[#F8F7F4]"
+      {/* Native Accessible B2B Lead Modal (<dialog> per Modern Web Guidance) */}
+      <dialog
+        ref={dialogRef}
+        aria-labelledby="lead-dialog-title"
+        onClose={() => setModalOpen(false)}
+        onPointerDown={(e) => {
+          pressedOutsideRef.current = dialogRef.current
+            ? isOutsideDialog(e, dialogRef.current)
+            : false;
+        }}
+        onPointerUp={(e) => {
+          if (pressedOutsideRef.current && dialogRef.current && isOutsideDialog(e, dialogRef.current)) {
+            setModalOpen(false);
+          }
+          pressedOutsideRef.current = false;
+        }}
+        className="m-auto w-full max-w-lg rounded-[2px] border border-[#E4E4E7] bg-white p-6 text-[#09090B] shadow-2xl overscroll-contain backdrop:overflow-hidden backdrop:bg-[#070B14]/75 backdrop:backdrop-blur-xs backdrop:overscroll-contain"
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-[#E4E4E7] pb-3">
+          <div>
+            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#71717A]">
+              Solicitare ofertă B2B
+            </div>
+            <h1 id="lead-dialog-title" className="mt-1 font-serif text-2xl font-medium">
+              Cere o propunere personalizată
+            </h1>
+          </div>
+          <button
+            type="button"
+            aria-label="Închide"
+            onClick={() => setModalOpen(false)}
+            className="rounded-[2px] p-1 text-[#71717A] hover:bg-[#F8F7F4]"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+
+        {submittedRef ? (
+          <div className="py-6 text-center">
+            <CheckCircle2 className="mx-auto size-10 text-[#16A34A]" />
+            <h2 className="mt-3 font-serif text-2xl font-medium">
+              Cerere înregistrată ({submittedRef})
+            </h2>
+            <p className="mx-auto mt-2 max-w-sm text-sm text-[#52525B]">
+              Managerul {agency.name} a primit detaliile și va genera link-ul privat de Pitch după analiza brief-ului.
+            </p>
+            <div className="mt-5 flex justify-center">
+              <Link
+                href={primaryPitchUrl}
+                className="inline-flex items-center gap-1.5 rounded-[2px] bg-[#070B14] px-5 py-2.5 font-mono text-xs font-medium text-[#F4EFE6]"
               >
-                <X className="size-4" />
-              </button>
+                <Sparkles className="size-3.5 text-[#C6A87D]" />
+                Vezi un Pitch generat live
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleLeadSubmit} className="mt-4 space-y-3.5">
+            <div>
+              <label className="block font-mono text-[11px] uppercase text-[#52525B]">
+                Nume Companie / Brand
+              </label>
+              <input
+                required
+                autoFocus
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
+                placeholder="ex. VOLTZ Beverage SRL"
+                className="mt-1 w-full rounded-[2px] border border-[#E4E4E7] px-3 py-2 text-sm outline-none focus:border-[#09090B]"
+              />
+            </div>
+            <div>
+              <label className="block font-mono text-[11px] uppercase text-[#52525B]">
+                Email de Business
+              </label>
+              <input
+                required
+                type="email"
+                value={workEmail}
+                onChange={(e) => setWorkEmail(e.target.value)}
+                placeholder="marketing@brand.ro"
+                className="mt-1 w-full rounded-[2px] border border-[#E4E4E7] px-3 py-2 text-sm outline-none focus:border-[#09090B]"
+              />
+            </div>
+            <div>
+              <label className="block font-mono text-[11px] uppercase text-[#52525B]">
+                Buget Estimativ
+              </label>
+              <select
+                value={budgetTier}
+                onChange={(e) => setBudgetTier(e.target.value)}
+                className="mt-1 w-full rounded-[2px] border border-[#E4E4E7] bg-white px-3 py-2 text-sm"
+              >
+                <option>5.000 € – 10.000 €</option>
+                <option>10.000 € – 25.000 €</option>
+                <option>25.000 €+</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-mono text-[11px] uppercase text-[#52525B]">
+                Obiectiv &amp; Produs (pe scurt)
+              </label>
+              <textarea
+                rows={2}
+                value={goal}
+                onChange={(e) => setGoal(e.target.value)}
+                placeholder="Lansare produs nou pe public 18–26 ani, fără overlap..."
+                className="mt-1 w-full rounded-[2px] border border-[#E4E4E7] px-3 py-2 text-sm outline-none focus:border-[#09090B]"
+              />
             </div>
 
-            {submittedRef ? (
-              <div className="py-6 text-center">
-                <CheckCircle2 className="mx-auto size-10 text-[#16A34A]" />
-                <h4 className="mt-3 font-serif text-2xl font-medium">
-                  Cerere înregistrată ({submittedRef})
-                </h4>
-                <p className="mx-auto mt-2 max-w-sm text-sm text-[#52525B]">
-                  Managerul {agency.name} a primit detaliile și va genera link-ul privat de Pitch după analiza brief-ului.
-                </p>
-                <div className="mt-5 flex justify-center">
-                  <Link
-                    href={primaryPitchUrl}
-                    className="inline-flex items-center gap-1.5 rounded-[2px] bg-[#070B14] px-5 py-2.5 font-mono text-xs font-medium text-[#F4EFE6]"
-                  >
-                    <Sparkles className="size-3.5 text-[#C6A87D]" />
-                    Vezi un Pitch generat live
-                  </Link>
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handleLeadSubmit} className="mt-4 space-y-3.5">
-                <div>
-                  <label className="block font-mono text-[11px] uppercase text-[#52525B]">
-                    Nume Companie / Brand
-                  </label>
-                  <input
-                    required
-                    value={company}
-                    onChange={(e) => setCompany(e.target.value)}
-                    placeholder="ex. VOLTZ Beverage SRL"
-                    className="mt-1 w-full rounded-[2px] border border-[#E4E4E7] px-3 py-2 text-sm outline-none focus:border-[#09090B]"
-                  />
-                </div>
-                <div>
-                  <label className="block font-mono text-[11px] uppercase text-[#52525B]">
-                    Email de Business
-                  </label>
-                  <input
-                    required
-                    type="email"
-                    value={workEmail}
-                    onChange={(e) => setWorkEmail(e.target.value)}
-                    placeholder="marketing@brand.ro"
-                    className="mt-1 w-full rounded-[2px] border border-[#E4E4E7] px-3 py-2 text-sm outline-none focus:border-[#09090B]"
-                  />
-                </div>
-                <div>
-                  <label className="block font-mono text-[11px] uppercase text-[#52525B]">
-                    Buget Estimativ
-                  </label>
-                  <select
-                    value={budgetTier}
-                    onChange={(e) => setBudgetTier(e.target.value)}
-                    className="mt-1 w-full rounded-[2px] border border-[#E4E4E7] bg-white px-3 py-2 text-sm"
-                  >
-                    <option>5.000 € – 10.000 €</option>
-                    <option>10.000 € – 25.000 €</option>
-                    <option>25.000 €+</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-mono text-[11px] uppercase text-[#52525B]">
-                    Obiectiv &amp; Produs (pe scurt)
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={goal}
-                    onChange={(e) => setGoal(e.target.value)}
-                    placeholder="Lansare produs nou pe public 18–26 ani, fără overlap..."
-                    className="mt-1 w-full rounded-[2px] border border-[#E4E4E7] px-3 py-2 text-sm outline-none focus:border-[#09090B]"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between pt-2">
-                  <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#71717A]">
-                    <ShieldCheck className="size-3.5 text-[#16A34A]" />
-                    Zero upload public de fișiere
-                  </span>
-                  <button
-                    type="submit"
-                    className="rounded-[2px] bg-[#070B14] px-5 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.06em] text-[#F4EFE6]"
-                  >
-                    Trimite cererea
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
+            <div className="flex items-center justify-between pt-2">
+              <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#71717A]">
+                <ShieldCheck className="size-3.5 text-[#16A34A]" />
+                Zero upload public de fișiere
+              </span>
+              <button
+                type="submit"
+                className="rounded-[2px] bg-[#070B14] px-5 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.06em] text-[#F4EFE6]"
+              >
+                Trimite cererea
+              </button>
+            </div>
+          </form>
+        )}
+      </dialog>
     </div>
   );
 }
