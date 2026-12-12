@@ -4,6 +4,8 @@ loadEnv({ path: ".env.local", quiet: true });
 
 import {
   PRESET_VOICES,
+  VOICEOVER_FALLBACK_MODEL_ID,
+  VOICEOVER_LANGUAGE_CODE,
   VOICEOVER_MODEL_ID,
   VOICEOVER_OUTPUT_FORMAT,
   VOICEOVER_VOICE_SETTINGS,
@@ -17,6 +19,7 @@ import {
 } from "./cache";
 import { getElevenLabsClient, getSupabaseWriteClient } from "./client";
 import { withTimeout } from "./schemas";
+import { HUMANIZED_CONCEPT_SCRIPTS, prepareTextForSpeech } from "./speech";
 import {
   MOCK_CAMPAIGN_IDS,
   MOCK_CONCEPTS_LUMINA,
@@ -46,24 +49,71 @@ async function main() {
     return;
   }
 
-  const allConcepts = [
-    ...MOCK_CONCEPTS_VOLTZ.map((c) => ({ campaignId: MOCK_CAMPAIGN_IDS.voltz, concept: c })),
-    ...MOCK_CONCEPTS_LUMINA.map((c) => ({ campaignId: MOCK_CAMPAIGN_IDS.lumina, concept: c })),
+  const fallbackPitchEntries: {
+    campaignId: string | undefined;
+    conceptId: string;
+    creatorId: string;
+    rawText: string;
+  }[] = [
+    {
+      campaignId: undefined,
+      conceptId: "concept-voltz-mara-1",
+      creatorId: "c0000000-0000-4000-8000-000000000001",
+      rawText: HUMANIZED_CONCEPT_SCRIPTS["concept-voltz-mara-1"],
+    },
+    {
+      campaignId: undefined,
+      conceptId: "concept-voltz-tudor-1",
+      creatorId: "c0000000-0000-4000-8000-000000000002",
+      rawText: HUMANIZED_CONCEPT_SCRIPTS["concept-voltz-tudor-1"],
+    },
+    {
+      campaignId: undefined,
+      conceptId: "concept-voltz-anca-1",
+      creatorId: "c0000000-0000-4000-8000-000000000003",
+      rawText: HUMANIZED_CONCEPT_SCRIPTS["concept-voltz-anca-1"],
+    },
+    {
+      campaignId: undefined,
+      conceptId: "concept-voltz-rares-1",
+      creatorId: "c0000000-0000-4000-8000-000000000004",
+      rawText: HUMANIZED_CONCEPT_SCRIPTS["concept-voltz-rares-1"],
+    },
+  ];
+
+  const allItems = [
+    ...MOCK_CONCEPTS_VOLTZ.map((c) => ({
+      campaignId: MOCK_CAMPAIGN_IDS.voltz as string | undefined,
+      conceptId: c.id,
+      creatorId: c.creatorId,
+      rawText: `${c.hook0to3s} ${c.scriptBeats.map((b) => b.voiceover).join(" ")}`,
+    })),
+    ...MOCK_CONCEPTS_LUMINA.map((c) => ({
+      campaignId: MOCK_CAMPAIGN_IDS.lumina as string | undefined,
+      conceptId: c.id,
+      creatorId: c.creatorId,
+      rawText: `${c.hook0to3s} ${c.scriptBeats.map((b) => b.voiceover).join(" ")}`,
+    })),
+    ...fallbackPitchEntries,
   ];
 
   let hits = 0;
   let generated = 0;
   let failed = 0;
 
-  for (const { campaignId, concept } of allConcepts) {
-    const rawText = `${concept.hook0to3s} ${concept.scriptBeats.map((b) => b.voiceover).join(" ")}`;
-    const cleanText = truncateVoiceoverText(rawText, 450);
-    const voiceId = resolveVoiceForCreator({ creatorId: concept.creatorId });
-    const storagePath = buildVoiceoverStoragePath(concept.id, voiceId, cleanText);
+  for (const { campaignId, conceptId, creatorId, rawText } of allItems) {
+    const cleanText = truncateVoiceoverText(
+      prepareTextForSpeech(rawText, conceptId),
+      450,
+    );
+    const voiceId = resolveVoiceForCreator({ creatorId });
+    const storagePath = buildVoiceoverStoragePath(conceptId, voiceId, cleanText);
 
     const existingUrl = await checkVoiceoverCache(storagePath);
     if (existingUrl) {
-      await syncConceptAudioUrl(campaignId, concept.creatorId, concept.id, existingUrl);
+      if (campaignId) {
+        await syncConceptAudioUrl(campaignId, creatorId, conceptId, existingUrl);
+      }
       hits++;
       continue;
     }
@@ -74,31 +124,37 @@ async function main() {
         : [voiceId, PRESET_VOICES.energetic];
 
     let done = false;
-    for (const activeVoiceId of candidates) {
-      try {
-        const stream = await withTimeout(
-          elevenLabs.textToSpeech.convert(activeVoiceId, {
-            text: cleanText,
-            modelId: VOICEOVER_MODEL_ID,
-            outputFormat: VOICEOVER_OUTPUT_FORMAT,
-            voiceSettings: VOICEOVER_VOICE_SETTINGS,
-          }),
-          14_000,
-          `prewarm-${concept.id}`,
-        );
-        const buffer = await streamToBuffer(stream);
-        const activePath =
-          activeVoiceId === voiceId
-            ? storagePath
-            : buildVoiceoverStoragePath(concept.id, activeVoiceId, cleanText);
-        const uploadedUrl = await uploadVoiceoverToStorage(activePath, buffer);
-        if (uploadedUrl) {
-          await syncConceptAudioUrl(campaignId, concept.creatorId, concept.id, uploadedUrl);
-          generated++;
-          done = true;
-          break;
+    const modelCandidates = [VOICEOVER_MODEL_ID, VOICEOVER_FALLBACK_MODEL_ID];
+    outer: for (const activeModelId of modelCandidates) {
+      for (const activeVoiceId of candidates) {
+        try {
+          const stream = await withTimeout(
+            elevenLabs.textToSpeech.convert(activeVoiceId, {
+              text: cleanText,
+              modelId: activeModelId,
+              languageCode: VOICEOVER_LANGUAGE_CODE,
+              outputFormat: VOICEOVER_OUTPUT_FORMAT,
+              voiceSettings: VOICEOVER_VOICE_SETTINGS,
+            }),
+            14_000,
+            `prewarm-${conceptId}-${activeModelId}`,
+          );
+          const buffer = await streamToBuffer(stream);
+          const activePath =
+            activeVoiceId === voiceId
+              ? storagePath
+              : buildVoiceoverStoragePath(conceptId, activeVoiceId, cleanText);
+          const uploadedUrl = await uploadVoiceoverToStorage(activePath, buffer);
+          if (uploadedUrl) {
+            if (campaignId) {
+              await syncConceptAudioUrl(campaignId, creatorId, conceptId, uploadedUrl);
+            }
+            generated++;
+            done = true;
+            break outer;
+          }
+        } catch {
         }
-      } catch {
       }
     }
     if (!done) {
@@ -111,7 +167,7 @@ async function main() {
       ok: failed === 0,
       status,
       format: VOICEOVER_OUTPUT_FORMAT,
-      totalConcepts: allConcepts.length,
+      totalConcepts: allItems.length,
       cacheHits: hits,
       newlyGenerated: generated,
       failed,
