@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getSessionUser } from "@/lib/auth";
 import { isDemoSafe as isSharedDemoSafe } from "@/lib/demo";
 import { DEMO_AGENCIES } from "@/lib/supabase/tenant";
 import {
@@ -189,43 +190,185 @@ export async function withTimeout<T>(
   }
 }
 
+export type AiBucket = "match" | "audit-video" | "voiceover" | "concept-image";
+
+export const AI_LIVE_LIMITS: Record<
+  AiBucket,
+  {
+    maxPer10m: number;
+    hourlyMax: number;
+    globalMax10m: number;
+    globalHourlyMax: number;
+    cooldownMs: number;
+    maxConcurrent: number;
+  }
+> = {
+  match: {
+    maxPer10m: 6,
+    hourlyMax: 12,
+    globalMax10m: 15,
+    globalHourlyMax: 30,
+    cooldownMs: 8_000,
+    maxConcurrent: 2,
+  },
+  "audit-video": {
+    maxPer10m: 8,
+    hourlyMax: 20,
+    globalMax10m: 20,
+    globalHourlyMax: 45,
+    cooldownMs: 5_000,
+    maxConcurrent: 2,
+  },
+  "concept-image": {
+    maxPer10m: 12,
+    hourlyMax: 24,
+    globalMax10m: 30,
+    globalHourlyMax: 60,
+    cooldownMs: 0,
+    maxConcurrent: 4,
+  },
+  voiceover: {
+    maxPer10m: 16,
+    hourlyMax: 36,
+    globalMax10m: 40,
+    globalHourlyMax: 80,
+    cooldownMs: 0,
+    maxConcurrent: 3,
+  },
+};
+
+export interface LiveAiCallOptions {
+  cooldownMs?: number;
+  globalMax?: number;
+  hourlyMax?: number;
+  globalHourlyMax?: number;
+}
+
+const HOUR_MS = 60 * 60 * 1000;
 const liveAiWindows = new Map<string, { count: number; resetAt: number }>();
+const lastCallTimestamps = new Map<string, number>();
+const activeLiveSlots = new Map<AiBucket, number>();
+
+export async function getOptionalSessionUserId(): Promise<string | null> {
+  try {
+    const user = await getSessionUser();
+    return user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function setBoundedMapEntry<K, V>(map: Map<K, V>, key: K, value: V, maxEntries = 500): void {
+  if (!map.has(key) && map.size >= maxEntries) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) {
+      map.delete(oldest);
+    }
+  }
+  map.set(key, value);
+}
 
 export function allowLiveAiCall(
   req: Request,
-  bucket: "match" | "audit-video" | "voiceover" | "concept-image",
+  bucket: AiBucket,
   maxPerWindow: number,
   windowMs = 10 * 60 * 1000,
+  userId?: string | null,
+  options?: LiveAiCallOptions,
 ): boolean {
-  const forwarded = req.headers.get("x-forwarded-for");
-  const firstHop = forwarded?.split(",")[0]?.trim();
-  const realIp = req.headers.get("x-real-ip")?.trim();
-  const clientIp = firstHop || realIp || "local";
-  const key = `${bucket}:${clientIp}`;
+  const cleanUserId = userId?.trim();
+  let actorKey: string;
+  if (cleanUserId) {
+    actorKey = `${bucket}:user:${cleanUserId}`;
+  } else {
+    const realIp = req.headers.get("x-real-ip")?.trim();
+    const forwarded = req.headers.get("x-forwarded-for");
+    const firstHop = forwarded?.split(",")[0]?.trim();
+    const clientIp = realIp || firstHop || "local";
+    actorKey = `${bucket}:ip:${clientIp}`;
+  }
+
   const now = Date.now();
-  const existing = liveAiWindows.get(key);
-
-  if (!existing || now >= existing.resetAt) {
-    if (liveAiWindows.size >= 500) {
-      const oldest = liveAiWindows.keys().next().value;
-      if (oldest !== undefined) {
-        liveAiWindows.delete(oldest);
-      }
+  const cooldownMs = options?.cooldownMs ?? 0;
+  if (cooldownMs > 0) {
+    const lastCallAt = lastCallTimestamps.get(actorKey);
+    if (lastCallAt !== undefined && now - lastCallAt < cooldownMs) {
+      return false;
     }
-    liveAiWindows.set(key, { count: 1, resetAt: now + windowMs });
-    return true;
   }
 
-  if (existing.count >= maxPerWindow) {
-    return false;
+  const checks: [string, number, number][] = [[actorKey, maxPerWindow, windowMs]];
+  if (options?.hourlyMax && options.hourlyMax > 0) {
+    checks.push([`${actorKey}:h`, options.hourlyMax, HOUR_MS]);
+  }
+  if (options?.globalMax && options.globalMax > 0) {
+    checks.push([`${bucket}:global:w`, options.globalMax, windowMs]);
+  }
+  if (options?.globalHourlyMax && options.globalHourlyMax > 0) {
+    checks.push([`${bucket}:global:h`, options.globalHourlyMax, HOUR_MS]);
   }
 
-  existing.count += 1;
+  for (const [key, maxCount] of checks) {
+    const existing = liveAiWindows.get(key);
+    if (existing && now < existing.resetAt && existing.count >= maxCount) {
+      return false;
+    }
+  }
+
+  if (cooldownMs > 0) {
+    setBoundedMapEntry(lastCallTimestamps, actorKey, now);
+  }
+
+  for (const [key, , ttlMs] of checks) {
+    const existing = liveAiWindows.get(key);
+    if (!existing || now >= existing.resetAt) {
+      setBoundedMapEntry(liveAiWindows, key, { count: 1, resetAt: now + ttlMs });
+    } else {
+      existing.count += 1;
+    }
+  }
+
   return true;
 }
 
+export function checkLiveAiLimit(
+  req: Request,
+  bucket: AiBucket,
+  userId?: string | null,
+): boolean {
+  const policy = AI_LIVE_LIMITS[bucket];
+  return allowLiveAiCall(req, bucket, policy.maxPer10m, 10 * 60 * 1000, userId, {
+    cooldownMs: policy.cooldownMs,
+    hourlyMax: policy.hourlyMax,
+    globalMax: policy.globalMax10m,
+    globalHourlyMax: policy.globalHourlyMax,
+  });
+}
+
+export function acquireLiveAiSlot(
+  bucket: AiBucket,
+  maxConcurrent = AI_LIVE_LIMITS[bucket].maxConcurrent,
+): (() => void) | null {
+  const current = activeLiveSlots.get(bucket) ?? 0;
+  if (current >= maxConcurrent) {
+    return null;
+  }
+  activeLiveSlots.set(bucket, current + 1);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const next = (activeLiveSlots.get(bucket) ?? 1) - 1;
+    if (next <= 0) {
+      activeLiveSlots.delete(bucket);
+    } else {
+      activeLiveSlots.set(bucket, next);
+    }
+  };
+}
+
 export function logP3(
-  route: "match" | "audit-video" | "voiceover" | "concept-image",
+  route: AiBucket,
   info: Record<string, string | number | boolean | undefined>,
 ): void {
   const fields = Object.entries(info)
