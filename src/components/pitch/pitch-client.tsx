@@ -12,6 +12,7 @@ import { ROUTES } from "@/lib/routes";
 import {
   getAllFallbackCampaigns,
   getExtendedCampaignCreators,
+  readAgencyCookieClient,
   resolveAgencyClient,
   resolveCampaignClient,
   simulateBudgetMix,
@@ -157,7 +158,9 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
     { scope: proposalRef, dependencies: [tab, campaign.id, isClientQrView] },
   );
 
-  const agency = resolveAgencyClient(agencySlug ?? campaign.agencyId);
+  const agency = resolveAgencyClient(
+    agencySlug ?? readAgencyCookieClient() ?? campaign.agencyId,
+  );
   const accentColor = agency.primaryColor || "#2563EB";
   const effectiveStatus = statusOverride ?? campaign.status;
   const simulation = simulateBudgetMix(campaign, budget);

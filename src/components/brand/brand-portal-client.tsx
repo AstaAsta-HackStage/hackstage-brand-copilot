@@ -9,13 +9,18 @@ import { QUERY_KEYS, ROUTES } from "@/lib/routes";
 import {
   formatCampaignStatusRo,
   getAllFallbackCampaigns,
+  readAgencyCookieClient,
   resolveAgencyClient,
   resolveCampaignClient,
 } from "@/components/pitch/pitch-fallback-data";
 import { useCampaignRealtimeSafe } from "@/components/pitch/use-campaign-realtime-safe";
 import { DeliveryRoom } from "./delivery-room";
 
-export function BrandPortalClient() {
+export function BrandPortalClient({
+  initialAgencySlug,
+}: {
+  initialAgencySlug?: string;
+} = {}) {
   const params = useSearchParams();
   const campaignParam = params.get(QUERY_KEYS.campaign);
   const agencyParam = params.get(QUERY_KEYS.agency);
@@ -53,7 +58,9 @@ export function BrandPortalClient() {
 
   useCampaignRealtimeSafe(activeCampaign.id, loadCampaigns);
 
-  const agency = resolveAgencyClient(agencyParam ?? activeCampaign.agencyId);
+  const agency = resolveAgencyClient(
+    agencyParam ?? initialAgencySlug ?? readAgencyCookieClient() ?? activeCampaign.agencyId,
+  );
   const accentColor = agency.primaryColor || "#2563EB";
   const slug = activeCampaign.pitchSlug ?? activeCampaign.id;
 
