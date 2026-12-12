@@ -38,7 +38,6 @@ function dedupeModels(models: readonly (string | undefined)[]): string[] {
 export function getAuditModelChain(): string[] {
   return dedupeModels([
     process.env.GEMINI_AUDIT_MODEL,
-    "gemini-4-neon",
     "gemini-4-hydrogen",
     "gemini-3.5-flash-lite",
   ]);
@@ -47,7 +46,6 @@ export function getAuditModelChain(): string[] {
 export function getConceptsModelChain(): string[] {
   return dedupeModels([
     process.env.GEMINI_CONCEPTS_MODEL,
-    "gemini-4-neon",
     "gemini-4-hydrogen",
     "gemini-3.5-flash-lite",
   ]);
