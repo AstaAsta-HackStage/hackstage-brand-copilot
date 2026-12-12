@@ -10,10 +10,9 @@ import { ArrowLeft, CheckCircle2, Film, Layers } from "lucide-react";
 import type { CampaignDetail, CampaignStatus } from "@/types/schema";
 import { ROUTES } from "@/lib/routes";
 import {
-  getAllFallbackCampaigns,
+  findCampaignClient,
   getExtendedCampaignCreators,
   resolveAgencyClient,
-  resolveCampaignClient,
   simulateBudgetMix,
 } from "./pitch-fallback-data";
 import { PitchHero } from "./pitch-hero";
@@ -34,7 +33,10 @@ interface PitchClientProps {
 const TABS = ["proposal", "deliverables"] as const;
 
 export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
-  const [campaign, setCampaign] = useState<CampaignDetail>(() => resolveCampaignClient(slug));
+  const [campaign, setCampaign] = useState<CampaignDetail | null>(() => findCampaignClient(slug));
+  const [loadState, setLoadState] = useState<"ready" | "loading" | "not_found">(() =>
+    findCampaignClient(slug) ? "ready" : "loading",
+  );
   const [statusOverride, setStatusOverride] = useState<CampaignStatus | null>(null);
   const [scrollPct, setScrollPct] = useState(0);
 
@@ -48,19 +50,27 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
 
   const [budget, setBudget] = useQueryState(
     "budget",
-    parseAsInteger.withDefault(campaign.budgetEur || 15000),
+    parseAsInteger.withDefault(campaign?.budgetEur || 15000),
   );
 
   const fetchLiveCampaign = useCallback(async () => {
     try {
       const res = await fetch(`/api/campaigns/${encodeURIComponent(slug)}?slug=${encodeURIComponent(slug)}`);
-      if (!res.ok) return;
+      if (!res.ok) {
+        if (!findCampaignClient(slug)) setLoadState("not_found");
+        return;
+      }
       const json = (await res.json()) as { campaign?: CampaignDetail };
       if (json.campaign) {
         setCampaign(json.campaign);
+        setLoadState("ready");
+      } else if (!findCampaignClient(slug)) {
+        setLoadState("not_found");
       }
     } catch {
-      // Silently retain typed fallback until /api/campaigns/[id] is wired
+      if (!findCampaignClient(slug)) {
+        setLoadState("not_found");
+      }
     }
   }, [slug]);
 
@@ -75,7 +85,7 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
     };
   }, [fetchLiveCampaign]);
 
-  const { live } = useCampaignRealtime(campaign.id, (change) => {
+  const { live } = useCampaignRealtime(campaign?.id ?? null, (change) => {
     if (change.type === "campaign" && change.event !== "DELETE") {
       setStatusOverride(change.data.status);
       void fetchLiveCampaign();
@@ -107,7 +117,7 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
 
   useGSAP(
     () => {
-      if (tab !== "proposal") return;
+      if (tab !== "proposal" || !campaign) return;
       gsap.registerPlugin(ScrollTrigger);
       const targets = gsap.utils.toArray<HTMLElement>("[data-reveal]", proposalRef.current);
       for (const el of targets) {
@@ -126,8 +136,43 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
         });
       }
     },
-    { scope: proposalRef, dependencies: [tab, campaign.id, isClientQrView], revertOnUpdate: true },
+    { scope: proposalRef, dependencies: [tab, campaign?.id ?? "", isClientQrView], revertOnUpdate: true },
   );
+
+  if (!campaign) {
+    if (loadState === "loading") {
+      return (
+        <div className="flex min-h-screen items-center justify-center bg-black font-mono text-xs text-white/60">
+          Se încarcă propunerea interactivă...
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-black px-4 text-white">
+        <div className="w-full max-w-md rounded-[28px] border border-white/[0.08] bg-[#0B0C10] p-8 text-center">
+          <div className="font-mono text-xs uppercase tracking-[0.06em] text-white/50">
+            Pitch 404 • QR Indisponibil
+          </div>
+          <h1 className="mt-3 text-3xl font-medium tracking-[-0.03em] text-white">
+            Link invalid
+          </h1>
+          <p className="mt-2.5 text-sm leading-relaxed text-white/65">
+            Această propunere nu există sau codul QR a expirat. Verifică link-ul primit de la agenție.
+          </p>
+          <div className="mt-7 flex justify-center">
+            <Link
+              href={ROUTES.brand}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-medium text-black transition-opacity hover:opacity-90"
+            >
+              <ArrowLeft className="size-4" />
+              <span>Înapoi la Portal Client</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const agency = resolveAgencyClient(campaign.agencyId);
   const accentColor = agency.primaryColor || "#2563EB";
@@ -135,9 +180,6 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
   const simulation = simulateBudgetMix(campaign, budget);
   const extendedCreators = getExtendedCampaignCreators(campaign);
   const baseCreatorIds = campaign.creators.map((c) => c.creatorId);
-  const demoCampaigns = getAllFallbackCampaigns().filter(
-    (c) => c.agencyId === campaign.agencyId,
-  );
 
   const visibleDeliverablesCount = campaign.deliverables.filter((d) =>
     ["agency_approved", "brand_approved", "revision_requested"].includes(d.status),
@@ -185,27 +227,6 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
               title="Conectat Live"
               className="inline-block size-1.5 shrink-0 animate-pulse rounded-full bg-[#4ADE80]"
             />
-          )}
-          {!isClientQrView && demoCampaigns.length > 1 && (
-            <div className="hidden items-center gap-1 border-l border-white/10 pl-2 md:flex">
-              {demoCampaigns.map((c) => {
-                const targetSlug = c.pitchSlug ?? c.id;
-                const active = targetSlug === slug || c.id === campaign.id;
-                return (
-                  <Link
-                    key={c.id}
-                    href={ROUTES.pitch(targetSlug)}
-                    className={`inline-flex min-h-[40px] items-center rounded-full px-3 py-1 font-mono text-xs transition-colors ${
-                      active
-                        ? "bg-white font-medium text-black"
-                        : "text-white/55 hover:text-white"
-                    }`}
-                  >
-                    {c.brandName.split(" ")[0]}
-                  </Link>
-                );
-              })}
-            </div>
           )}
         </div>
 

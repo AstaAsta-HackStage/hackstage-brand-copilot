@@ -184,14 +184,22 @@ export function BrandPortalClient({
 
   const fallbackForAgency = getFallbackCampaignsByAgency(agency.id);
   const rawList = campaignsByAgency[agency.id] ?? fallbackForAgency;
-  const clientReadyList = rawList.filter(
-    (c) => !(c.status === "draft" && c.budgetEur <= 0),
-  );
-  const baseList = clientReadyList.length > 0 ? clientReadyList : rawList;
+  const nonDraftList = rawList.filter((c) => c.status !== "draft");
+  const baseList = nonDraftList.length > 0 ? nonDraftList : rawList;
+  const deliverableScore = (c: Campaign): number => {
+    const detail = detailById[c.id] ?? fallbackForAgency.find((f) => f.id === c.id);
+    return detail && detail.deliverables.length > 0 ? 40 : 0;
+  };
   const campaignList = [...baseList].sort(
-    (a, b) => campaignClientPriority(b) - campaignClientPriority(a),
+    (a, b) =>
+      campaignClientPriority(b) + deliverableScore(b) - (campaignClientPriority(a) + deliverableScore(a)),
   );
+  // If ?campaign= is specified in URL, inspect rawList too so deep-links still resolve even if draft
+  const deepLinkMatch = campaignParam
+    ? rawList.find((c) => c.id === campaignParam || c.pitchSlug === campaignParam)
+    : null;
   const selectedSummary =
+    deepLinkMatch ??
     campaignList.find((c) => c.id === selectedId || c.pitchSlug === selectedId) ??
     campaignList[0] ??
     null;
@@ -412,8 +420,8 @@ export function BrandPortalClient({
             </div>
           </div>
 
-          {/* Fluid Pill Campaign Switcher */}
-          {activeDetail && campaignList.length > 0 && (
+          {/* Fluid Pill Campaign Switcher (hidden when scoped to a single ?campaign= client link) */}
+          {!campaignParam && activeDetail && campaignList.length > 0 && (
             <div className="mt-7 flex flex-wrap items-center gap-2.5">
               <span className="mr-1 font-mono text-xs uppercase tracking-[0.06em] text-white/50">
                 Campanii {agency.name}:

@@ -460,6 +460,7 @@ export function AgencyShowcase({
                               alt={`${camp.brandName} pitch preview`}
                               fill
                               priority={idx === 0}
+                              loading="eager"
                               sizes={
                                 secondaryCampaign
                                   ? "(max-width: 1024px) 50vw, 22vw"
