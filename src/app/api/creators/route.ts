@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   const parsed = CreatorsQuerySchema.safeParse(params);
   if (!parsed.success) {
     return NextResponse.json<ApiError>(
-      { error: "Invalid query", details: z.flattenError(parsed.error).fieldErrors },
+      { error: "Parametri invalizi", details: z.flattenError(parsed.error).fieldErrors },
       { status: 400 },
     );
   }
@@ -40,6 +40,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json<CreatorsResponse>({ creators });
   } catch (err) {
     console.error("[api/creators] failed to load creators", { agencyId, niche, maxRateEur, err });
-    return NextResponse.json<ApiError>({ error: "Could not load creators" }, { status: 502 });
+    return NextResponse.json<ApiError>({ error: "Nu am putut încărca creatorii" }, { status: 502 });
   }
 }
