@@ -4,58 +4,110 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowUpRight, Globe, QrCode } from "lucide-react";
-import type { CampaignDetail } from "@/types/schema";
+import type { Campaign, CampaignDetail } from "@/types/schema";
 import { QUERY_KEYS, ROUTES } from "@/lib/routes";
+import { useCampaignRealtime } from "@/lib/realtime";
 import {
   formatCampaignStatusRo,
   getAllFallbackCampaigns,
+  readAgencyCookieClient,
   resolveAgencyClient,
   resolveCampaignClient,
 } from "@/components/pitch/pitch-fallback-data";
-import { useCampaignRealtimeSafe } from "@/components/pitch/use-campaign-realtime-safe";
 import { DeliveryRoom } from "./delivery-room";
 
-export function BrandPortalClient() {
+export function BrandPortalClient({
+  initialAgencySlug,
+}: {
+  initialAgencySlug?: string;
+} = {}) {
   const params = useSearchParams();
   const campaignParam = params.get(QUERY_KEYS.campaign);
   const agencyParam = params.get(QUERY_KEYS.agency);
 
-  const [campaigns, setCampaigns] = useState<CampaignDetail[]>(() => getAllFallbackCampaigns());
+  const [campaignList, setCampaignList] = useState<Campaign[]>(() => getAllFallbackCampaigns());
   const [selectedId, setSelectedId] = useState<string | null>(campaignParam);
+  const [activeDetail, setActiveDetail] = useState<CampaignDetail>(() =>
+    resolveCampaignClient(campaignParam),
+  );
 
-  const loadCampaigns = useCallback(async () => {
+  const resolvedAgency = resolveAgencyClient(
+    agencyParam ?? initialAgencySlug ?? readAgencyCookieClient(),
+  );
+
+  const loadCampaignList = useCallback(async () => {
     try {
-      const res = await fetch("/api/campaigns");
+      const res = await fetch(`/api/campaigns?agencyId=${encodeURIComponent(resolvedAgency.id)}`);
       if (!res.ok) return;
-      const json = (await res.json()) as { campaigns?: CampaignDetail[] };
+      const json = (await res.json()) as { campaigns?: Campaign[] };
       if (json.campaigns && json.campaigns.length > 0) {
-        setCampaigns(json.campaigns);
+        setCampaignList(json.campaigns);
       }
     } catch {
-      // Fallback fixtures active until P2 /api/campaigns is live
+      // Fallback fixtures remain active if offline
+    }
+  }, [resolvedAgency.id]);
+
+  const targetCampaignId =
+    campaignList.find((c) => c.id === selectedId || c.pitchSlug === selectedId)?.id ??
+    selectedId ??
+    campaignList[0]?.id ??
+    activeDetail.id;
+
+  const loadActiveDetail = useCallback(async (idOrSlug: string) => {
+    try {
+      const res = await fetch(`/api/campaigns/${encodeURIComponent(idOrSlug)}`);
+      if (!res.ok) {
+        setActiveDetail(resolveCampaignClient(idOrSlug));
+        return;
+      }
+      const json = (await res.json()) as { campaign?: CampaignDetail };
+      if (json.campaign) {
+        setActiveDetail(json.campaign);
+      }
+    } catch {
+      setActiveDetail(resolveCampaignClient(idOrSlug));
     }
   }, []);
 
   useEffect(() => {
     let active = true;
     const run = async () => {
-      if (active) await loadCampaigns();
+      if (active) await loadCampaignList();
     };
     run();
     return () => {
       active = false;
     };
-  }, [loadCampaigns]);
+  }, [loadCampaignList]);
 
-  const activeCampaign =
-    campaigns.find((c) => c.id === selectedId || c.pitchSlug === selectedId) ??
-    resolveCampaignClient(campaignParam);
+  useEffect(() => {
+    let active = true;
+    const run = async () => {
+      if (active && targetCampaignId) await loadActiveDetail(targetCampaignId);
+    };
+    run();
+    return () => {
+      active = false;
+    };
+  }, [targetCampaignId, loadActiveDetail]);
 
-  useCampaignRealtimeSafe(activeCampaign.id, loadCampaigns);
+  const { live } = useCampaignRealtime(activeDetail.id, (change) => {
+    if (change.type === "campaign" && change.event !== "DELETE") {
+      setActiveDetail((prev) => ({ ...prev, ...change.data }));
+      void loadCampaignList();
+      return;
+    }
+    if (change.type === "deliverable") {
+      void loadActiveDetail(activeDetail.id);
+    }
+  });
 
-  const agency = resolveAgencyClient(agencyParam ?? activeCampaign.agencyId);
+  const agency = resolveAgencyClient(
+    agencyParam ?? initialAgencySlug ?? readAgencyCookieClient() ?? activeDetail.agencyId,
+  );
   const accentColor = agency.primaryColor || "#2563EB";
-  const slug = activeCampaign.pitchSlug ?? activeCampaign.id;
+  const slug = activeDetail.pitchSlug ?? activeDetail.id;
 
   return (
     <div className="min-h-screen bg-[#F8F7F4] text-[#09090B]">
@@ -67,11 +119,17 @@ export function BrandPortalClient() {
               <span>Portal Client · {agency.name}</span>
               <span className="opacity-40">/</span>
               <span className="text-[#86EFAC]">
-                {formatCampaignStatusRo(activeCampaign.status)}
+                {formatCampaignStatusRo(activeDetail.status)}
               </span>
+              {live && (
+                <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.08em] text-[#86EFAC]">
+                  <span className="size-1.5 animate-pulse rounded-full bg-[#16A34A]" />
+                  Live
+                </span>
+              )}
             </div>
             <h1 className="mt-2 font-serif text-3xl font-medium sm:text-4xl">
-              {activeCampaign.brandName} — Delivery Room &amp; Pitch
+              {activeDetail.brandName} — Delivery Room &amp; Pitch
             </h1>
             <p className="mt-1.5 text-sm text-[#9BA3B4]">
               Aprobi exclusiv clipurile verificate ANPC de agenție sau deschizi microsite-ul interactiv cu QR.
@@ -81,11 +139,11 @@ export function BrandPortalClient() {
           <div className="flex flex-wrap items-center gap-3">
             <select
               aria-label="Selectează campania"
-              value={activeCampaign.id}
+              value={activeDetail.id}
               onChange={(e) => setSelectedId(e.target.value)}
               className="min-h-11 rounded-[2px] border border-[#F4EFE6]/20 bg-[#0D1322] px-3 py-2 font-mono text-xs text-[#F4EFE6]"
             >
-              {campaigns.map((c) => (
+              {campaignList.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.brandName} ({c.budgetEur.toLocaleString("ro-RO")} €)
                 </option>
@@ -101,7 +159,7 @@ export function BrandPortalClient() {
             </Link>
 
             <Link
-              href={`${ROUTES.pitch(slug)}?budget=${activeCampaign.budgetEur}`}
+              href={`${ROUTES.pitch(slug)}?budget=${activeDetail.budgetEur}`}
               className="inline-flex min-h-11 items-center gap-2 rounded-[2px] bg-[#F4EFE6] px-5 py-2.5 font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[#070B14] transition-opacity hover:opacity-90"
             >
               <QrCode className="size-4" />
@@ -113,11 +171,11 @@ export function BrandPortalClient() {
       </section>
 
       <DeliveryRoom
-        key={`${activeCampaign.id}-${activeCampaign.deliverables.length}`}
-        deliverables={activeCampaign.deliverables}
-        creators={activeCampaign.creators}
-        campaignSlug={activeCampaign.pitchSlug}
-        brandName={activeCampaign.brandName}
+        key={`${activeDetail.id}-${activeDetail.deliverables.length}-${activeDetail.deliverables.map((d) => d.status).join(",")}`}
+        deliverables={activeDetail.deliverables}
+        creators={activeDetail.creators}
+        campaignSlug={activeDetail.pitchSlug}
+        brandName={activeDetail.brandName}
         accentColor={accentColor}
       />
     </div>
