@@ -80,7 +80,7 @@ export function EditorialMarquee({
     <div
       ref={containerRef}
       aria-label="Metrici cheie campanie"
-      className="relative w-full overflow-hidden border-y border-[#F4EFE6]/15 bg-[#070B14] py-3.5 text-[#F4EFE6] print:hidden"
+      className="relative w-full overflow-hidden border-y border-[#141413]/12 bg-[#141413] py-3.5 text-[#F4EFE6] print:hidden"
     >
       <div ref={trackRef} className="flex w-max will-change-transform">
         {renderSequence("a")}

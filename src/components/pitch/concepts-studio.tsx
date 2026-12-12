@@ -19,22 +19,29 @@ interface ConceptsStudioProps {
 const WAVEFORM_BARS = [0.45, 0.9, 0.65, 1.0, 0.55, 0.85, 0.7, 0.95, 0.5, 0.8, 0.6, 0.4];
 
 export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsStudioProps) {
-  const concepts: {
+  const firstPerCreator: {
     concept: TikTokConcept;
     creatorHandle: string;
     creatorName: string;
     creatorNiche?: Niche;
   }[] = [];
+  const overflowConcepts: typeof firstPerCreator = [];
   for (const cc of creators) {
-    for (const concept of cc.concepts) {
-      concepts.push({
+    cc.concepts.forEach((concept, idx) => {
+      const entry = {
         concept,
         creatorHandle: cc.creator?.handle ?? "@creator",
         creatorName: cc.creator?.fullName ?? "Creator",
         creatorNiche: cc.creator?.niche,
-      });
-    }
+      };
+      if (idx === 0) {
+        firstPerCreator.push(entry);
+      } else {
+        overflowConcepts.push(entry);
+      }
+    });
   }
+  const concepts = [...firstPerCreator, ...overflowConcepts];
 
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [activeBeatIdx, setActiveBeatIdx] = useState(0);
@@ -164,23 +171,23 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
     <section
       id="concepts-studio"
       data-reveal
-      className="border-b border-[#E4E4E7] bg-[#F8F7F4] py-14 text-[#09090B] print:break-inside-avoid print:!opacity-100 print:!transform-none"
+      className="border-b border-[#141413]/10 bg-white py-16 text-[#141413] print:break-inside-avoid print:!opacity-100 print:!transform-none"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E4E4E7] pb-6">
+        <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
           <div>
             <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl">
-              Idei de filmare și preview vocal per creator
+              Concepte video per creator
             </h2>
-            <p className="mt-1.5 text-sm text-[#52525B]">
-              Fiecare creator primește direcția de scenariu potrivită stilului său — apasă pe secvențe sau ascultă ritmul de livrare.
+            <p className="mt-1.5 text-sm text-[#5B574F]">
+              Scenarii adaptate stilului fiecărui creator, cu preview audio.
             </p>
           </div>
-          <span className="font-mono text-[11px] text-[#71717A]">{AI_LABEL}</span>
+          <span className="font-mono text-[11px] text-[#6B675E]">{AI_LABEL}</span>
         </div>
 
-        {/* Clean underline concept switcher */}
-        <div className="flex flex-wrap gap-6 border-b border-[#E4E4E7]">
+        {/* Clean pill concept switcher */}
+        <div className="flex flex-wrap gap-2 pb-4">
           {concepts.slice(0, 4).map((item, idx) => {
             const selected = idx === safeIdx;
             return (
@@ -192,16 +199,14 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
                   setSelectedIdx(idx);
                   setActiveBeatIdx(0);
                 }}
-                style={selected ? { borderBottomColor: accentColor } : undefined}
-                className={`border-b-2 py-3.5 text-left text-xs transition-colors ${
+                style={selected ? { backgroundColor: "#141413", color: "#FAF8F4" } : undefined}
+                className={`rounded-full px-4 py-1.5 text-left text-xs transition-colors ${
                   selected
-                    ? "font-semibold text-[#09090B]"
-                    : "border-transparent text-[#71717A] hover:text-[#09090B]"
+                    ? "font-medium"
+                    : "bg-[#F4F1EA] text-[#5B574F] hover:text-[#141413]"
                 }`}
               >
                 <span className="font-mono">{item.creatorHandle}</span>
-                <span className="mx-1.5 opacity-40">/</span>
-                <span>{item.concept.title}</span>
               </button>
             );
           })}
@@ -256,10 +261,10 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
                 type="button"
                 onClick={() => handlePlayVoiceover(concept)}
                 style={isPlaying ? { backgroundColor: accentColor, color: "#FFFFFF" } : undefined}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-[2px] px-5 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.08em] transition-colors print:hidden ${
+                className={`inline-flex min-h-11 items-center gap-2 rounded-full px-6 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.08em] transition-colors print:hidden ${
                   isPlaying
                     ? "text-white"
-                    : "bg-[#070B14] text-[#F4EFE6] hover:opacity-90"
+                    : "bg-[#141413] text-[#FAF8F4] hover:opacity-90"
                 }`}
               >
                 {isPlaying ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
