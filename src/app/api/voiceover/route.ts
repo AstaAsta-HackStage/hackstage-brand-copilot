@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import {
   PRESET_VOICES,
+  VOICEOVER_FALLBACK_MODEL_ID,
+  VOICEOVER_LANGUAGE_CODE,
   VOICEOVER_MODEL_ID,
   VOICEOVER_OUTPUT_FORMAT,
   VOICEOVER_VOICE_SETTINGS,
   buildVoiceoverStoragePath,
   checkVoiceoverCache,
+  getPrewarmedFallbackVoiceoverUrl,
   resolveVoiceForCreator,
   streamToBuffer,
   syncConceptAudioUrl,
@@ -19,6 +22,7 @@ import {
   logP3,
   withTimeout,
 } from "@/lib/ai/schemas";
+import { prepareTextForSpeech } from "@/lib/ai/speech";
 import { AI_LABEL, type ResponseMeta, type VoiceoverResponse } from "@/types/schema";
 
 export const maxDuration = 60;
@@ -48,11 +52,22 @@ export async function POST(req: Request) {
     voiceStyle: input.voiceStyle,
     creatorId: input.creatorId,
   });
-  const cleanText = truncateVoiceoverText(input.text, 450);
+  const cleanText = truncateVoiceoverText(
+    prepareTextForSpeech(input.text, input.conceptId),
+    450,
+  );
   const storagePath = buildVoiceoverStoragePath(input.conceptId, voiceId, cleanText);
 
   const cachedUrl = await checkVoiceoverCache(storagePath);
   if (cachedUrl) {
+    if (input.campaignId && input.creatorId) {
+      await syncConceptAudioUrl(
+        input.campaignId,
+        input.creatorId,
+        input.conceptId,
+        cachedUrl,
+      );
+    }
     const ms = Date.now() - startedAt;
     logP3("voiceover", {
       conceptId: input.conceptId,
@@ -75,18 +90,22 @@ export async function POST(req: Request) {
   const demoSafe = isP3DemoSafe(req);
 
   if (demoSafe || !elevenLabs) {
+    const fallbackUrl = await getPrewarmedFallbackVoiceoverUrl(
+      input.creatorId,
+      input.conceptId,
+    );
     const ms = Date.now() - startedAt;
     logP3("voiceover", {
       conceptId: input.conceptId,
       voiceId,
-      cached: false,
+      cached: Boolean(fallbackUrl),
       durationMs: ms,
       mode: "cache",
       status: 200,
     });
     const payload: VoiceoverRouteResult = {
-      audioUrl: "",
-      cached: false,
+      audioUrl: fallbackUrl,
+      cached: Boolean(fallbackUrl),
       aiLabel: AI_LABEL,
       meta: { source: "cache", ms },
     };
@@ -100,50 +119,60 @@ export async function POST(req: Request) {
       ? [voiceId]
       : [voiceId, PRESET_VOICES.energetic];
 
-  for (const activeVoiceId of voiceCandidates) {
-    try {
-      const audioStream = await withTimeout(
-        elevenLabs.textToSpeech.convert(activeVoiceId, {
-          text: cleanText,
-          modelId: VOICEOVER_MODEL_ID,
-          outputFormat: VOICEOVER_OUTPUT_FORMAT,
-          voiceSettings: VOICEOVER_VOICE_SETTINGS,
-        }),
-        14_000,
-        "elevenlabs-tts",
-      );
+  const modelCandidates = [VOICEOVER_MODEL_ID, VOICEOVER_FALLBACK_MODEL_ID];
 
-      const audioBuffer = await streamToBuffer(audioStream);
-      const activePath =
-        activeVoiceId === voiceId
-          ? storagePath
-          : buildVoiceoverStoragePath(input.conceptId, activeVoiceId, cleanText);
-      const uploadedUrl = await uploadVoiceoverToStorage(activePath, audioBuffer);
-
-      if (uploadedUrl) {
-        audioUrl = uploadedUrl;
-        await syncConceptAudioUrl(
-          input.campaignId,
-          input.creatorId,
-          input.conceptId,
-          uploadedUrl,
+  outer: for (const activeModelId of modelCandidates) {
+    for (const activeVoiceId of voiceCandidates) {
+      try {
+        const audioStream = await withTimeout(
+          elevenLabs.textToSpeech.convert(activeVoiceId, {
+            text: cleanText,
+            modelId: activeModelId,
+            languageCode: VOICEOVER_LANGUAGE_CODE,
+            outputFormat: VOICEOVER_OUTPUT_FORMAT,
+            voiceSettings: VOICEOVER_VOICE_SETTINGS,
+          }),
+          14_000,
+          `elevenlabs-tts-${activeModelId}`,
         );
-      } else {
-        audioUrl = `data:audio/mpeg;base64,${audioBuffer.toString("base64")}`;
+
+        const audioBuffer = await streamToBuffer(audioStream);
+        const activePath =
+          activeVoiceId === voiceId
+            ? storagePath
+            : buildVoiceoverStoragePath(input.conceptId, activeVoiceId, cleanText);
+        const uploadedUrl = await uploadVoiceoverToStorage(activePath, audioBuffer);
+
+        if (uploadedUrl) {
+          audioUrl = uploadedUrl;
+          await syncConceptAudioUrl(
+            input.campaignId,
+            input.creatorId,
+            input.conceptId,
+            uploadedUrl,
+          );
+        } else {
+          audioUrl = `data:audio/mpeg;base64,${audioBuffer.toString("base64")}`;
+        }
+        source = "live";
+        break outer;
+      } catch {
+        audioUrl = "";
+        source = "cache";
       }
-      source = "live";
-      break;
-    } catch {
-      audioUrl = "";
-      source = "cache";
     }
+  }
+
+  if (!audioUrl) {
+    audioUrl = await getPrewarmedFallbackVoiceoverUrl(input.creatorId, input.conceptId);
+    source = "cache";
   }
 
   const ms = Date.now() - startedAt;
   logP3("voiceover", {
     conceptId: input.conceptId,
     voiceId,
-    cached: false,
+    cached: source === "cache" && Boolean(audioUrl),
     durationMs: ms,
     mode: source,
     status: 200,
@@ -151,7 +180,7 @@ export async function POST(req: Request) {
 
   const payload: VoiceoverRouteResult = {
     audioUrl,
-    cached: false,
+    cached: source === "cache" && Boolean(audioUrl),
     aiLabel: AI_LABEL,
     meta: { source, ms },
   };

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Image from "next/image";
 import { Check, Clock, Film, MessageSquareWarning, Play } from "lucide-react";
 import type { CampaignCreator, DeliverableItem, DeliverableStatus } from "@/types/schema";
 
@@ -38,6 +39,7 @@ export function DeliveryRoom({
   const [revisionTimestamp, setRevisionTimestamp] = useState("00:00");
   const [savingId, setSavingId] = useState<string | null>(null);
   const [brokenVideos, setBrokenVideos] = useState<Record<string, boolean>>({});
+  const [loadedDurations, setLoadedDurations] = useState<Record<string, number>>({});
   const [activeMarkerByItem, setActiveMarkerByItem] = useState<Record<string, number>>({});
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
 
@@ -45,7 +47,11 @@ export function DeliveryRoom({
     setActiveMarkerByItem((prev) => ({ ...prev, [itemId]: markerIdx }));
     const el = videoRefs.current[itemId];
     if (el) {
-      el.currentTime = timestampSec;
+      const maxSec = loadedDurations[itemId] ?? el.duration;
+      el.currentTime =
+        maxSec && Number.isFinite(maxSec)
+          ? Math.min(Math.max(0, maxSec - 0.2), timestampSec)
+          : timestampSec;
     }
   };
 
@@ -142,7 +148,12 @@ export function DeliveryRoom({
                   item.videoUrl.startsWith("blob:") ||
                   item.videoUrl.startsWith("/"));
               const markers = item.audit?.markers ?? [];
-              const duration = Math.max(10, item.durationSec ?? 25);
+              const maxMarkerSec = markers.reduce((mx, m) => Math.max(mx, m.timestampSec + 2), 0);
+              const duration = Math.max(
+                10,
+                Math.round(loadedDurations[item.id] ?? item.durationSec ?? 25),
+                maxMarkerSec,
+              );
               const activeMarkerIdx = activeMarkerByItem[item.id] ?? 0;
               const activeMarker = markers[activeMarkerIdx] ?? markers[0];
 
@@ -191,6 +202,12 @@ export function DeliveryRoom({
                           poster={studioPoster}
                           controls
                           playsInline
+                          onLoadedMetadata={(e) => {
+                            const d = e.currentTarget.duration;
+                            if (Number.isFinite(d) && d > 0) {
+                              setLoadedDurations((prev) => ({ ...prev, [item.id]: d }));
+                            }
+                          }}
                           onError={() =>
                             setBrokenVideos((prev) => ({ ...prev, [item.id]: true }))
                           }
@@ -198,10 +215,12 @@ export function DeliveryRoom({
                         />
                       ) : (
                         <div className="relative aspect-[16/10] w-full overflow-hidden">
-                          <img
+                          <Image
                             src={studioPoster}
                             alt={`Preview ${creator?.fullName ?? "Creator"}`}
-                            className="h-full w-full object-cover opacity-35 blur-[1px]"
+                            fill
+                            sizes="(max-width: 1024px) 100vw, 50vw"
+                            className="object-cover opacity-35 blur-[1px]"
                           />
                           <div className="absolute inset-0 flex items-center justify-center bg-[#070B14]/55 p-4">
                             <div className="flex h-full w-full max-w-[165px] flex-col justify-between rounded-[14px] border border-[#F4EFE6]/25 bg-[#070B14]/90 p-3 text-[#F4EFE6] shadow-2xl">

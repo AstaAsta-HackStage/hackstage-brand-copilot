@@ -4,7 +4,8 @@ import { BriefIntake } from "@/components/agency/brief-intake";
 import { display, eyebrow } from "@/components/agency/labels";
 import { RecentCampaigns } from "@/components/agency/recent-campaigns";
 import { AGENCY_COOKIE } from "@/lib/routes";
-import { MOCK_AGENCIES, getAgency, getCampaignsByAgency } from "@/lib/mock-data";
+import { loadCampaigns } from "@/components/agency/live-data";
+import { MOCK_AGENCIES, getAgency } from "@/lib/mock-data";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -24,7 +25,7 @@ async function AgencyHomeContent({ searchParams }: { searchParams: SearchParams 
   // Precedence (SYNC_LOG 12:50): ?agency > hs_agency cookie > Wave
   const agencySlug = typeof slug === "string" ? slug : (await cookies()).get(AGENCY_COOKIE)?.value;
   const agency = (agencySlug && getAgency(agencySlug)) || MOCK_AGENCIES[0];
-  const campaigns = [...getCampaignsByAgency(agency.id)].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const { campaigns } = await loadCampaigns(agency.id);
 
   return (
     <>

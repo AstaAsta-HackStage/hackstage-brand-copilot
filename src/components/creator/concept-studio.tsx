@@ -13,7 +13,7 @@ import type { TikTokConcept, VoiceoverRequest, VoiceoverResponse } from "@/types
 const voiceText = (c: TikTokConcept) => [c.hook0to3s, ...c.scriptBeats.map((b) => b.voiceover)].join(" ").slice(0, 1200);
 
 function AiBadge({ label }: { label: string }) {
-  return <span className="rounded-full border border-[#E4E4E7] bg-white px-2 py-0.5 font-mono text-[10px] text-[#71717A]">{label}</span>;
+  return <span className="rounded-full border border-[#E4E4E7] bg-white px-2 py-0.5 font-mono text-[11px] text-[#71717A]">{label}</span>;
 }
 
 function VoiceButton({ concept, campaignId }: { concept: TikTokConcept; campaignId: string }) {
