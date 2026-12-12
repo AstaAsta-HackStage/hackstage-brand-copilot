@@ -673,6 +673,8 @@ export function Pitch3DStage({
       let dragVelocityY = 0;
       let isDragging = false;
       let lastPointerX = 0;
+      let lastDragReleaseMs = 0;
+      let lastFrameMs = performance.now();
       let isDesktop = container.clientWidth >= 1024;
       let isInView = true;
 
@@ -717,6 +719,7 @@ export function Pitch3DStage({
       const onPointerUp = (e: PointerEvent) => {
         if (!isDragging) return;
         isDragging = false;
+        lastDragReleaseMs = performance.now();
         if (canvas.hasPointerCapture(e.pointerId)) {
           canvas.releasePointerCapture(e.pointerId);
         }
@@ -725,7 +728,10 @@ export function Pitch3DStage({
       const onPointerLeave = () => {
         targetHoverX = 0;
         targetHoverY = 0;
-        isDragging = false;
+        if (isDragging) {
+          isDragging = false;
+          lastDragReleaseMs = performance.now();
+        }
       };
 
       window.addEventListener("pointermove", onPointerMove, { passive: true });
@@ -753,14 +759,33 @@ export function Pitch3DStage({
           return;
         }
         rafId = window.requestAnimationFrame(animate);
-        const t = (performance.now() - startTimeMs) * 0.001;
+        const nowMs = performance.now();
+        const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) * 0.001));
+        lastFrameMs = nowMs;
+        const t = (nowMs - startTimeMs) * 0.001;
         const p = THREE.MathUtils.clamp(scrollProgressRef.current, 0, 1);
 
         currentHoverX = THREE.MathUtils.lerp(currentHoverX, targetHoverX, 0.075);
         currentHoverY = THREE.MathUtils.lerp(currentHoverY, targetHoverY, 0.075);
         if (!isDragging) {
           dragSpinY += dragVelocityY;
-          dragVelocityY *= 0.93;
+          dragVelocityY *= Math.pow(0.92, dt * 60);
+          if (Math.abs(dragVelocityY) < 0.0005) {
+            dragVelocityY = 0;
+          }
+
+          // Wrap into (-PI, PI] so float-back always takes the shortest arc to face the brand forward
+          const TWO_PI = Math.PI * 2;
+          dragSpinY = ((((dragSpinY + Math.PI) % TWO_PI) + TWO_PI) % TWO_PI) - Math.PI;
+
+          const idleSec = (nowMs - lastDragReleaseMs) * 0.001;
+          if (idleSec > 0.65 && Math.abs(dragVelocityY) < 0.012) {
+            const returnAlpha = 1 - Math.exp(-dt * 1.85);
+            dragSpinY = THREE.MathUtils.lerp(dragSpinY, 0, returnAlpha);
+            if (Math.abs(dragSpinY) < 0.001) {
+              dragSpinY = 0;
+            }
+          }
         }
 
         const targetStageX = isDesktop ? -1.75 : 0;
