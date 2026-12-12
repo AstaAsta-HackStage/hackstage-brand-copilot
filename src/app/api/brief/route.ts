@@ -107,12 +107,12 @@ export async function POST(request: NextRequest) {
       // assessRisk settles its own failures and never rejects, so a failed extraction answers at once.
       [brief, risk] = await Promise.all([
         extractBrief({ file, url: req.url }),
-        assessRisk(brandHintFromUrl(req.url), req.url),
+        assessRisk({ brandName: brandHintFromUrl(req.url), brandUrl: req.url }),
       ]);
     } else {
       // A PDF alone: the search needs the brand name, which only the extraction gives.
       brief = await extractBrief({ file });
-      risk = await assessRisk(brief.brandName, brief.brandUrl);
+      risk = await assessRisk(brief);
     }
   } catch (err) {
     console.error("[api/brief] live analysis failed", { agencyId: req.agencyId, url: req.url, file: file?.name, err });
@@ -331,12 +331,16 @@ function riskCheckSkipped(brandName: string): BrandRiskReport {
 
 type FoundArticle = { title: string; url: string; publishedAt?: string; text: string };
 
-const RISK_PROMPT = (brandName: string) => `You check the public reputation of the brand "${brandName}" for a Romanian influencer agency that is about to put its creators' faces next to it.
+/** What the check knows about the brand: the whole brief after a PDF, only the URL while a page is still being read. */
+type RiskSubject = { brandName: string; brandUrl?: string; industry?: string };
+
+const RISK_PROMPT = (brandName: string, about: string) => `You check the public reputation of the brand "${brandName}"${about} for a Romanian influencer agency that is about to put its creators' faces next to it.
 Use only the articles below. Score 0 = safe to work with, 100 = very risky (scandals, recalls, fines, lawsuits, boycotts, misleading ads, targeting minors).
 Be brief, the agency reads this on one card:
 - summary: at most 2 sentences in English: the verdict and what drives it.
 - redFlags / positiveSignals: at most 3 each, one short sentence each, in English. Empty arrays when there are none.
 - sources: at most 5, the articles that back your findings, with their exact title and url from the list, publishedAt when given, and their sentiment toward the brand.
+Other companies, shops or products can share this name. Count an article only when it is about this brand (same website, industry or products). A namesake's trouble does not raise the score and is not a red flag; mention it in the summary only when people could confuse the two.
 An official site praising itself is not evidence of safety. Little or no news coverage means uncertainty, not risk. Do not invent facts or URLs.`;
 
 /**
@@ -344,8 +348,11 @@ An official site praising itself is not evidence of safety. Little or no news co
  * controversies in Romanian and English), summarised by Gemini. Never throws: when the search or
  * the summary fails, the report says the check didn't complete and keeps a neutral score.
  */
-async function assessRisk(brandName: string, brandUrl?: string): Promise<BrandRiskReport> {
+async function assessRisk({ brandName, brandUrl, industry }: RiskSubject): Promise<BrandRiskReport> {
   const host = hostOf(brandUrl);
+  // The industry and the site tell the search and the model which "Lumina Skin" this is.
+  const about = [industry, host && `website ${host}`].filter(Boolean).join(", ");
+  const subject = industry ? `${brandName} ${industry}` : brandName;
   const contents = { text: { maxCharacters: RISK_TEXT_MAX_CHARS } };
   const twoYearsAgo = new Date(Date.now() - 2 * 365 * 24 * 3600 * 1000).toISOString().slice(0, 10);
 
@@ -359,12 +366,12 @@ async function assessRisk(brandName: string, brandUrl?: string): Promise<BrandRi
 
   const searches = await Promise.allSettled([
     client.search(
-      host ? `${brandName} official website` : `${brandName} official brand website Romania`,
+      host ? `${brandName} official website` : `${subject} official brand website Romania`,
       { numResults: RISK_OFFICIAL_RESULTS, contents, ...(host ? { includeDomains: [host] } : {}) },
       { timeout: EXA_TIMEOUT_MS },
     ),
     client.search(
-      `${brandName} news, controversy, scandal, recall, fine, boycott / ${brandName} știri, controversă, scandal, amendă, retragere de pe piață`,
+      `${subject} news, controversy, scandal, recall, fine, boycott / ${subject} știri, controversă, scandal, amendă, retragere de pe piață`,
       { numResults: RISK_NEWS_RESULTS, contents, category: "news", startPublishedDate: twoYearsAgo },
       { timeout: EXA_TIMEOUT_MS },
     ),
@@ -396,7 +403,7 @@ async function assessRisk(brandName: string, brandUrl?: string): Promise<BrandRi
   let report: BrandRiskReport;
   try {
     report = await generateJson(
-      [{ text: `${RISK_PROMPT(brandName)}\n\nArticles:\n\n${articleList}` }],
+      [{ text: `${RISK_PROMPT(brandName, about && ` (${about})`)}\n\nArticles:\n\n${articleList}` }],
       BrandRiskReportSchema,
       RISK_JSON_SCHEMA,
       RISK_TIMEOUT_MS,
