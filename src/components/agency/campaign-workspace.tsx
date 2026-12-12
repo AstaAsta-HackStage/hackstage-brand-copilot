@@ -31,6 +31,33 @@ async function sendToBrand(id: string): Promise<CampaignStatus> {
   return "sent_to_brand";
 }
 
+/** One /api/match per campaign per page load (React dev double-runs effects; each run costs ~25 s of Gemini). */
+const matchRequests = new Map<string, Promise<MatchResponse>>();
+
+function requestMatch(campaign: CampaignDetail): Promise<MatchResponse> {
+  let p = matchRequests.get(campaign.id);
+  if (!p) {
+    p = fetch("/api/match", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        agencyId: campaign.agencyId,
+        campaignId: campaign.id,
+        brief: campaign.brief,
+        budgetEur: campaign.budgetEur,
+        maxCreators: 4,
+        persist: true,
+      }),
+    }).then(async (res) => {
+      if (!res.ok) throw new Error(`match ${res.status}`);
+      return (await res.json()) as MatchResponse;
+    });
+    p.catch(() => matchRequests.delete(campaign.id)); // allow "Reîncearcă" after a failure
+    matchRequests.set(campaign.id, p);
+  }
+  return p;
+}
+
 /** A fresh draft from /api/brief has no graph yet: run P3's optimizer once and persist it (creators + concepts). */
 function useAutoMatch(campaign: CampaignDetail) {
   const router = useRouter();
@@ -44,20 +71,7 @@ function useAutoMatch(campaign: CampaignDetail) {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/match", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            agencyId: campaign.agencyId,
-            campaignId: campaign.id,
-            brief: campaign.brief,
-            budgetEur: campaign.budgetEur,
-            maxCreators: 4,
-            persist: true,
-          }),
-        });
-        if (!res.ok) throw new Error(`match ${res.status}`);
-        const data = (await res.json()) as MatchResponse;
+        const data = await requestMatch(campaign);
         if (cancelled) return;
         setGraph(data.graph);
         router.refresh(); // reload creators + concepts the route just saved
@@ -68,7 +82,8 @@ function useAutoMatch(campaign: CampaignDetail) {
     return () => {
       cancelled = true;
     };
-  }, [needed, attempt, campaign.id, campaign.agencyId, campaign.brief, campaign.budgetEur, router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- campaign is a server prop; id identifies it
+  }, [needed, attempt, campaign.id, router]);
 
   return {
     graph: campaign.matchSummary ?? graph,
@@ -158,7 +173,7 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
             </>
           ) : (
             <>
-              <Loader2 className="size-4 animate-spin text-brand" /> Calculăm mixul de creatori fără audiență dublată… (~10–20 s)
+              <Loader2 className="size-4 animate-spin text-brand" /> Calculăm mixul de creatori fără audiență dublată… (~30 s)
             </>
           )}
         </section>
