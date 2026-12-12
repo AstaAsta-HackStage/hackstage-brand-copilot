@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import {
+  InvalidVideoUrlError,
   PayloadTooLargeError,
   detectVideoMimeType,
+  isAllowedVideoFile,
   loadVideoBuffer,
   runGeminiVideoAudit,
+  validateAllowedVideoUrl,
 } from "@/lib/ai/audit";
 import {
   getGeminiClient,
@@ -13,6 +16,7 @@ import {
 import { getFallbackAudit, getFallbackBrief } from "@/lib/ai/fallback";
 import {
   AuditVideoRouteInputSchema,
+  allowLiveAiCall,
   isP3DemoSafe,
   isValidUuid,
   logP3,
@@ -74,6 +78,7 @@ async function resolveBrief(params: {
 
 async function persistAuditResult(
   deliverableId: string | undefined,
+  campaignId: string | undefined,
   audit: VideoAuditReport,
 ): Promise<boolean> {
   if (!isValidUuid(deliverableId)) return false;
@@ -81,16 +86,20 @@ async function persistAuditResult(
   if (!db) return false;
 
   try {
-    const { data, error } = await db
+    let query = db
       .from("deliverables")
       .update({
         audit_json: audit,
         status: "ai_checked",
       })
       .eq("id", deliverableId)
-      .in("status", ["uploaded", "ai_checked", "revision_requested"])
-      .select("id")
-      .maybeSingle();
+      .in("status", ["uploaded", "ai_checked", "revision_requested"]);
+
+    if (isValidUuid(campaignId)) {
+      query = query.eq("campaign_id", campaignId);
+    }
+
+    const { data, error } = await query.select("id").maybeSingle();
     return !error && Boolean(data);
   } catch {
     return false;
@@ -150,10 +159,23 @@ export async function POST(req: Request) {
       }
     }
 
+    if (videoUrl && !validateAllowedVideoUrl(videoUrl)) {
+      return NextResponse.json(
+        { error: "videoUrl must be a file uploaded to the deliverables-video bucket or /demo-samples/" },
+        { status: 400 },
+      );
+    }
+
     if (fileEntry && typeof fileEntry === "object" && "arrayBuffer" in fileEntry) {
       const file = fileEntry as File;
+      if (file.size === 0) {
+        return NextResponse.json({ error: "Video file is empty" }, { status: 400 });
+      }
       if (file.size > MAX_VIDEO_BYTES) {
         return NextResponse.json({ error: "Video exceeds 30 MB limit" }, { status: 413 });
+      }
+      if (!isAllowedVideoFile(file.type, file.name)) {
+        return NextResponse.json({ error: "Only MP4 or MOV videos are accepted" }, { status: 400 });
       }
       inlineFileBuffer = Buffer.from(await file.arrayBuffer());
       inlineFileMime = detectVideoMimeType(file.type, file.name);
@@ -187,6 +209,13 @@ export async function POST(req: Request) {
     videoUrl = parsed.data.videoUrl;
     durationSec = parsed.data.durationSec;
     providedBrief = parsed.data.brief;
+
+    if (!validateAllowedVideoUrl(videoUrl)) {
+      return NextResponse.json(
+        { error: "videoUrl must be a file uploaded to the deliverables-video bucket or /demo-samples/" },
+        { status: 400 },
+      );
+    }
   }
 
   const demoSafe = isP3DemoSafe(req);
@@ -195,7 +224,7 @@ export async function POST(req: Request) {
   let source: ResponseMeta["source"];
   let usedModel = "fallback";
 
-  if (demoSafe || !getGeminiClient()) {
+  if (demoSafe || !getGeminiClient() || !allowLiveAiCall(req, "audit-video", 25)) {
     audit = getFallbackAudit(videoHint);
     source = "cache";
   } else {
@@ -231,6 +260,9 @@ export async function POST(req: Request) {
         source = "cache";
       }
     } catch (err) {
+      if (err instanceof InvalidVideoUrlError) {
+        return NextResponse.json({ error: err.message }, { status: 400 });
+      }
       if (err instanceof PayloadTooLargeError) {
         return NextResponse.json({ error: err.message }, { status: 413 });
       }
@@ -239,7 +271,7 @@ export async function POST(req: Request) {
     }
   }
 
-  const updatedDb = await persistAuditResult(deliverableId, audit);
+  const updatedDb = await persistAuditResult(deliverableId, campaignId, audit);
   const ms = Date.now() - startedAt;
 
   logP3("audit-video", {

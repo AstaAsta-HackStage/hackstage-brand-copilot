@@ -194,6 +194,7 @@ export async function checkVoiceoverCache(storagePath: string): Promise<string |
   try {
     const res = await fetch(publicUrl, {
       method: "HEAD",
+      redirect: "error",
       signal: AbortSignal.timeout(3_000),
     });
     if (res.ok) {

@@ -23,6 +23,7 @@ import {
 import {
   GeneratedCreatorConceptsSchema,
   MatchRouteInputSchema,
+  allowLiveAiCall,
   isP3DemoSafe,
   isValidUuid,
   logP3,
@@ -486,7 +487,7 @@ export async function POST(req: Request) {
         concepts = cachedConcepts;
         source = "cache";
         usedModel = "lru";
-      } else if (!getGeminiClient()) {
+      } else if (!getGeminiClient() || !allowLiveAiCall(req, "match", 25)) {
         concepts = getFallbackConcepts(optimizedCreators, input.brief);
         source = "cache";
         usedModel = "fallback";
