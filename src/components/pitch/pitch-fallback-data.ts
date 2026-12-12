@@ -219,12 +219,12 @@ export const FALLBACK_CAMPAIGNS: CampaignDetail[] = [
           {
             id: "concept-voltz-mara-1",
             creatorId: VOLTZ_CREATORS[0].id,
-            title: "Soundcheck 23:45 — Zero Crash Backstage",
-            hook0to3s: "Toată lumea bea cafea rece la 12 noaptea. Eu deschid o doză rece fără pic de zahăr.",
+            title: "Sesiune de noapte în studio",
+            hook0to3s: "E aproape unu noaptea în studio și refrenul ăsta tot nu vrea să iasă cum trebuie.",
             scriptBeats: [
-              { sec: "0-3s", action: "Close-up doză + text #ad pe ecran", voiceover: "Soundcheck la 23:45 și zero chef de somn." },
-              { sec: "3-9s", action: "Tranziție rapidă la pupitru cu publicul în spate", voiceover: "VOLTZ Zero ține ritmul sus fără căderea de zahăr de după." },
-              { sec: "9-15s", action: "Toast spre cameră + callout clar", voiceover: "Ia-ți doza din campus și dă play la set." },
+              { sec: "0-3s", action: "Close-up doză + text #ad pe ecran", voiceover: "Deschid un VOLTZ Zero rece, fără zahăr, iau căștile din nou și mai încerc o singură variantă pe bas." },
+              { sec: "3-9s", action: "Tranziție rapidă la pupitru cu lumină de studio", voiceover: "Și exact varianta aia a rămas pe piesă." },
+              { sec: "9-15s", action: "Fragment din mix spre cameră + callout clar", voiceover: "Vă las fragmentul aici, spuneți-mi dacă merită scoasă." },
             ],
             cta: "Găsești ediția Zero în toate punctele partenere din weekend.",
             aiLabel: AI_LABEL,
@@ -243,12 +243,12 @@ export const FALLBACK_CAMPAIGNS: CampaignDetail[] = [
           {
             id: "concept-voltz-tudor-1",
             creatorId: VOLTZ_CREATORS[1].id,
-            title: "Clutch 1v4 fără tremor de cofeină",
-            hook0to3s: "Când e 12-11 pe hartă, ultimul lucru pe care îl vrei e un crash de zahăr.",
+            title: "Clutch 1v4 cu VOLTZ Zero",
+            hook0to3s: "Unu contra patru, runda decisivă, și bineînțeles că toată echipa tace brusc pe Discord.",
             scriptBeats: [
-              { sec: "0-3s", action: "Monitor POV + overlay #parteneriat", voiceover: "Runda decisivă și mai ai 20 de secunde." },
-              { sec: "3-10s", action: "Deschide doza lângă tastatură (fără alte branduri pe birou)", voiceover: "Am schimbat sucul plin de zahăr cu VOLTZ Zero — focus curat pe toată sesiunea." },
-              { sec: "10-15s", action: "Reacție victorie + close-up", voiceover: "GG curat, zero calorii." },
+              { sec: "0-3s", action: "Monitor POV + overlay #parteneriat", voiceover: "Iau o gură de VOLTZ Zero rece, fără zahăr, să rămân cu mintea limpede." },
+              { sec: "3-10s", action: "Deschide doza lângă tastatură (fără alte branduri pe birou)", voiceover: "Primul pică pe mid, al doilea în short, ultimul scapă la milimetru..." },
+              { sec: "10-15s", action: "Reacție victorie + close-up", voiceover: "și gata, am luat meciul la secundă." },
             ],
             cta: "Testează înainte de următorul LAN cu gașca.",
             aiLabel: AI_LABEL,
@@ -267,12 +267,12 @@ export const FALLBACK_CAMPAIGNS: CampaignDetail[] = [
           {
             id: "concept-voltz-anca-1",
             creatorId: VOLTZ_CREATORS[2].id,
-            title: "6:30 AM Tempo Run — Pre-Session Boost",
-            hook0to3s: "Nu sar peste alergarea de dimineață nici când am 8 ore de cursuri după.",
+            title: "Sală la 7 dimineața",
+            hook0to3s: "Azi am antrenament greu la sală de la șapte dimineața și abia m-am trezit.",
             scriptBeats: [
-              { sec: "0-3s", action: "Șireturi + text #ad #parteneriat", voiceover: "6:30 în Herăstrău, 8 kilometri pe ceas." },
-              { sec: "3-10s", action: "Hydration break cu VOLTZ Zero pe bancă", voiceover: "Fără zahăr adăugat, fix energia curată de care ai nevoie la start." },
-              { sec: "10-15s", action: "Finish sprint + zâmbet", voiceover: "Ne vedem la linia de start." },
+              { sec: "0-3s", action: "Geantă de sală + text #ad #parteneriat", voiceover: "Îmi pun în geantă apa, magneziul și un VOLTZ Zero rece, fără zahăr." },
+              { sec: "3-10s", action: "Pregătire înainte de seriile grele cu VOLTZ Zero", voiceover: "Îți dă exact impulsul ăla curat înainte de seriile grele," },
+              { sec: "10-15s", action: "Finish set + cadru curat", voiceover: "fără să te încarce cu zahăr inutil." },
             ],
             cta: "Salvează clipul pentru antrenamentul de mâine.",
             aiLabel: AI_LABEL,
@@ -291,12 +291,12 @@ export const FALLBACK_CAMPAIGNS: CampaignDetail[] = [
           {
             id: "concept-voltz-rares-1",
             creatorId: VOLTZ_CREATORS[3].id,
-            title: "Testul campusului în 15 secunde",
-            hook0to3s: "Îi provocăm pe studenții din Regie să ghicească dacă băutura asta are zahăr.",
+            title: "Pauză de seară în Centrul Vechi",
+            hook0to3s: "După trei ore de mers prin Centrul Vechi cu camera în mână, am oprit la colț pentru niște covrigi calzi și un VOLTZ Zero rece, fără zahăr.",
             scriptBeats: [
-              { sec: "0-3s", action: "Microfon stradal + badge #ad", voiceover: "Test rapid în Regie: ghicești câte grame de zahăr are?" },
-              { sec: "3-10s", action: "2 reacții sincere la prima gură", voiceover: "Gust plin, zero zahăr — reacțiile spun tot." },
-              { sec: "10-15s", action: "Cadru final cu doza rece", voiceover: "VOLTZ Zero trece testul campusului." },
+              { sec: "0-3s", action: "Cadru stradal Centrul Vechi + badge #ad", voiceover: "Sincer, pauza asta de cinci minute ne-a salvat seara," },
+              { sec: "3-10s", action: "Covrigi calzi + doză VOLTZ Zero pe colț de stradă", voiceover: "mai aveam încă două locuri de filmat." },
+              { sec: "10-15s", action: "Cadru final cu doza rece în lumină de seară", voiceover: "Fără zahăr adăugat, fix cât să ducem filmarea până la capăt." },
             ],
             cta: "Spune-ne în comentarii cu ce aromă începi.",
             aiLabel: AI_LABEL,
@@ -439,12 +439,12 @@ export const FALLBACK_CAMPAIGNS: CampaignDetail[] = [
           {
             id: "concept-lumina-elena-1",
             creatorId: VOLTZ_CREATORS[5].id,
-            title: "60 secunde Morning SPF fără peliculă albă",
-            hook0to3s: "Motivul pentru care 9 din 10 fete renunță la SPF înainte de machiaj.",
+            title: "4 săptămâni cu Glow Serum, fără filtre",
+            hook0to3s: "Patru săptămâni cu Lumina Glow Serum, la lumină naturală, fără niciun filtru.",
             scriptBeats: [
-              { sec: "0-3s", action: "Lumină naturală + badge #parteneriat", voiceover: "De ce se strânge fondul de ten peste SPF?" },
-              { sec: "3-11s", action: "Aplicare ser Lumina Skin + machiaj imediat", voiceover: "Textura invizibilă intră în piele în 15 secunde." },
-              { sec: "11-15s", action: "Close-up final fără filtru", voiceover: "Zero urmă albă, doar glow curat." },
+              { sec: "0-3s", action: "Lumină naturală + badge #parteneriat", voiceover: "Zece la sută niacinamidă, fără parfum, testat dermatologic." },
+              { sec: "3-11s", action: "Curățare blândă + aplicare 2 picături de ser Lumina", voiceover: "Seara păstrez rutina simplă: curățare blândă, două picături de ser și cremă hidratantă." },
+              { sec: "11-15s", action: "Close-up final fără filtru", voiceover: "Pielea arată mai calmă și mai uniformă." },
             ],
             cta: "Îl găsești în ediția de iarnă Lumina.",
             aiLabel: AI_LABEL,
@@ -459,17 +459,44 @@ export const FALLBACK_CAMPAIGNS: CampaignDetail[] = [
         uniqueReachEst: 268000,
         offerStatus: "pending",
         creator: VOLTZ_CREATORS[2],
-        concepts: [],
+        concepts: [
+          {
+            id: "concept-lumina-alex-1",
+            creatorId: VOLTZ_CREATORS[2].id,
+            title: "Skincare după sală în 60 de secunde",
+            hook0to3s: "Imediat după sală, pielea sensibilă se irită foarte ușor dacă o încarci cu prea multe produse.",
+            scriptBeats: [
+              { sec: "0-3s", action: "Vestiar după antrenament + badge #parteneriat", voiceover: "Curățare rapidă în vestiar, câteva picături de Lumina Glow Serum fără parfum," },
+              { sec: "3-10s", action: "Aplicare blândă pe ten în lumină naturală", voiceover: "care se așază blând pe ten, și protecție solară înainte să ies pe ușă." },
+              { sec: "10-15s", action: "Ieșire din sală cu ten fresh", voiceover: "Simplu, curat, în șaizeci de secunde." },
+            ],
+            cta: "Rutină completă în ediția de iarnă Lumina.",
+            aiLabel: AI_LABEL,
+          },
+        ],
       },
       {
         id: "cc000000-0000-4000-8000-000000000012",
         campaignId: "d0000000-0000-4000-8000-000000000002",
-        creatorId: VOLTZ_CREATORS[0].id,
+        creatorId: VOLTZ_CREATORS[4].id,
         allocatedFeeEur: 3100,
         uniqueReachEst: 422000,
         offerStatus: "pending",
-        creator: VOLTZ_CREATORS[0],
-        concepts: [],
+        creator: VOLTZ_CREATORS[4],
+        concepts: [
+          {
+            id: "concept-lumina-ioana-1",
+            creatorId: VOLTZ_CREATORS[4].id,
+            title: "Rutină simplă, fără 10 pași",
+            hook0to3s: "Nu cred în rutine cu zece pași pe care le abandonezi după trei zile.",
+            scriptBeats: [
+              { sec: "0-3s", action: "Cadru sincer pe raftul de baie + text #ad", voiceover: "Lumina Glow Serum are zece la sută niacinamidă, zero parfum și e testat dermatologic." },
+              { sec: "3-11s", action: "Aplicare rapidă de dimineață", voiceover: "Îl folosesc zilnic de o lună și se vede exact acel glow discret, natural." },
+            ],
+            cta: "Găsești serul în farmaciile partenere Lumina.",
+            aiLabel: AI_LABEL,
+          },
+        ],
       },
     ],
     deliverables: [
@@ -519,19 +546,29 @@ export function getFallbackCampaignsByAgency(agencyId: string): CampaignDetail[]
   return getAllFallbackCampaigns().filter((c) => c.agencyId === agencyId);
 }
 
-export function resolveCampaignClient(slugOrId?: string | null): CampaignDetail {
+const DEMO_SLUG_ALIASES: Record<string, string> = {
+  "voltz-energy": "voltz-genz-energy",
+  "voltz-genz-energy": "voltz-energy",
+  "lumina-skin": "lumina-skin-glow",
+  "lumina-skin-glow": "lumina-skin",
+};
+
+export function findCampaignClient(slugOrId?: string | null): CampaignDetail | null {
+  if (!slugOrId) return null;
   const pool = getAllFallbackCampaigns();
-  if (!slugOrId) return pool[0];
   const exact = pool.find((c) => c.pitchSlug === slugOrId || c.id === slugOrId);
   if (exact) return exact;
 
-  const lower = slugOrId.toLowerCase();
-  const fuzzy = pool.find(
-    (c) =>
-      c.pitchSlug?.toLowerCase().includes(lower) ||
-      lower.includes(c.brandName.toLowerCase().split(" ")[0] ?? ""),
-  );
-  return fuzzy ?? pool[0];
+  const alias = DEMO_SLUG_ALIASES[slugOrId.toLowerCase()];
+  if (alias) {
+    return pool.find((c) => c.pitchSlug === alias) ?? null;
+  }
+  return null;
+}
+
+export function resolveCampaignClient(slugOrId?: string | null): CampaignDetail {
+  const pool = getAllFallbackCampaigns();
+  return findCampaignClient(slugOrId) ?? pool[0];
 }
 
 const MALE_HANDLES_OR_PREFIXES = [
@@ -615,7 +652,17 @@ const STORYBOARD_FALLBACK_CYCLE = [
   "/assets/pitch-media/story-beauty.jpg",
 ] as const;
 
-export function getStoryboardFrameSrc(niche?: Niche, conceptIndex = 0): string {
+export function getStoryboardFrameSrc(
+  niche?: Niche,
+  conceptIndex = 0,
+  brandContext?: string,
+): string {
+  // Always keep Lumina Skin on skincare/serum photography regardless of creator niche (e.g. @ioana.zice comedy)
+  if (brandContext && brandContext.toLowerCase().includes("lumina")) {
+    return conceptIndex % 2 === 0
+      ? "/assets/pitch-media/story-beauty.jpg"
+      : "/assets/lumina-hero.jpg";
+  }
   switch (niche) {
     case "music":
       return "/assets/pitch-media/story-music.jpg";
@@ -900,12 +947,16 @@ export function simulateBudgetMix(campaign: CampaignDetail, budgetEur: number): 
   const naive = calcUnique(selectedNaive, true);
 
   const naiveUnique = Math.min(naive.unique, Math.round(opt.unique * 0.74));
+  const rawOptOverlap = p1Opt ? opt.overlapPct : Math.min(opt.overlapPct, 0.09);
+  const optOverlap = campaign.matchSummary
+    ? rawOptOverlap
+    : Math.min(rawOptOverlap, 0.14);
   const naiveOverlap = Math.max(
     campaign.matchSummary?.naiveMix.avgOverlapPct ?? 0,
     naive.overlapPct,
+    optOverlap + 0.22,
     0.39,
   );
-  const optOverlap = p1Opt ? opt.overlapPct : Math.min(opt.overlapPct, 0.09);
   const gainPct = Math.round(((opt.unique - naiveUnique) / Math.max(1, naiveUnique)) * 100);
 
   return {

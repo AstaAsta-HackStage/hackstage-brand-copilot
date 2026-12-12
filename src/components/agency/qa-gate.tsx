@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { getCreator } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import type { AuditSeverity, CampaignCreator, DeliverableItem, DeliverableStatus } from "@/types/schema";
+import { AiBadge } from "./ai-badge";
 import { card, display, eyebrow } from "./labels";
 
 const DELIVERABLE_LABEL: Record<DeliverableStatus, string> = {
@@ -110,6 +111,7 @@ function ClipRow({
               <Badge severity={audit.briefScore >= 80 ? "pass" : audit.briefScore >= 60 ? "warning" : "fail"}>
                 Brief <span className="font-[family-name:var(--font-ls-mono)] tabular-nums">{audit.briefScore}/100</span>
               </Badge>
+              <AiBadge />
             </div>
             {issues.length > 0 ? (
               <ul className="flex flex-col gap-1.5">

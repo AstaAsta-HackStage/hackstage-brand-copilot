@@ -1,5 +1,5 @@
 "use client";
-import { parseAsStringLiteral, useQueryState } from "nuqs";
+import { parseAsString, parseAsStringLiteral, useQueryState, useQueryStates } from "nuqs";
 import { ArrowRight } from "lucide-react";
 import { Reveal } from "@/components/agency/lusion-fx";
 import Link from "next/link";
@@ -16,8 +16,15 @@ import { UploadAudit } from "./upload-audit";
 const TABS = ["offer", "ideas", "upload"] as const;
 const TAB_LABEL: Record<(typeof TABS)[number], string> = { offer: "Ofertă", ideas: "Idei", upload: "Upload" };
 
-export function CreatorPortal({ campaign, offer, previous }: { campaign: CampaignDetail; offer: CampaignCreator; previous?: DeliverableItem }) {
+export function CreatorPortal({ campaign, offer: initialOffer }: { campaign: CampaignDetail; offer: CampaignCreator; previous?: DeliverableItem }) {
   const [tab, setTab] = useQueryState("tab", parseAsStringLiteral(TABS).withDefault("offer"));
+  // Switching creator stays on the client (shallow URL update, no server round trip): the page doesn't reload,
+  // the hero swaps its text in place and the content fades over.
+  const [sel, setSel] = useQueryStates({ campaign: parseAsString, creator: parseAsString });
+  const offer = campaign.creators.find((c) => c.creatorId === sel.creator) ?? initialOffer;
+  const previous = campaign.deliverables
+    .filter((d) => d.creatorId === offer.creatorId)
+    .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))[0];
   const creator = offer.creator;
   useLiveRefresh(campaign.id, offer.creatorId);
   const next =
@@ -36,15 +43,13 @@ export function CreatorPortal({ campaign, offer, previous }: { campaign: Campaig
     >
       <div className="lg:col-span-2 lg:mb-4">
         <CreatorHero
-          key={offer.creatorId}
           firstName={creator?.fullName.split(" ")[0] ?? ""}
           handle={creator?.handle ?? ""}
           followers={creator?.followers ?? 0}
           brandName={campaign.brandName}
           feeEur={offer.allocatedFeeEur}
           ready={canFilm(campaign)}
-          naiveOverlap={campaign.matchSummary ? campaign.matchSummary.naiveMix.avgOverlapPct * 100 : undefined}
-          optimisedOverlap={campaign.matchSummary ? campaign.matchSummary.optimizedMix.avgOverlapPct * 100 : undefined}
+          concepts={offer.concepts}
         />
       </div>
       {/* Desktop: left rail (switch creator · tabs), content on the right. Mobile: one column. */}
@@ -57,6 +62,11 @@ export function CreatorPortal({ campaign, offer, previous }: { campaign: Campaig
               key={c.creatorId}
               href={`?campaign=${campaign.id}&creator=${c.creatorId}${tab !== "offer" ? `&tab=${tab}` : ""}`}
               scroll={false}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                e.preventDefault();
+                void setSel({ campaign: campaign.id, creator: c.creatorId });
+              }}
               aria-current={c.creatorId === offer.creatorId ? "true" : undefined}
               ref={c.creatorId === offer.creatorId ? (el) => el?.scrollIntoView({ block: "nearest", inline: "nearest" }) : undefined}
               className={cn(
