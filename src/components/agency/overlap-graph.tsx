@@ -161,7 +161,7 @@ export function OverlapGraph({ graph, brandName, activeIds }: { graph: OverlapGr
         edges={edges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
-        className="dark"
+        className="dark hs-flow"
         fitView
         fitViewOptions={{ padding: 0.2 }}
         nodesDraggable={false}
@@ -173,6 +173,8 @@ export function OverlapGraph({ graph, brandName, activeIds }: { graph: OverlapGr
         maxZoom={1.5}
       >
         <Background gap={24} size={1} color="rgba(255,255,255,0.07)" />
+        {/* keep the React Flow attribution, but as a ≥40 px tap target with legible text (phone QA) */}
+        <style>{".hs-flow .react-flow__attribution{background:transparent}.hs-flow .react-flow__attribution a{display:inline-flex;min-height:40px;align-items:center;padding:0 4px;font-size:11px}"}</style>
       </ReactFlow>
     </div>
   );

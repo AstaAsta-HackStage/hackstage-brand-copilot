@@ -18,62 +18,100 @@ const EASE = "cubic-bezier(.16,1,.3,1)";
 /* ------------------------------------------------------------------ */
 /* Intro loader                                                        */
 /* ------------------------------------------------------------------ */
+/**
+ * Black curtain with a rolling 000→100 counter and a small loading bar. When it reaches 100 the bar breaks in
+ * two at its middle and the halves race out to the screen edges as a thin line; then the curtain opens along
+ * that line (top half up, bottom half down, the counter leaves with the bottom). Once per session.
+ */
 export function IntroLoader() {
   const [n, setN] = useState(0);
-  const [phase, setPhase] = useState<"count" | "leave" | "gone">("count");
+  const [phase, setPhase] = useState<"count" | "split" | "open" | "gone">("count");
 
   useEffect(() => {
     if (sessionStorage.getItem("hs:lusion-intro") || reduced()) {
       const id = requestAnimationFrame(() => setPhase("gone"));
       return () => cancelAnimationFrame(id);
     }
-    sessionStorage.setItem("hs:lusion-intro", "1");
+    // the "seen" flag is written when the curtain opens (writing it here would make React's dev double-run skip it)
     const start = performance.now();
     let raf = 0;
+    let t1: ReturnType<typeof setTimeout> | undefined;
     const tick = (t: number) => {
       const p = Math.min(1, (t - start) / 1600);
       // stepped, slightly irregular progress like a real asset loader
       setN(Math.min(100, Math.round(100 * (1 - Math.pow(1 - p, 2.2)) + (p < 1 ? Math.sin(t / 90) * 2 : 0))));
       if (p < 1) raf = requestAnimationFrame(tick);
-      else setTimeout(() => setPhase("leave"), 250);
+      else t1 = setTimeout(() => setPhase("split"), 200);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(t1);
+    };
   }, []);
 
   useEffect(() => {
-    if (phase !== "leave") return;
-    const t = setTimeout(() => setPhase("gone"), 1000);
-    return () => clearTimeout(t);
+    if (phase === "split") {
+      const t = setTimeout(() => setPhase("open"), 750);
+      return () => clearTimeout(t);
+    }
+    if (phase === "open") {
+      sessionStorage.setItem("hs:lusion-intro", "1");
+      const t = setTimeout(() => setPhase("gone"), 1100);
+      return () => clearTimeout(t);
+    }
   }, [phase]);
 
   if (phase === "gone") return null;
+  const split = phase !== "count";
+  const open = phase === "open";
   const digits = String(Math.max(0, n)).padStart(3, "0").split("");
-  return (
+  // the bar is drawn as two halves that fill one after the other, so it can break at its middle
+  const leftFill = Math.min(100, Math.max(0, n * 2));
+  const rightFill = Math.min(100, Math.max(0, n * 2 - 100));
+  const panel = `transform 1000ms ${EASE}`;
+  const half = (side: "l" | "r") => (
     <div
-      aria-hidden
-      className="fixed inset-0 z-[100] bg-black text-white"
-      style={{ transform: phase === "leave" ? "translateY(-100%)" : "none", transition: `transform 900ms ${EASE}` }}
+      className="absolute top-1/2 overflow-hidden bg-white/20"
+      style={{
+        [side === "l" ? "right" : "left"]: "50%",
+        width: split ? "50vw" : "40px",
+        height: split ? "2px" : "12px",
+        transform: `translateY(-50%) translateX(${split ? (side === "l" ? "-10px" : "10px") : "0px"})`,
+        opacity: open ? 0 : 1,
+        transition: `width 700ms ${EASE} 120ms, height 450ms ${EASE}, transform 300ms ${EASE}, opacity 400ms ease`,
+      }}
     >
-      <div className="absolute top-1/2 left-1/2 h-3 w-20 -translate-x-1/2 -translate-y-1/2 bg-white/20">
-        <div className="h-full bg-white transition-[width] duration-100" style={{ width: `${n}%` }} />
-      </div>
-      <div className="absolute bottom-4 left-5 flex text-[clamp(64px,12vw,160px)] leading-[0.85] font-medium tracking-[-0.06em] tabular-nums">
-        {digits.map((d, i) => (
-          <span key={i} className="relative inline-block h-[0.85em] w-[0.62em] overflow-hidden">
-            <span
-              className="absolute left-0 flex flex-col"
-              style={{ transform: `translateY(-${Number(d) * 10}%)`, transition: `transform 380ms ${EASE}` }}
-            >
-              {"0123456789".split("").map((k) => (
-                <span key={k} className="h-[0.85em]">
-                  {k}
-                </span>
-              ))}
+      <div
+        className="h-full bg-white"
+        style={{ width: `${split ? 100 : side === "l" ? leftFill : rightFill}%`, transition: "width 100ms linear" }}
+      />
+    </div>
+  );
+
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 z-[100] text-white">
+      <div className="pointer-events-auto absolute inset-x-0 top-0 h-1/2 bg-black" style={{ transform: open ? "translateY(-100%)" : "none", transition: panel }} />
+      <div className="pointer-events-auto absolute inset-x-0 bottom-0 h-1/2 bg-black" style={{ transform: open ? "translateY(100%)" : "none", transition: panel }}>
+        <div className="absolute bottom-4 left-5 flex text-[clamp(64px,12vw,160px)] leading-[0.85] font-medium tracking-[-0.06em] tabular-nums">
+          {digits.map((d, i) => (
+            <span key={i} className="relative inline-block h-[0.85em] w-[0.62em] overflow-hidden">
+              <span
+                className="absolute left-0 flex flex-col"
+                style={{ transform: `translateY(-${Number(d) * 10}%)`, transition: `transform 380ms ${EASE}` }}
+              >
+                {"0123456789".split("").map((k) => (
+                  <span key={k} className="h-[0.85em]">
+                    {k}
+                  </span>
+                ))}
+              </span>
             </span>
-          </span>
-        ))}
+          ))}
+        </div>
       </div>
+      {half("l")}
+      {half("r")}
     </div>
   );
 }
