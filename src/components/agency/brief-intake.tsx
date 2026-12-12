@@ -1,0 +1,202 @@
+"use client";
+/**
+ * A1 · Hero Brief Input. PDF dropzone OR brand URL + 2 one-click demo presets.
+ * POST /api/brief (P2). Demo presets fall back to the mock campaigns while the route isn't live.
+ */
+import { Check, FileText, Link2, Loader2, Sparkles, Upload, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { MOCK_BRIEF_LUMINA, MOCK_BRIEF_VOLTZ, MOCK_CAMPAIGN_IDS } from "@/lib/mock-data";
+import { cn, formatEur } from "@/lib/utils";
+import type { AgencyTenant, BriefRequest, BriefResponse } from "@/types/schema";
+import { card, display, eyebrow, withAgency } from "./labels";
+
+type DemoKey = NonNullable<BriefRequest["demoKey"]>;
+
+const DEMOS: { key: DemoKey; label: string; budget: number; fallbackId: string }[] = [
+  { key: "energy_drink", label: "VOLTZ Zero", budget: MOCK_BRIEF_VOLTZ.budgetEur, fallbackId: MOCK_CAMPAIGN_IDS.voltz },
+  { key: "lumina_skin", label: "Lumina Skin", budget: MOCK_BRIEF_LUMINA.budgetEur, fallbackId: MOCK_CAMPAIGN_IDS.lumina },
+];
+
+const STEPS = ["Citesc brief-ul", "Verific reputația brandului", "Caut creatori fără audiență dublată"];
+
+async function postBrief(agencyId: string, input: { file?: File; url?: string; demoKey?: DemoKey }): Promise<BriefResponse> {
+  let res: Response;
+  if (input.file) {
+    const body = new FormData();
+    body.set("file", input.file);
+    body.set("agencyId", agencyId);
+    res = await fetch("/api/brief", { method: "POST", body });
+  } else {
+    res = await fetch("/api/brief", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ agencyId, url: input.url, demoKey: input.demoKey } satisfies BriefRequest),
+    });
+  }
+  if (!res.ok) throw new Error(`/api/brief ${res.status}`);
+  return res.json();
+}
+
+export function BriefIntake({ agency }: { agency: AgencyTenant }) {
+  const router = useRouter();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [url, setUrl] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!busy) return;
+    const t = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 900);
+    return () => clearInterval(t);
+  }, [busy]);
+
+  const go = (campaignId: string) => router.push(withAgency(`/agency/campaigns/${campaignId}`, agency.slug));
+
+  async function run(input: { file?: File; url?: string; demoKey?: DemoKey }, fallbackId?: string) {
+    setError(null);
+    setStep(0);
+    setBusy(true);
+    const minDelay = new Promise((r) => setTimeout(r, 2400)); // let the steps read on stage
+    try {
+      const data = await postBrief(agency.id, input);
+      await minDelay;
+      if (data.campaignId) return go(data.campaignId);
+      if (fallbackId) return go(fallbackId);
+      throw new Error("missing campaignId");
+    } catch {
+      await minDelay;
+      if (fallbackId) return go(fallbackId);
+      setBusy(false);
+      setError("Extragerea live nu e disponibilă încă. Încearcă unul dintre brief-urile demo.");
+    }
+  }
+
+  const pickFile = (f: File | undefined) => {
+    if (!f) return;
+    if (f.type !== "application/pdf") return setError("Brief-ul trebuie să fie un PDF.");
+    setError(null);
+    setFile(f);
+    setUrl("");
+  };
+
+  const canSubmit = !busy && (file !== null || /^https?:\/\/\S+\.\S+/.test(url.trim()));
+
+  if (busy) {
+    return (
+      <div className={cn(card, "flex flex-col gap-5 p-8")} aria-live="polite">
+        <p className={eyebrow}>Analiză în curs</p>
+        <ul className="flex flex-col gap-3">
+          {STEPS.map((label, i) => (
+            <li key={label} className={cn("flex items-center gap-3 text-[15px]", i > step && "text-[#9BA3B4]")}>
+              {i < step ? (
+                <Check className="size-4 text-[#16A34A]" />
+              ) : i === step ? (
+                <Loader2 className="size-4 animate-spin text-brand" />
+              ) : (
+                <span className="size-4 rounded-full border border-[#E4E4E7]" />
+              )}
+              {label}
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className={cn(card, "flex flex-col gap-5 p-6")}>
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            pickFile(e.dataTransfer.files[0]);
+          }}
+          className={cn(
+            "flex flex-col items-center gap-2 rounded-xl border border-dashed border-[#D4D4D8] px-6 py-10 text-center transition-colors",
+            dragging ? "border-brand bg-brand/5" : "hover:border-[#A1A1AA] hover:bg-[#FAFAF9]",
+          )}
+        >
+          <Upload className="size-6 text-[#71717A]" />
+          <span className="text-[15px] font-medium">Trage aici PDF-ul brief-ului</span>
+          <span className="text-sm text-[#71717A]">sau apasă pentru a alege fișierul</span>
+        </button>
+        <input ref={inputRef} type="file" accept="application/pdf" className="hidden" onChange={(e) => pickFile(e.target.files?.[0])} />
+
+        {file && (
+          <div className="flex items-center gap-3 rounded-lg bg-[#F8F7F4] px-3 py-2 text-sm">
+            <FileText className="size-4 text-brand" />
+            <span className="flex-1 truncate">{file.name}</span>
+            <button type="button" aria-label="Elimină fișierul" onClick={() => setFile(null)} className="text-[#71717A] hover:text-[#09090B]">
+              <X className="size-4" />
+            </button>
+          </div>
+        )}
+
+        <div className="flex items-center gap-3 text-xs text-[#9BA3B4]">
+          <span className="h-px flex-1 bg-[#E4E4E7]" />
+          sau
+          <span className="h-px flex-1 bg-[#E4E4E7]" />
+        </div>
+
+        <form
+          className="flex gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (canSubmit) run(file ? { file } : { url: url.trim() });
+          }}
+        >
+          <label className="flex h-11 flex-1 items-center gap-2 rounded-lg border border-[#E4E4E7] px-3 focus-within:border-brand">
+            <Link2 className="size-4 text-[#71717A]" />
+            <input
+              type="url"
+              value={url}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                if (e.target.value) setFile(null);
+              }}
+              placeholder="https://site-ul-brandului.ro"
+              className="flex-1 bg-transparent text-sm outline-none placeholder:text-[#9BA3B4]"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={!canSubmit}
+            className="h-11 rounded-lg bg-brand px-5 text-sm font-medium text-brand-foreground transition-opacity disabled:opacity-40"
+          >
+            Analizează brief-ul
+          </button>
+        </form>
+
+        {error && <p className="text-sm text-[#DC2626]">{error}</p>}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
+        <span className="text-[#71717A]">Demo rapid:</span>
+        {DEMOS.map((d) => (
+          <button
+            key={d.key}
+            type="button"
+            onClick={() => run({ demoKey: d.key }, d.fallbackId)}
+            className="inline-flex items-center gap-2 rounded-full border border-[#E4E4E7] bg-white px-4 py-1.5 transition-colors hover:border-brand hover:text-brand"
+          >
+            <Sparkles className="size-3.5" />
+            <span className={display}>{d.label}</span>
+            <span className="font-mono text-xs tabular-nums text-[#71717A]">{formatEur(d.budget)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
