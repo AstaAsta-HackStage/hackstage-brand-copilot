@@ -7,7 +7,9 @@
  *  - `fromXxx(req)` → row / partial row for `.insert()` / `.update()`.
  * Mappers never throw: numeric strings are coerced (NaN → 0), bad jsonb becomes
  * null / [] / undefined and unknown enum values fall back to the first state,
- * so one bad row can't 500 a page. `embedding` is never exposed.
+ * so one bad row can't 500 a page. Nullable columns the contract requires
+ * (creators.tone / engagement_rate / brand_safety_score, campaign_creators
+ * .allocated_fee_eur / unique_reach_est) map null → "" / 0. `embedding` is never exposed.
  */
 import type { z } from "zod";
 import {
@@ -35,7 +37,9 @@ import {
 } from "@/types/schema";
 
 /* ================================================================== */
-/* Row types (PostgREST JSON). numeric → number | string, jsonb → unknown */
+/* Row types — mirror supabase/migrations/20261212100000_init.sql      */
+/* exactly (nullability included). PostgREST JSON: numeric →           */
+/* number | string, int → number, jsonb → unknown, timestamptz → ISO.  */
 /* ================================================================== */
 export type AgencyRow = {
   id: string;
@@ -51,25 +55,26 @@ export type CreatorRow = {
   agency_id: string;
   handle: string;
   full_name: string;
-  niche: string;
+  niche: string; // CHECK-constrained to NICHES
   tone: string | null;
-  followers: number | string;
-  avg_views: number | string;
-  engagement_rate: number | string;
-  rate_eur: number | string;
-  audience_clusters: string[] | null;
+  followers: number; // int not null default 0
+  avg_views: number; // int not null default 0
+  engagement_rate: number | string | null; // numeric(6,4), 0..1
+  rate_eur: number | string; // numeric(10,2) not null
+  audience_clusters: string[]; // text[] not null default '{}'
   bio_summary: string | null;
-  brand_safety_score: number | string;
+  brand_safety_score: number | null; // int 0..100
   avatar_url: string | null;
   /** Optional so selects that skip it (see CREATOR_SELECT) still type-check. */
   embedding?: string | number[] | null;
+  created_at: string;
 };
 
 export type CreatorOverlapRow = {
   agency_id: string;
   creator_a_id: string;
   creator_b_id: string;
-  overlap_pct: number | string;
+  overlap_pct: number | string; // numeric(5,4) not null, 0..1
 };
 
 export type CampaignRow = {
@@ -77,11 +82,11 @@ export type CampaignRow = {
   agency_id: string;
   brand_name: string;
   brand_url: string | null;
-  budget_eur: number | string;
-  status: string;
-  brief_json: unknown;
-  risk_json: unknown;
-  match_summary_json: unknown;
+  budget_eur: number | string; // numeric(12,2) not null
+  status: string; // not null default 'draft', CHECK-constrained to CAMPAIGN_STATUSES
+  brief_json: unknown; // jsonb, nullable
+  risk_json: unknown; // jsonb, nullable
+  match_summary_json: unknown; // jsonb, nullable
   pitch_slug: string | null;
   created_at: string;
   updated_at: string;
@@ -91,10 +96,11 @@ export type CampaignCreatorRow = {
   id: string;
   campaign_id: string;
   creator_id: string;
-  allocated_fee_eur: number | string;
-  unique_reach_est: number | string;
-  concepts_json: unknown;
-  offer_status: string;
+  allocated_fee_eur: number | string | null; // numeric(10,2)
+  unique_reach_est: number | null; // int
+  concepts_json: unknown; // jsonb not null default '[]'
+  offer_status: string; // not null default 'pending', CHECK-constrained to OFFER_STATUSES
+  created_at: string;
   /** Present when selected as `*, creators(<CREATOR_SELECT>)` (PostgREST embed). */
   creators?: CreatorRow | null;
 };
@@ -104,17 +110,17 @@ export type DeliverableRow = {
   campaign_id: string;
   creator_id: string;
   video_url: string;
-  duration_sec: number | string | null;
-  status: string;
-  audit_json: unknown;
+  duration_sec: number | string | null; // numeric
+  status: string; // not null default 'uploaded', CHECK-constrained to DELIVERABLE_STATUSES
+  audit_json: unknown; // jsonb, nullable
   brand_feedback: string | null;
   created_at: string;
-  updated_at: string;
+  updated_at: string; // also maintained by the deliverables_set_updated_at trigger
 };
 
 /** Creator columns without the 768-dim embedding — use in `.select(CREATOR_SELECT)`. */
 export const CREATOR_SELECT =
-  "id, agency_id, handle, full_name, niche, tone, followers, avg_views, engagement_rate, rate_eur, audience_clusters, bio_summary, brand_safety_score, avatar_url";
+  "id, agency_id, handle, full_name, niche, tone, followers, avg_views, engagement_rate, rate_eur, audience_clusters, bio_summary, brand_safety_score, avatar_url, created_at";
 
 /* ================================================================== */
 /* Coercion helpers                                                   */
@@ -191,12 +197,15 @@ export function toCreatorProfile(row: CreatorRow): CreatorProfile {
     handle: row.handle,
     fullName: row.full_name,
     niche: oneOf(NICHES, row.niche, NICHES[0]),
+    // Nullable column, required by the contract → null maps to "" (no tone on file).
     tone: row.tone ?? "",
     followers: int(row.followers),
     avgViews: int(row.avg_views),
+    // Nullable column, required by the contract → null maps to 0 (num() handles it).
     engagementRate: num(row.engagement_rate),
     rateEur: num(row.rate_eur),
-    audienceClusters: Array.isArray(row.audience_clusters) ? row.audience_clusters : [],
+    audienceClusters: row.audience_clusters,
+    // Nullable column, required by the contract → null maps to 0 (conservative: "not vetted").
     brandSafetyScore: num(row.brand_safety_score),
     bioSummary: row.bio_summary ?? undefined,
     avatarUrl: row.avatar_url ?? null,
@@ -226,6 +235,7 @@ export function toCampaignCreator(row: CampaignCreatorRow, creatorRow?: CreatorR
     id: row.id,
     campaignId: row.campaign_id,
     creatorId: row.creator_id,
+    // Nullable columns, required by the contract → null maps to 0 (not allocated / not estimated yet).
     allocatedFeeEur: num(row.allocated_fee_eur),
     uniqueReachEst: int(row.unique_reach_est),
     concepts: parseConcepts(row.concepts_json),
@@ -244,7 +254,7 @@ export function toDeliverableItem(row: DeliverableRow): DeliverableItem {
     status: oneOf(DELIVERABLE_STATUSES, row.status, "uploaded"),
     audit: parseJson(VideoAuditReportSchema, row.audit_json) ?? undefined,
     brandFeedback: row.brand_feedback ?? undefined,
-    createdAt: row.created_at ?? undefined,
+    createdAt: row.created_at,
   };
 }
 
@@ -288,6 +298,8 @@ export type DeliverableUpdateRow = Partial<Pick<DeliverableRow, "audit_json" | "
  * are set (absent ≠ null); `id` is not included — use it in `.eq("id", req.id)`.
  */
 export function fromUpdateDeliverable(req: UpdateDeliverableRequest): DeliverableUpdateRow {
+  // The deliverables_set_updated_at trigger overwrites this with now(); it is set here
+  // only so the patch is never an empty object.
   const patch: DeliverableUpdateRow = { updated_at: new Date().toISOString() };
   if (req.status !== undefined) patch.status = req.status;
   if (req.audit !== undefined) patch.audit_json = req.audit;
