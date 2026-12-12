@@ -6,7 +6,7 @@
 import { Check, FileText, Link2, Loader2, Sparkles, Upload, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { MOCK_BRIEF_LUMINA, MOCK_BRIEF_VOLTZ, MOCK_CAMPAIGN_IDS } from "@/lib/mock-data";
+import { MOCK_BRIEF_LUMINA, MOCK_BRIEF_VOLTZ, MOCK_CAMPAIGN_IDS, getAgency, getCampaign } from "@/lib/mock-data";
 import { cn, formatEur } from "@/lib/utils";
 import type { AgencyTenant, BriefRequest, BriefResponse } from "@/types/schema";
 import { card, display, eyebrow, withAgency } from "./labels";
@@ -17,6 +17,9 @@ const DEMOS: { key: DemoKey; label: string; budget: number; fallbackId: string }
   { key: "energy_drink", label: "VOLTZ Zero", budget: MOCK_BRIEF_VOLTZ.budgetEur, fallbackId: MOCK_CAMPAIGN_IDS.voltz },
   { key: "lumina_skin", label: "Lumina Skin", budget: MOCK_BRIEF_LUMINA.budgetEur, fallbackId: MOCK_CAMPAIGN_IDS.lumina },
 ];
+
+/** The demo campaigns belong to one tenant (Wave); fallbacks open them under that tenant so data and theme match. */
+const DEMO_OWNER = getAgency(getCampaign(MOCK_CAMPAIGN_IDS.voltz)?.agencyId ?? "");
 
 const STEPS = ["Citesc brief-ul", "Verific reputația brandului", "Caut creatori fără audiență dublată"];
 
@@ -54,7 +57,9 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
     return () => clearInterval(t);
   }, [busy]);
 
-  const go = (campaignId: string) => router.push(withAgency(`/agency/campaigns/${campaignId}`, agency.slug));
+  const go = (campaignId: string, slug = agency.slug) => router.push(withAgency(`/agency/campaigns/${campaignId}`, slug));
+  const goDemo = (campaignId: string) => go(campaignId, DEMO_OWNER?.slug ?? agency.slug);
+  const demoElsewhere = DEMO_OWNER && DEMO_OWNER.id !== agency.id;
 
   async function run(input: { file?: File; url?: string; demoKey?: DemoKey }, fallbackId?: string) {
     setError(null);
@@ -65,11 +70,11 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
       const data = await postBrief(agency.id, input);
       await minDelay;
       if (data.campaignId) return go(data.campaignId);
-      if (fallbackId) return go(fallbackId);
+      if (fallbackId) return goDemo(fallbackId);
       throw new Error("missing campaignId");
     } catch {
       await minDelay;
-      if (fallbackId) return go(fallbackId);
+      if (fallbackId) return goDemo(fallbackId);
       setBusy(false);
       setError("Extragerea live nu e disponibilă încă. Încearcă unul dintre brief-urile demo.");
     }
@@ -196,6 +201,7 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
             <span className="font-mono text-xs tabular-nums text-[#71717A]">{formatEur(d.budget)}</span>
           </button>
         ))}
+        {demoElsewhere && <span className="basis-full text-center text-xs text-[#71717A]">Demo-urile se deschid în {DEMO_OWNER.name}.</span>}
       </div>
     </div>
   );
