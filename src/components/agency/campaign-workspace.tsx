@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import { cn, formatCompact, formatEur } from "@/lib/utils";
 import type { CampaignDetail, CampaignStatus, MatchResponse, OverlapGraphData } from "@/types/schema";
 import { KpiStrip } from "./kpi-strip";
+import { AiBadge } from "./ai-badge";
 import { NICHE_LABEL, STATUS_LABEL, STATUS_TONE, card, display, eyebrow, initials, withAgency } from "./labels";
 import { OverlapGraph } from "./overlap-graph";
 import { QaGate } from "./qa-gate";
@@ -138,7 +139,12 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
             <h1 className={cn(display, "text-3xl font-semibold")}>{campaign.brandName}</h1>
             <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", STATUS_TONE[status])}>{STATUS_LABEL[status]}</span>
           </div>
-          {campaign.brief && <p className="max-w-2xl text-sm text-white/70">{campaign.brief.objective}</p>}
+          {campaign.brief && (
+            <div className="flex max-w-2xl flex-col gap-2">
+              <p className="text-sm text-white/70">{campaign.brief.objective}</p>
+              <AiBadge />
+            </div>
+          )}
         </div>
         <nav className="flex w-full gap-1 rounded-full bg-[#15161C] p-1 text-sm sm:w-auto" aria-label="Secțiuni campanie">
           {TABS.map((t) => (
@@ -270,8 +276,9 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
               </ul>
             </section>
 
-            {/* Sticky so the single CTA stays on screen on 800px-tall laptops */}
-            <div className="sticky bottom-4 z-10 rounded-[20px] bg-black shadow-[0_-12px_16px_-8px_#000]">
+            {/* The single CTA: first in the right column on desktop (visible without scrolling, never over the list),
+                last on phones (after the creators it sends). */}
+            <div className="lg:order-first">
               {status === "draft" ? (
               <div className="flex flex-col gap-2">
                 <button
