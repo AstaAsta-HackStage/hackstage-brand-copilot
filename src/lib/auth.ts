@@ -7,6 +7,7 @@
  *   agency_admin  { role, agency_id }               runs one agency
  *   super_admin   { role }                          sees every agency
  */
+import { io } from "next/cache";
 import { NextResponse } from "next/server";
 import { ACCOUNT_ROLES, type AccountRole } from "@/lib/routes";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -28,6 +29,9 @@ const text = (value: unknown) => (typeof value === "string" && value ? value : n
 /** The signed-in account, or null. The token is verified by Supabase (`getClaims`), not just decoded. */
 export async function getSessionUser(): Promise<SessionUser | null> {
   if (!isSupabaseConfigured()) return null;
+  // The Supabase client reads Date.now() when it starts and when it checks the token's expiry; in a page,
+  // io() keeps those reads out of the prerender.
+  await io();
   const supabase = await createServerSupabase();
   const { data, error } = await supabase.auth.getClaims();
   if (error || !data) return null;
