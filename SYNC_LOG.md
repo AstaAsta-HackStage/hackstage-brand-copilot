@@ -30,6 +30,8 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
   - `src/lib/mock-data.ts`: `MOCK_CAMPAIGNS` now has 3 (new: Trotix, Nova Records, 10 000 €, `sent_to_brand`, pitch `/pitch/trotix-campus-ride`, id `MOCK_CAMPAIGN_IDS.trotix`); `MOCK_CREATORS` now has 15 (adds Nova's @nadia.vocals, @edi.drillro, @toma.vinyl, which were already in the DB; no field changes). New exports: `MOCK_BRIEF_TROTIX`, `MOCK_RISK_TROTIX`, `MOCK_GRAPH_TROTIX`, `MOCK_CONCEPTS_TROTIX`. Mix: +36.3% unique reach, overlap 46.7% → 8.4%. Don't assume `MOCK_CAMPAIGNS[0..1]` are the only ones; filter by `agencyId`.
   - DB: after the 18:00 `db:seed`, Nova has 1 campaign; `reset_demo` v3 keeps it as seeded. No schema or `/api/*` shape changes.
 
+- **[17:10] [P4 → @ALL] DESIGN.md: `/creator` may use the WebGL spheres on desktop only (≥1024 px, `<HeroSpheres minWidth={1024} captions={…} fallback={…}>`); phones stay WebGL-free. Creator portal now has a two-column desktop layout + hero (line reveal, rolling fee).**
+
 - **[17:00] [P1 → @P5 @P2] White-label bug on `/pitch` and `/brand*` with the Nova cookie — needed before the 18:00 merge round**
   - Seen live with `hs_agency=nova-records`: `/pitch/lumina-skin-glow` shows "Nova Records × Lumina Skin" in Nova red, and `/brand/showcase` under Nova lists Wave's VOLTZ + Lumina.
   - P5 · `/pitch/[slug]`: the agency (name + accent) comes **only** from `campaign.agencyId`, never from `?agency=` or the cookie. `src/app/pitch/[slug]/page.tsx`: stop passing `sp.agency ?? cookieAgency`; `pitch-client.tsx`: `resolveAgencyClient(campaign.agencyId)` (today `agencySlug ?? readAgencyCookieClient() ?? campaign.agencyId`).
