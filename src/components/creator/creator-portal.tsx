@@ -16,12 +16,22 @@ import { UploadAudit } from "./upload-audit";
 const TABS = ["offer", "ideas", "upload"] as const;
 const TAB_LABEL: Record<(typeof TABS)[number], string> = { offer: "Ofertă", ideas: "Idei", upload: "Încarcă" };
 
-export function CreatorPortal({ campaign, offer: initialOffer }: { campaign: CampaignDetail; offer: CampaignCreator; previous?: DeliverableItem }) {
+/** `canSwitch`: the demo creator switcher (admins previewing); a signed-in creator only ever sees themself. */
+export function CreatorPortal({
+  campaign,
+  offer: initialOffer,
+  canSwitch = true,
+}: {
+  campaign: CampaignDetail;
+  offer: CampaignCreator;
+  previous?: DeliverableItem;
+  canSwitch?: boolean;
+}) {
   const [tab, setTab] = useQueryState("tab", parseAsStringLiteral(TABS).withDefault("offer"));
   // Switching creator stays on the client (shallow URL update, no server round trip): the page doesn't reload,
   // the hero swaps its text in place and the content fades over.
   const [sel, setSel] = useQueryStates({ campaign: parseAsString, creator: parseAsString });
-  const offer = campaign.creators.find((c) => c.creatorId === sel.creator) ?? initialOffer;
+  const offer = (canSwitch && campaign.creators.find((c) => c.creatorId === sel.creator)) || initialOffer;
   const previous = campaign.deliverables
     .filter((d) => d.creatorId === offer.creatorId)
     .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))[0];
@@ -68,12 +78,12 @@ export function CreatorPortal({ campaign, offer: initialOffer }: { campaign: Cam
       {/* Desktop: left rail (switch creator · tabs), content on the right. Mobile: one column. */}
       <aside className="contents lg:sticky lg:top-24 lg:flex lg:flex-col lg:gap-6">
 
-      {campaign.creators.length > 1 && (
+      {canSwitch && campaign.creators.length > 1 && (
         <p className="-mb-2 font-[family-name:var(--font-ls-mono)] text-[11px] tracking-[0.04em] text-white/45 uppercase lg:mb-0">
           Demo · alt creator
         </p>
       )}
-      {campaign.creators.length > 1 && (
+      {canSwitch && campaign.creators.length > 1 && (
         <nav aria-label="Schimbă creatorul (demo)" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
           {campaign.creators.map((c) => (
             <Link
