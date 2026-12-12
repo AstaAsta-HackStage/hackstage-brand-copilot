@@ -8,12 +8,12 @@
  *   super_admin   { role }                          sees every agency
  */
 import { NextResponse } from "next/server";
+import { ACCOUNT_ROLES, type AccountRole } from "@/lib/routes";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createServerSupabase } from "@/lib/supabase/server";
 import type { ApiError } from "@/types/schema";
 
-export const ACCOUNT_ROLES = ["creator", "agency_admin", "super_admin"] as const;
-export type AccountRole = (typeof ACCOUNT_ROLES)[number];
+export { ACCOUNT_ROLES, ROLE_HOME, type AccountRole } from "@/lib/routes";
 
 export interface SessionUser {
   id: string;
@@ -22,13 +22,6 @@ export interface SessionUser {
   agencyId: string | null;
   creatorId: string | null;
 }
-
-/** Where each role lands after login, and where the proxy sends a role that opened another role's page. */
-export const ROLE_HOME: Record<AccountRole, string> = {
-  creator: "/creator",
-  agency_admin: "/agency",
-  super_admin: "/admin",
-};
 
 const text = (value: unknown) => (typeof value === "string" && value ? value : null);
 
