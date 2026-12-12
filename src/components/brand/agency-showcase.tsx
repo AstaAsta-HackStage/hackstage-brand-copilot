@@ -6,7 +6,9 @@ import { useSearchParams } from "next/navigation";
 import { ArrowUpRight, CheckCircle2, Send, ShieldCheck, Sparkles, X } from "lucide-react";
 import { QUERY_KEYS, ROUTES } from "@/lib/routes";
 import {
+  getAgencyLogoSrc,
   getAllFallbackCampaigns,
+  getCreatorPortraitSrc,
   getPublicCreators,
   readAgencyCookieClient,
   resolveAgencyClient,
@@ -46,6 +48,7 @@ export function AgencyShowcase({
   const secondaryPitchUrl = `${ROUTES.pitch(secondaryCampaign.pitchSlug ?? secondaryCampaign.id)}?budget=${secondaryCampaign.budgetEur}`;
 
   const [nicheFilter, setNicheFilter] = useState<"all" | Niche>("all");
+  const [brokenAvatars, setBrokenAvatars] = useState<Record<string, boolean>>({});
   const [modalOpen, setModalOpen] = useState(false);
   const [company, setCompany] = useState("");
   const [workEmail, setWorkEmail] = useState("");
@@ -79,10 +82,16 @@ export function AgencyShowcase({
 
         <div className="relative mx-auto max-w-6xl px-4 sm:px-8">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#F4EFE6]/15 pb-4">
-            <div className="flex items-center gap-2.5">
-              <span className="size-2.5 rounded-full" style={{ backgroundColor: accentColor }} />
+            <div className="flex items-center gap-3">
+              <span className="inline-flex items-center rounded-[2px] bg-[#F4EFE6] px-2.5 py-1">
+                <img
+                  src={getAgencyLogoSrc(agency.slug)}
+                  alt={agency.name}
+                  className="h-5 w-auto object-contain"
+                />
+              </span>
               <span className="font-mono text-xs tracking-wide text-[#C6A87D]">
-                {agency.name} — Parteneriate Branduri
+                Parteneriate Branduri
               </span>
             </div>
             <div className="flex items-center gap-4 font-mono text-xs">
@@ -98,13 +107,13 @@ export function AgencyShowcase({
           <div className="mt-10 grid items-center gap-10 lg:grid-cols-12">
             <div className="lg:col-span-7">
               <p className="text-sm text-[#C6A87D]">
-                Optimizare de audiență unică și conformitate ANPC garantată
+                Selecție de talente pe public unic · Pre-check ANPC inclus
               </p>
               <h1 className="mt-3 font-serif text-4xl font-medium leading-[1.04] tracking-tight sm:text-6xl">
-                Campanii cu creatori construite pe matematică, nu pe presupuneri.
+                Mixuri de creatori fără fani plătiți de două ori.
               </h1>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-[#9BA3B4] sm:text-lg">
-                Îți selectăm mixul optim de artiști și influenceri fără fani plătiți de două ori, livrăm concepte audio-video pregătite și verificăm automat fiecare clip înainte de postare.
+                Îți alegem artiștii care nu se canibalizează pe același public, pregătim scenariile și verificăm fiecare cadru înainte să iasă live.
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -242,31 +251,57 @@ export function AgencyShowcase({
           </div>
 
           <div className="divide-y divide-[#E4E4E7] border-b border-[#E4E4E7]">
-            {filteredRoster.map((c) => (
-              <div
-                key={c.id}
-                className="grid items-center gap-4 py-4 sm:grid-cols-12"
-              >
-                <div className="sm:col-span-4">
-                  <div className="font-serif text-xl font-medium">{c.fullName}</div>
-                  <div className="font-mono text-xs text-[#71717A]">
-                    {c.handle} · {NICHE_LABELS[c.niche]}
+            {filteredRoster.map((c) => {
+              const initials = c.fullName
+                .split(" ")
+                .map((p) => p[0])
+                .join("")
+                .slice(0, 2)
+                .toUpperCase();
+              return (
+                <div
+                  key={c.id}
+                  className="group grid items-center gap-4 py-4 sm:grid-cols-12"
+                >
+                  <div className="flex items-center gap-3.5 sm:col-span-4">
+                    {!brokenAvatars[c.id] ? (
+                      <div className="relative size-10 shrink-0 overflow-hidden rounded-[2px] border border-[#E4E4E7] bg-[#070B14]">
+                        <img
+                          src={getCreatorPortraitSrc(c.handle, c.avatarUrl)}
+                          alt={c.fullName}
+                          onError={() =>
+                            setBrokenAvatars((prev) => ({ ...prev, [c.id]: true }))
+                          }
+                          className="h-full w-full object-cover grayscale transition-all duration-300 group-hover:scale-105 group-hover:grayscale-0"
+                        />
+                      </div>
+                    ) : (
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-[2px] bg-[#070B14] font-mono text-xs font-semibold text-[#F4EFE6]">
+                        {initials}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="font-serif text-xl font-medium">{c.fullName}</div>
+                      <div className="font-mono text-xs text-[#71717A]">
+                        {c.handle} · {NICHE_LABELS[c.niche]}
+                      </div>
+                    </div>
+                  </div>
+                  <p className="text-sm text-[#52525B] sm:col-span-5">{c.bioSummary}</p>
+                  <div className="flex items-center justify-between gap-4 font-mono text-xs sm:col-span-3 sm:justify-end">
+                    <span className="tabular-nums text-[#09090B]">
+                      {Math.round(c.followers / 1000)}K fani
+                    </span>
+                    <span className="tabular-nums text-[#52525B]">
+                      {(c.engagementRate * 100).toFixed(1)}% ER
+                    </span>
+                    <span className="tabular-nums text-[#16A34A]">
+                      Safety {c.brandSafetyScore}
+                    </span>
                   </div>
                 </div>
-                <p className="text-sm text-[#52525B] sm:col-span-5">{c.bioSummary}</p>
-                <div className="flex items-center justify-between gap-4 font-mono text-xs sm:col-span-3 sm:justify-end">
-                  <span className="tabular-nums text-[#09090B]">
-                    {Math.round(c.followers / 1000)}K fani
-                  </span>
-                  <span className="tabular-nums text-[#52525B]">
-                    {(c.engagementRate * 100).toFixed(1)}% ER
-                  </span>
-                  <span className="tabular-nums text-[#16A34A]">
-                    Safety {c.brandSafetyScore}
-                  </span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>

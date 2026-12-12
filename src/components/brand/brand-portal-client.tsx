@@ -9,6 +9,7 @@ import { QUERY_KEYS, ROUTES } from "@/lib/routes";
 import { useCampaignRealtime } from "@/lib/realtime";
 import {
   formatCampaignStatusRo,
+  getAgencyLogoSrc,
   getAllFallbackCampaigns,
   readAgencyCookieClient,
   resolveAgencyClient,
@@ -116,7 +117,14 @@ export function BrandPortalClient({
         <div className="mx-auto flex max-w-6xl flex-col justify-between gap-6 px-4 sm:px-8 lg:flex-row lg:items-center">
           <div>
             <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs text-[#C6A87D]">
-              <span>Portal Client · {agency.name}</span>
+              <span className="inline-flex items-center rounded-[2px] bg-[#F4EFE6] px-2 py-0.5">
+                <img
+                  src={getAgencyLogoSrc(agency.slug)}
+                  alt={agency.name}
+                  className="h-4 w-auto object-contain"
+                />
+              </span>
+              <span>Portal Client</span>
               <span className="opacity-40">/</span>
               <span className="text-[#86EFAC]">
                 {formatCampaignStatusRo(activeDetail.status)}

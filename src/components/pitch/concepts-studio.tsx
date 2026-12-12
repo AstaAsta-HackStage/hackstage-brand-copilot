@@ -136,10 +136,10 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E4E4E7] pb-6">
           <div>
             <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl">
-              Scenarii TikTok și preview audio per creator
+              Idei de filmare și preview vocal per creator
             </h2>
             <p className="mt-1.5 text-sm text-[#52525B]">
-              Fiecare creator primește un scenariu adaptat tonului său și poate asculta ritmul livrării înainte de filmare.
+              Fiecare creator primește direcția de scenariu potrivită stilului său — apasă pe secvențe sau ascultă ritmul de livrare.
             </p>
           </div>
           <span className="font-mono text-[11px] text-[#71717A]">{AI_LABEL}</span>

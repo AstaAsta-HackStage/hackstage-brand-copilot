@@ -69,7 +69,7 @@ export function BrandSafetyProof({
               Brand-Safety Creatori și reguli legale pentru {brandName}
             </h2>
             <p className="mt-1.5 text-sm text-[#52525B]">
-              Fiecare creator din mix este auditat pe conținutul anterior, iar fiecare clip trece prin pre-check ANPC înainte de publicare.
+              Istoricul fiecărui creator din propunere a fost verificat înainte să trimitem lista, iar fiecare clip trece prin controlul ANPC înainte de postare.
             </p>
           </div>
 
@@ -191,7 +191,7 @@ export function BrandSafetyProof({
               )}
 
               <p className="border-t border-[#E4E4E7] pt-4 text-xs leading-relaxed text-[#52525B]">
-                Fiecare filmare trimisă de creator este verificată automat la secundă pentru marcajul legal ANPC și absența produselor rivale înainte să devină vizibilă în Delivery Room.
+                Toate clipurile trec prin verificarea #ad / #parteneriat și a brandurilor concurente înainte să apară în Delivery Room.
               </p>
             </div>
           </div>
