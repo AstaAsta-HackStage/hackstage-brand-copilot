@@ -6,17 +6,24 @@
 import { ArrowDown, ArrowUp, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { MOCK_CAMPAIGN_IDS } from "@/lib/mock-data";
 import { cn, formatEur } from "@/lib/utils";
 import type { Campaign } from "@/types/schema";
 import { STATUS_LABEL, withAgency } from "./labels";
 
 const PAGE = 4;
+// The seeded demo campaigns (VOLTZ, Lumina, Trotix) stay on top, so test briefs never push them out of sight
+const PINNED: string[] = [MOCK_CAMPAIGN_IDS.voltz, MOCK_CAMPAIGN_IDS.lumina, MOCK_CAMPAIGN_IDS.trotix];
 const fmtDate = (iso: string) =>
   new Intl.DateTimeFormat("ro-RO", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Bucharest" }).format(
     new Date(iso),
   );
 
-export function RecentCampaigns({ campaigns, agencySlug }: { campaigns: Campaign[]; agencySlug?: string }) {
+export function RecentCampaigns({ campaigns: all, agencySlug }: { campaigns: Campaign[]; agencySlug?: string }) {
+  const campaigns = [
+    ...PINNED.flatMap((id) => all.filter((c) => c.id === id)),
+    ...all.filter((c) => !PINNED.includes(c.id)),
+  ];
   const label = "font-[family-name:var(--font-ls-mono)] text-[11px] tracking-[0.04em] uppercase";
   const [shown, setShown] = useState(PAGE);
   const [from, setFrom] = useState(PAGE); // first index of the batch that just appeared (animates in)

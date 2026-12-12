@@ -267,6 +267,8 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
 
       {error && <p className="rounded-2xl bg-[#DC2626]/15 px-5 py-3 text-[14px] text-[#F87171]">{error}</p>}
 
+      {/* The demo briefs are Wave's campaigns: other tenants (Nova) don't get buttons that open another agency */}
+      {!demoElsewhere && (
       <div className="flex flex-wrap items-center gap-3">
         <span className={`${label} mr-2 text-white/50`}>demo rapid</span>
         {DEMOS.map((d) => (
@@ -281,8 +283,8 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
             <span className="font-[family-name:var(--font-ls-mono)] text-[12px] tabular-nums opacity-60">{formatEur(d.budget)}</span>
           </button>
         ))}
-        {demoElsewhere && <span className="text-[13px] text-white/50">se deschid în {DEMO_OWNER.name}</span>}
       </div>
+      )}
     </section>
   );
 }

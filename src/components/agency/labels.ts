@@ -1,3 +1,4 @@
+import { getCreator } from "@/lib/mock-data";
 import type { CampaignStatus, Niche, RiskLevel } from "@/types/schema";
 
 /** Shared P4 workspace styling (DESIGN.md v2 · Studio Noir). */
@@ -54,6 +55,14 @@ export const initials = (handle: string) =>
     .slice(0, 2)
     .map((p) => p[0]?.toUpperCase())
     .join("");
+
+/** A creator's initials from their real name ("Cosmin Stan" → "CS"); the handle only when the name is unknown. */
+export const creatorInitials = (creatorId: string, handle: string) => {
+  const name = getCreator(creatorId)?.fullName.trim();
+  if (!name) return initials(handle);
+  const parts = name.split(/\s+/);
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts.at(-1)?.[0] ?? "") : "")).toUpperCase();
+};
 
 /** Keep the Role Switcher's ?agency= param on internal links. */
 export const withAgency = (path: string, agencySlug?: string) =>
