@@ -189,13 +189,28 @@ export function BudgetSimulator({
                   <XAxis dataKey="name" tick={{ fill: "rgba(255,255,255,0.65)", fontSize: 12 }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fill: "rgba(255,255,255,0.5)", fontSize: 11 }} axisLine={false} tickLine={false} />
                   <Tooltip
+                    cursor={false}
                     formatter={(val) => [`${Number(val ?? 0).toLocaleString("ro-RO")}K fani unici`, "Reach"]}
                     contentStyle={{
                       backgroundColor: "#0B0C10",
                       borderRadius: "16px",
-                      border: "1px solid rgba(255,255,255,0.15)",
+                      border: "1px solid rgba(255,255,255,0.14)",
+                      boxShadow: "0 16px 36px rgba(0,0,0,0.65)",
                       color: "#FFFFFF",
                       fontSize: "12px",
+                      padding: "10px 14px",
+                    }}
+                    labelStyle={{
+                      color: "rgba(255,255,255,0.62)",
+                      fontFamily: "var(--font-ls-mono), monospace",
+                      fontSize: "11px",
+                      marginBottom: "4px",
+                    }}
+                    itemStyle={{
+                      color: "#FFFFFF",
+                      fontWeight: 500,
+                      fontSize: "12px",
+                      padding: 0,
                     }}
                   />
                   <Bar dataKey="reach" radius={[8, 8, 0, 0]} maxBarSize={96}>

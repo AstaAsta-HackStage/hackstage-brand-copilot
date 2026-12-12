@@ -24,7 +24,26 @@ function readBrand(el: HTMLElement | null) {
   return v || "#2563EB";
 }
 
-export function HeroSpheres({ naiveOverlap = 42, optimisedOverlap = 8 }: { naiveOverlap?: number; optimisedOverlap?: number }) {
+type Captions = { naive: string; optimised: string; aria: string };
+const AGENCY_CAPTIONS: Captions = { naive: "○ mix naiv", optimised: "● mix optimizat", aria: "Comută între mixul naiv și cel optimizat" };
+
+/**
+ * `minWidth`: only mount WebGL from this viewport width up (the creator portal keeps phones WebGL-free);
+ * below it `fallback` is rendered instead (default: the shader / Canvas 2D spheres).
+ */
+export function HeroSpheres({
+  naiveOverlap = 42,
+  optimisedOverlap = 8,
+  captions = AGENCY_CAPTIONS,
+  minWidth,
+  fallback,
+}: {
+  naiveOverlap?: number;
+  optimisedOverlap?: number;
+  captions?: Captions;
+  minWidth?: number;
+  fallback?: React.ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<"pending" | "three" | "fallback">("pending");
   const [brand, setBrand] = useState("#2563EB");
@@ -35,10 +54,11 @@ export function HeroSpheres({ naiveOverlap = 42, optimisedOverlap = 8 }: { naive
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const id = requestAnimationFrame(() => {
       setBrand(readBrand(ref.current));
-      setMode(!reduced && hasWebGl() ? "three" : "fallback");
+      const wideEnough = !minWidth || window.matchMedia(`(min-width: ${minWidth}px)`).matches;
+      setMode(!reduced && wideEnough && hasWebGl() ? "three" : "fallback");
     });
     return () => cancelAnimationFrame(id);
-  }, []);
+  }, [minWidth]);
 
   useEffect(() => {
     if (mode !== "three") return;
@@ -48,7 +68,8 @@ export function HeroSpheres({ naiveOverlap = 42, optimisedOverlap = 8 }: { naive
     return () => clearInterval(t);
   }, [mode]);
 
-  if (mode === "fallback") return <AudienceSpheres />;
+  if (mode === "fallback") return fallback !== undefined ? fallback : <AudienceSpheres />;
+  if (mode === "pending" && fallback !== undefined && minWidth) return <div ref={ref}>{fallback}</div>;
 
   const toggle = () => {
     lastClick.current = Date.now();
@@ -61,7 +82,7 @@ export function HeroSpheres({ naiveOverlap = 42, optimisedOverlap = 8 }: { naive
       <div
         role="button"
         tabIndex={0}
-        aria-label="Comută între mixul naiv și cel optimizat"
+        aria-label={captions.aria}
         onClick={toggle}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
@@ -74,7 +95,7 @@ export function HeroSpheres({ naiveOverlap = 42, optimisedOverlap = 8 }: { naive
         {mode === "three" && <AudienceScene brand={brand} optimised={optimised} />}
       </div>
       <div className="mt-2 flex items-center justify-between font-[family-name:var(--font-ls-mono)] text-[11px] tracking-[0.04em] text-white/60 uppercase">
-        <span>{optimised ? "● mix optimizat" : "○ mix naiv"} · click</span>
+        <span>{optimised ? captions.optimised : captions.naive} · click</span>
         <span className="tabular-nums">overlap {pad(optimised ? optimisedOverlap : naiveOverlap)}%</span>
       </div>
     </div>

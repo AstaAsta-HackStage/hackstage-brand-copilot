@@ -486,15 +486,26 @@ export function AudienceSpheres() {
 /* ------------------------------------------------------------------ */
 /* Text + scroll reveals                                               */
 /* ------------------------------------------------------------------ */
-export function LineReveal({ lines, delay = 0, className }: { lines: React.ReactNode[]; delay?: number; className?: string }) {
+export function LineReveal({
+  lines,
+  delay = 0,
+  className,
+  afterIntro = true,
+}: {
+  lines: React.ReactNode[];
+  delay?: number;
+  className?: string;
+  /** wait for the agency intro curtain on a first visit (pages without the curtain pass false) */
+  afterIntro?: boolean;
+}) {
   const [on, setOn] = useState(false);
   useEffect(() => {
     // wait for the intro curtain on first visit
-    const wait = sessionStorage.getItem("hs:lusion-intro-done") ? 0 : 1900;
-    sessionStorage.setItem("hs:lusion-intro-done", "1");
+    const wait = !afterIntro || sessionStorage.getItem("hs:lusion-intro-done") ? 0 : 1900;
+    if (afterIntro) sessionStorage.setItem("hs:lusion-intro-done", "1");
     const t = setTimeout(() => setOn(true), wait + delay);
     return () => clearTimeout(t);
-  }, [delay]);
+  }, [delay, afterIntro]);
   return (
     <span className={className}>
       {lines.map((l, i) => (

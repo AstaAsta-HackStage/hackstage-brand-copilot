@@ -16,17 +16,47 @@ export const VOICEOVER_LANGUAGE_CODE = "ro";
 export const VOICEOVER_OUTPUT_FORMAT = "mp3_44100_192" as const;
 
 export const VOICEOVER_VOICE_SETTINGS = {
+  stability: 0.0,
+  similarityBoost: 0.75,
+} as const;
+
+export const VOICEOVER_EDITORIAL_SETTINGS = {
   stability: 0.5,
   similarityBoost: 0.75,
 } as const;
 
+const EDITORIAL_CONCEPT_IDS = new Set<string>([
+  "concept-7",
+  "concept-8",
+  "concept-9",
+  "concept-13",
+  "concept-14",
+  "concept-15",
+]);
+
+export function resolveVoiceSettingsForConcept(
+  conceptId?: string,
+  voiceStyle?: string,
+): { stability: number; similarityBoost: number } {
+  const style = (voiceStyle ?? "").toLowerCase();
+  if (
+    (conceptId && EDITORIAL_CONCEPT_IDS.has(conceptId)) ||
+    style.includes("calm") ||
+    style.includes("beauty") ||
+    style.includes("editorial")
+  ) {
+    return VOICEOVER_EDITORIAL_SETTINGS;
+  }
+  return VOICEOVER_VOICE_SETTINGS;
+}
+
 export const PRESET_VOICES = {
   energetic: process.env.ELEVENLABS_VOICE_ENERGETIC?.trim() || "JBFqnCBsd6RMkjVDRZzb",
   calm: process.env.ELEVENLABS_VOICE_CALM?.trim() || "EXAVITQu4vr4xnSDxMaL",
-  hype: process.env.ELEVENLABS_VOICE_HYPE?.trim() || "TX3LPaxmHKxFdv7VOQHJ",
+  hype: process.env.ELEVENLABS_VOICE_HYPE?.trim() || "bIHbv24MWmeRgasZH58o",
   editorial: process.env.ELEVENLABS_VOICE_EDITORIAL?.trim() || "XrExE9yKIg1WjnnlVkGX",
-  playful: process.env.ELEVENLABS_VOICE_PLAYFUL?.trim() || "cgSgspJ2msm6clMCkdW9",
-  narrator: process.env.ELEVENLABS_VOICE_NARRATOR?.trim() || "pNInz6obpgDQGcFmaJgB",
+  playful: process.env.ELEVENLABS_VOICE_PLAYFUL?.trim() || "FGY2WhTYpPnrIDTdsKH5",
+  narrator: process.env.ELEVENLABS_VOICE_NARRATOR?.trim() || "cjVigY5qzO86Huf0OWal",
 } as const;
 
 const ALLOWED_PRESET_IDS = new Set<string>(Object.values(PRESET_VOICES));
@@ -141,7 +171,7 @@ export function buildVoiceoverStoragePath(
     conceptId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 48) || "concept";
   const digest = createHash("sha256")
     .update(
-      `${voiceId}:${VOICEOVER_MODEL_ID}:${VOICEOVER_OUTPUT_FORMAT}:${normalizeVoiceoverText(text)}`,
+      `v3h:${voiceId}:${VOICEOVER_MODEL_ID}:${VOICEOVER_OUTPUT_FORMAT}:${normalizeVoiceoverText(text)}`,
     )
     .digest("hex")
     .slice(0, 16);

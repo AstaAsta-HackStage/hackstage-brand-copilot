@@ -19,7 +19,7 @@ One register for the whole product: **a black stage where the data are physical 
 | Area | Owner | Notes |
 | :--- | :--- | :--- |
 | Agency `/agency/*` | P4 | Hero spheres on `/agency`; campaign page keeps the React Flow graph (dark theme) + KPI strip. |
-| Creator `/creator/*` | P4 | Mobile-first 390 px. No WebGL on this route (battery, old phones): CSS spheres only. |
+| Creator `/creator/*` | P4 | Mobile-first 390 px, two columns from `lg`. Hero with line reveal + rolling fee. WebGL spheres **desktop only** (≥1024 px); phones get no WebGL (battery, old phones). |
 | Brand `/brand`, Pitch `/pitch/[slug]` | P5 | Adopt tokens + components below; pitch hero may use the same `<AudienceScene>`. |
 | Shell, `/`, `globals.css` | P1 | Topbar goes dark (see §2 Topbar). |
 
@@ -84,7 +84,7 @@ CSS vars: `--font-display` → Manrope, `--font-ls-mono` → IBM Plex Mono (set 
 
 ## 5. Motion & 3D
 
-Library: **three.js + @react-three/fiber + @react-three/drei** (allowed from v2). Always loaded with `next/dynamic({ ssr: false })`, never on `/creator/*`.
+Library: **three.js + @react-three/fiber + @react-three/drei** (allowed from v2). Always loaded with `next/dynamic({ ssr: false })`. On `/creator/*` only from 1024 px up (`<HeroSpheres minWidth={1024}>`), never on phones.
 
 1. **`<AudienceScene>`** in `src/components/agency/three/audience-scene.tsx` (P4; P5 can import it, or ask P4 to move it to a shared folder), wrapped by `<HeroSpheres>` — glossy **metaballs** (three `MarchingCubes` + `MeshPhysicalMaterial` with clearcoat, studio `Lightformer` environment, no remote HDRs), simple spring physics, the pointer pushes them, click toggles *naive ↔ optimised*. Naive = huddled, melting into one blob (shared fans); optimised = separate drops. Caps: DPR ≤ 1.5, ≤ 12 balls, pauses when off-screen.
 2. **Intro curtain** — black screen, rolling `000 → 100` odometer bottom-left + thin bar, slides up (900 ms, `cubic-bezier(.16,1,.3,1)`), once per session.

@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
 import {
   PRESET_VOICES,
+  VOICEOVER_EDITORIAL_SETTINGS,
   VOICEOVER_FALLBACK_MODEL_ID,
   VOICEOVER_LANGUAGE_CODE,
   VOICEOVER_MODEL_ID,
   VOICEOVER_OUTPUT_FORMAT,
-  VOICEOVER_VOICE_SETTINGS,
   buildVoiceoverStoragePath,
   checkVoiceoverCache,
   getPrewarmedFallbackVoiceoverUrl,
   resolveVoiceForCreator,
+  resolveVoiceSettingsForConcept,
   streamToBuffer,
   syncConceptAudioUrl,
   truncateVoiceoverText,
@@ -119,6 +120,7 @@ export async function POST(req: Request) {
       ? [voiceId]
       : [voiceId, PRESET_VOICES.energetic];
 
+  const voiceSettings = resolveVoiceSettingsForConcept(input.conceptId, input.voiceStyle);
   const modelCandidates = [VOICEOVER_MODEL_ID, VOICEOVER_FALLBACK_MODEL_ID];
 
   outer: for (const activeModelId of modelCandidates) {
@@ -130,7 +132,10 @@ export async function POST(req: Request) {
             modelId: activeModelId,
             languageCode: VOICEOVER_LANGUAGE_CODE,
             outputFormat: VOICEOVER_OUTPUT_FORMAT,
-            voiceSettings: VOICEOVER_VOICE_SETTINGS,
+            voiceSettings:
+              activeModelId === VOICEOVER_MODEL_ID
+                ? voiceSettings
+                : VOICEOVER_EDITORIAL_SETTINGS,
           }),
           14_000,
           `elevenlabs-tts-${activeModelId}`,
