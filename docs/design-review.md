@@ -1,5 +1,15 @@
 # Design review — „să nu arate a AI slop” (P6, sâmbătă 12 dec)
 
+> **Status 18:30:** review-ul de mai jos e pe v1 (temă deschisă, Cormorant). Între timp DESIGN.md v2 **Studio Noir** (P4 + P6) a înlocuit tema: fundal negru, Manrope + IBM Plex Mono, sfere 3D pe Agenție, doză 3D pe pitch. Punctele de temă (1), fonturi, culoare grafic și hero Agenție sunt **depășite / rezolvate de redesign**.
+>
+> **Rămase valabile (QA pe telefon real, Android Chrome, Vercel):**
+> - 🔴 Date de test pe Vercel: campania „HACKSTAGE 0 €” apare prima pe `/brand` → **Reset demo** înainte de QA și de finală (P1).
+> - 🟠 Ținte tactile < 40 px: „Reset demo” 24 px (P1, topbar); tab-uri pitch Propunere/Clipuri și (01)(02)(03) 24 px, „Înapoi la portal” 14 px, marcaje timeline 10–14 px (P5); link „Campanii” 16 px (P4).
+> - 🟠 Text < 11 px: vitrina (57 texte), pitch (37), `/brand` (15) — greu de citit pe telefon și proiector (P5).
+> - 🟠 Engleză rămasă: descriere campanie + card risc (P1/P2), constatări audit „No #ad…”, „No change needed” (P3), reguli brief pe Creator (P1), bio creatori în vitrină (P1).
+> - 🟡 Marcaje audit după finalul clipului de ~10 s (P3).
+> - ✅ Fără overflow orizontal, ~60 fps peste tot, fără erori JS, încărcare < 4 s.
+
 > Făcut pe local (`npm run dev`, date mock) la 1440×900 și 390×844, raportat la `DESIGN.md`.
 > Fiecare punct: **ce se vede → de ce pare generat → ce schimbi concret**. Prioritate: 🔴 face cea mai mare diferență pe proiector · 🟠 vizibil · 🟡 finisaj.
 > Regula de aur: juriul vede 4 minute. Repară întâi ce apare în demo (Agenție → campanie VOLTZ → telefon Creator → pitch hero → Approve).
