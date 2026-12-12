@@ -43,8 +43,8 @@ Rulează la **17:00** (după Checkpoint #1), la **01:00** și la **08:30**. Note
 - [ ] **Art. 9.1:** zero imagini/fonturi/muzică cu copyright terț (fonturi: Cormorant Garamond, Space Grotesk, Inter, Space Mono = OFL)
 - [ ] **Art. 5.2:** `README.md` listează toate bibliotecile OSS și tool-urile AI
 - [ ] **Art. 5.5:** URL Vercel public; juriul are acces de citire pe repo
-- [ ] Clipul `clip_a_fail_test.mp4` generează exact 2 alerte: lipsă `#ad` + concurent **BlitzVolt** la `00:07`; `clip_b_pass_test.mp4` 0 alerte
-- [ ] `BlitzVolt` e în `competitorBrands` (brief extras din `VoltPulse_Zero_Brief.pdf`)
+- [ ] Clipul `voltz-fail.mp4` generează exact 2 alerte: lipsă `#ad` + concurent **RedPeak** la `00:07`; `voltz-pass.mp4` 0 alerte
+- [ ] `RedPeak` e în `competitorBrands` (brief extras din `VOLTZ_Energy_Brief.pdf`)
 - [ ] Rulează `docs/qa-console.js` în Console pe fiecare rută (vezi mai jos)
 
 ## Raport rapid (șablon)

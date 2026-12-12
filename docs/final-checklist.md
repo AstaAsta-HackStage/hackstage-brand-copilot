@@ -4,7 +4,7 @@
 - [x] 10:00–10:45 DESIGN.md + `docs/theme.css` → trimis la P1/P4/P5
 - [ ] 10:45–11:30 Moodboard (opțional — DESIGN.md §2 are deja cele 2 registre; dacă ai timp, 2 coloane în Figma/Stitch)
 - [x] 11:30–13:30 Asseturi SVG + 2 brief-uri PDF → trimis la P2 (`public/demo-samples/` + `public/demo-samples/`)
-- [ ] 13:30–15:00 Filmat `clip_a_fail_test.mp4` + `clip_b_pass_test.mp4` → **P3 la 15:00** (`docs/clip-filming-script.md`)
+- [ ] 13:30–15:00 Filmat `voltz-fail.mp4` + `voltz-pass.mp4` → **P3 la 15:00** (`docs/clip-filming-script.md`)
 - [ ] 17:00 QA #1 · 01:00 QA #2 · 08:30 QA #3 (`docs/qa-checklist.md`)
 
 ## Duminică
