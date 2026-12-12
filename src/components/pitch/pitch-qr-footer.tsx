@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { Check, CheckCircle2, Copy, Printer } from "lucide-react";
+import { ArrowUpRight, Check, CheckCircle2, Copy, Printer } from "lucide-react";
 import type { CampaignDetail, CampaignStatus } from "@/types/schema";
 
 interface PitchQrFooterProps {
   campaign: CampaignDetail;
   budget: number;
   currentStatus: CampaignStatus;
+  accentColor?: string;
   onApproved: (nextStatus: CampaignStatus) => void;
 }
 
@@ -16,6 +17,7 @@ export function PitchQrFooter({
   campaign,
   budget,
   currentStatus,
+  accentColor = "#2563EB",
   onApproved,
 }: PitchQrFooterProps) {
   const [copied, setCopied] = useState(false);
@@ -69,92 +71,115 @@ export function PitchQrFooter({
     <footer
       id="pitch-approval"
       data-reveal
-      className="relative overflow-hidden bg-[#070B14] py-16 text-[#F4EFE6] print:break-inside-avoid print:!opacity-100 print:!transform-none"
+      className="relative overflow-hidden bg-black py-20 text-white print:break-inside-avoid print:!opacity-100 print:!transform-none"
     >
       {/* Giant subtle background watermark */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-2 select-none text-center font-serif text-[15vw] font-semibold leading-none tracking-tight text-[#F4EFE6]/[0.035]"
+        className="pointer-events-none absolute inset-x-0 bottom-2 select-none text-center text-[15vw] font-medium leading-none tracking-[-0.04em] text-white/[0.03]"
       >
         {campaign.brandName.split(" ")[0].toUpperCase()}
       </div>
 
-      <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 sm:px-8 lg:grid-cols-12">
-        {/* Left: Live scannable QR Code */}
-        <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center lg:col-span-6">
-          <div className="shrink-0 rounded-[2px] border border-[#F4EFE6]/20 bg-white p-3.5">
-            <QRCodeSVG
-              value={shareUrl}
-              size={148}
-              bgColor="#FFFFFF"
-              fgColor="#070B14"
-              level="M"
-            />
-          </div>
-          <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#C6A87D]">
-              Acces mobil instant · Fără parolă
-            </p>
-            <h3 className="mt-1 font-serif text-2xl font-medium">
-              Scanează QR-ul pe telefon
-            </h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#9BA3B4]">
-              Linkul păstrează bugetul simulat ({budget.toLocaleString("ro-RO")} €) și ascunde panoul intern al agenției.
-            </p>
-            <div className="mt-3 flex flex-wrap items-center gap-2.5 print:hidden">
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="inline-flex items-center gap-2 rounded-[2px] border border-[#F4EFE6]/20 px-3 py-1.5 font-mono text-xs text-[#F4EFE6] hover:bg-[#F4EFE6]/10"
-              >
-                {copied ? <Check className="size-3.5 text-[#16A34A]" /> : <Copy className="size-3.5" />}
-                {copied ? "Link copiat!" : "Copiază link privat"}
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-2 rounded-[2px] border border-[#F4EFE6]/20 px-3 py-1.5 font-mono text-xs text-[#C6A87D] hover:bg-[#F4EFE6]/10"
-              >
-                <Printer className="size-3.5" />
-                Export PDF
-              </button>
-            </div>
-          </div>
+      <div className="relative mx-auto max-w-6xl px-4 sm:px-8">
+        <div className="mb-8 flex items-end justify-between gap-4">
+          <h2 className="text-[clamp(30px,3.6vw,48px)] font-medium leading-[0.98] tracking-[-0.04em]">
+            Aprobare &amp; Distribuție
+          </h2>
+          <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+            Undă verde ……… (06)
+          </span>
         </div>
 
-        {/* Right: Single Primary Approval CTA */}
-        <div className="rounded-[2px] border border-[#F4EFE6]/15 bg-[#0D1322]/90 p-6 lg:col-span-6">
-          <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#C6A87D]">
-            Decizie campanie · 1 click
+        <div className="grid items-stretch gap-6 lg:grid-cols-12">
+          {/* Left: Live scannable QR Code Card */}
+          <div className="flex flex-col items-start gap-6 rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-7 sm:flex-row sm:items-center lg:col-span-6">
+            <div className="shrink-0 rounded-[20px] bg-white p-3.5">
+              <QRCodeSVG
+                value={shareUrl}
+                size={136}
+                bgColor="#FFFFFF"
+                fgColor="#000000"
+                level="M"
+              />
+            </div>
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+                Acces mobil instant • Fără parolă
+              </p>
+              <h3 className="mt-1.5 text-2xl font-medium tracking-[-0.03em]">
+                Scanează QR-ul pe telefon
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-white/65">
+                Păstrează bugetul de {budget.toLocaleString("ro-RO")} € în format curat pentru client.
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-2 print:hidden">
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[#15161C] px-4 py-1.5 font-mono text-xs text-white transition-colors hover:bg-white hover:text-black"
+                >
+                  {copied ? <Check className="size-3.5 text-[#4ADE80]" /> : <Copy className="size-3.5" />}
+                  {copied ? "Link copiat!" : "Copiază link"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[#15161C] px-4 py-1.5 font-mono text-xs text-white/75 transition-colors hover:bg-white hover:text-black"
+                >
+                  <Printer className="size-3.5" />
+                  Export PDF
+                </button>
+              </div>
+            </div>
           </div>
-          <h3 className="mt-1.5 font-serif text-2xl font-medium">
-            {isAlreadyApproved
-              ? "Campanie aprobată și trimisă către creatori"
-              : "Trimite undă verde echipei"}
-          </h3>
-          <p className="mt-2 text-sm text-[#9BA3B4]">
-            {isAlreadyApproved
-              ? "Creatorii din mix au primit ofertele și conceptele pe telefon. Urmărește clipurile verificate în tab-ul Delivery Room."
-              : "La un click distanță, creatorii primesc invitația și briefing-ul în telefon, iar tu urmărești aici doar clipurile gata verificate ANPC."}
-          </p>
 
-          <button
-            type="button"
-            disabled={isAlreadyApproved || approving}
-            onClick={handleApproveCampaign}
-            className={`mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[2px] px-6 py-3 font-mono text-xs font-semibold uppercase tracking-[0.1em] transition-all sm:w-auto ${
-              isAlreadyApproved
-                ? "border border-[#BBF7D0]/30 bg-[#16A34A]/20 text-[#86EFAC]"
-                : "bg-[#F4EFE6] text-[#070B14] hover:opacity-90"
-            }`}
-          >
-            {isAlreadyApproved && <CheckCircle2 className="size-4" />}
-            {approving
-              ? "Se trimite aprobarea..."
-              : isAlreadyApproved
-                ? "Campanie aprobată de Brand"
-                : "Aprobă Campania & Trimite la Creatori"}
-          </button>
+          {/* Right: Single Decisive Approval CTA (--brand pill) */}
+          <div className="flex flex-col justify-between rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-7 lg:col-span-6">
+            <div>
+              <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+                Decizie campanie • 1 click
+              </div>
+              <h3 className="mt-1.5 text-2xl font-medium tracking-[-0.03em]">
+                {isAlreadyApproved
+                  ? "Campanie aprobată și trimisă către creatori"
+                  : "Trimite undă verde echipei"}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-white/65">
+                {isAlreadyApproved
+                  ? "Creatorii din mix au primit ofertele pe telefon. Urmărește clipurile în tab-ul Clipuri."
+                  : "Creatorii primesc instant briefing-ul, iar tu vezi aici doar clipurile verificate ANPC."}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              disabled={isAlreadyApproved || approving}
+              onClick={handleApproveCampaign}
+              style={
+                !isAlreadyApproved
+                  ? { backgroundColor: accentColor, color: "#FFFFFF" }
+                  : undefined
+              }
+              className={`group mt-6 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium transition-opacity sm:w-auto ${
+                isAlreadyApproved
+                  ? "border border-[#16A34A]/30 bg-[#16A34A]/15 text-[#4ADE80]"
+                  : "hover:opacity-90"
+              }`}
+            >
+              {isAlreadyApproved && <CheckCircle2 className="size-4" />}
+              <span>
+                {approving
+                  ? "Se trimite aprobarea..."
+                  : isAlreadyApproved
+                    ? "Campanie aprobată de Brand"
+                    : "Aprobă Campania & Trimite la Creatori"}
+              </span>
+              {!isAlreadyApproved && (
+                <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:rotate-45" />
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </footer>
