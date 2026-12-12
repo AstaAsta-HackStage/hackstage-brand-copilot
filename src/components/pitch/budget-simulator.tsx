@@ -1,5 +1,9 @@
 "use client";
 
+import { useRef } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
 import {
   Bar,
   BarChart,
@@ -10,7 +14,10 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { AnimatedNumber } from "./animated-number";
 import type { BudgetSimulation } from "./pitch-fallback-data";
+
+gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 interface BudgetSimulatorProps {
   budget: number;
@@ -62,11 +69,34 @@ export function BudgetSimulator({
           { label: "Scale Festival", value: 22000 },
         ];
 
+  const sectionRef = useRef<HTMLElement>(null);
   const optSpread = Math.min(18, Math.max(8, Math.round(18 - simulation.optimizedOverlapPct * 40)));
+
+  useGSAP(
+    () => {
+      if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        return;
+      }
+      gsap.from("[data-venn-left]", {
+        attr: { cx: 48 },
+        duration: 0.9,
+        ease: "power2.out",
+        scrollTrigger: { trigger: sectionRef.current, start: "top 82%", once: true },
+      });
+      gsap.from("[data-venn-right]", {
+        attr: { cx: 72 },
+        duration: 0.9,
+        ease: "power2.out",
+        scrollTrigger: { trigger: sectionRef.current, start: "top 82%", once: true },
+      });
+    },
+    { scope: sectionRef },
+  );
 
   return (
     <section
       id="budget-simulator"
+      ref={sectionRef}
       data-reveal
       className="relative border-b border-[#E4E4E7] bg-white py-14 text-[#09090B] print:break-inside-avoid print:!opacity-100 print:!transform-none"
     >
@@ -84,10 +114,10 @@ export function BudgetSimulator({
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl">
-              Simulare buget și audiență unică
+              Nu mai plăti de două ori aceiași fani
             </h2>
             <p className="mt-1.5 text-sm text-[#52525B]">
-              Ajustează bugetul pentru a recalcula instant creatorii selectați și suprapunerea de public.
+              Mișcă bugetul și vezi în timp real cine intră în mix și cât public nou câștigi față de o selecție clasică.
             </p>
           </div>
           <div className="text-left sm:text-right">
@@ -95,7 +125,10 @@ export function BudgetSimulator({
               Buget simulat
             </span>
             <div className="font-serif text-4xl font-medium tabular-nums text-[#09090B]">
-              {budget.toLocaleString("ro-RO")} €
+              <AnimatedNumber
+                value={budget}
+                format={(n) => `${Math.round(n).toLocaleString("ro-RO")} €`}
+              />
             </div>
           </div>
         </div>
@@ -184,7 +217,7 @@ export function BudgetSimulator({
               Câștig net față de selecția naivă
             </div>
             <div className="mt-2 font-serif text-4xl font-medium tabular-nums text-[#B48A4E] sm:text-5xl">
-              +{simulation.efficiencyGainPct}% audiență nouă
+              +<AnimatedNumber value={simulation.efficiencyGainPct} format={(n) => `${Math.round(n)}%`} /> audiență nouă
             </div>
             <p className="mt-3 text-sm leading-relaxed text-[#52525B]">
               O selecție clasică după numărul brut de urmăritori repetă aceiași fani în proporție de{" "}
@@ -215,9 +248,9 @@ export function BudgetSimulator({
                   Mix optimizat ({Math.round(simulation.optimizedOverlapPct * 100)}%)
                 </div>
                 <svg viewBox="0 0 120 46" className="mt-1.5 h-10 w-28" aria-hidden="true">
-                  <circle cx={60 - optSpread * 1.9} cy="23" r="14" fill={accentColor} fillOpacity="0.14" stroke={accentColor} strokeWidth="1.2" />
+                  <circle data-venn-left cx={60 - optSpread * 1.9} cy="23" r="14" fill={accentColor} fillOpacity="0.14" stroke={accentColor} strokeWidth="1.2" />
                   <circle cx="60" cy="23" r="14" fill="#B48A4E" fillOpacity="0.16" stroke="#B48A4E" strokeWidth="1.2" />
-                  <circle cx={60 + optSpread * 1.9} cy="23" r="14" fill={accentColor} fillOpacity="0.14" stroke={accentColor} strokeWidth="1.2" />
+                  <circle data-venn-right cx={60 + optSpread * 1.9} cy="23" r="14" fill={accentColor} fillOpacity="0.14" stroke={accentColor} strokeWidth="1.2" />
                 </svg>
               </div>
             </div>
@@ -228,7 +261,10 @@ export function BudgetSimulator({
                   Vizualizări estimate
                 </div>
                 <div className="mt-1 font-serif text-2xl font-medium tabular-nums text-[#09090B]">
-                  {simulation.estViews.toLocaleString("ro-RO")}
+                  <AnimatedNumber
+                    value={simulation.estViews}
+                    format={(n) => Math.round(n).toLocaleString("ro-RO")}
+                  />
                 </div>
               </div>
               <div>
@@ -236,7 +272,7 @@ export function BudgetSimulator({
                   Economie CPV
                 </div>
                 <div className="mt-1 font-serif text-2xl font-medium tabular-nums text-[#16A34A]">
-                  -{savedCpvPct}% / view
+                  -<AnimatedNumber value={savedCpvPct} format={(n) => `${Math.round(n)}%`} /> / view
                 </div>
               </div>
             </div>

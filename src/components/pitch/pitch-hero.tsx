@@ -2,12 +2,14 @@
 
 import { useRef, useState } from "react";
 import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import type { AgencyTenant, CampaignDetail } from "@/types/schema";
 import { AI_LABEL } from "@/types/schema";
-import type { BudgetSimulation } from "./pitch-fallback-data";
+import { AnimatedNumber } from "./animated-number";
+import { getAgencyLogoSrc, type BudgetSimulation } from "./pitch-fallback-data";
 
-gsap.registerPlugin(useGSAP);
+gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 interface PitchHeroProps {
   campaign: CampaignDetail;
@@ -23,21 +25,21 @@ const HOTSPOTS = [
     x: "66%",
     y: "26%",
     label: "Pre-Check ANPC & Concurență",
-    detail: "Fiecare clip trece prin audit video automat pentru marcaj #ad și excluderea brandurilor rivale.",
+    detail: "Niciun clip nu pleacă la postare fără marcaj #ad vizibil și verificare să nu apară branduri rivale în cadru.",
   },
   {
     id: "reach",
     x: "56%",
     y: "50%",
-    label: "Audiență unică fără dubluri",
-    detail: "Optimizare matematică pe nișe complementare (Muzică, Gaming, Fitness, Street) ca să nu plătești aceiași fani.",
+    label: "Public nou, zero dubluri",
+    detail: "Combinăm nișe complementare (Muzică, Gaming, Fitness, Street) ca bugetul să ajungă la oameni diferiți, nu la aceiași fani.",
   },
   {
     id: "safety",
     x: "52%",
     y: "76%",
     label: "Brand-Safety Creatori",
-    detail: "Fiecare creator din mix este auditat pe istoricul de postări pentru aliniere de ton și zero riscuri de imagine.",
+    detail: "Fiecare creator din propunere are istoricul de postări verificat pentru ton, context și zero riscuri de imagine.",
   },
 ];
 
@@ -83,6 +85,7 @@ export function PitchHero({
     campaign.pitchSlug?.includes("lumina") ||
     campaign.brandName.toLowerCase().includes("lumina");
   const heroImageSrc = isLumina ? "/assets/lumina-hero.jpg" : "/assets/voltz-hero.jpg";
+  const agencyLogoSrc = getAgencyLogoSrc(agency.slug);
 
   useGSAP(
     () => {
@@ -96,6 +99,18 @@ export function PitchHero({
         stagger: 0.07,
         ease: "power3.out",
         clearProps: "transform",
+      });
+
+      gsap.to(".hero-layer-back", {
+        y: -28,
+        scale: 1.03,
+        ease: "none",
+        scrollTrigger: {
+          trigger: containerRef.current,
+          start: "top top",
+          end: "bottom top",
+          scrub: 0.8,
+        },
       });
 
       const handleMove = (e: PointerEvent) => {
@@ -159,15 +174,24 @@ export function PitchHero({
         {/* 2-Column Editorial Hero + Interactive Product Stage */}
         <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
           <div className="min-w-0 lg:col-span-6">
-            <p className="hero-stagger mb-3 text-sm text-[#C6A87D]">
-              Propunere de campanie {agency.name} pentru {campaign.brandName}
-            </p>
+            <div className="hero-stagger mb-4 flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center rounded-[2px] bg-[#F4EFE6] px-2.5 py-1">
+                <img
+                  src={agencyLogoSrc}
+                  alt={agency.name}
+                  className="h-5 w-auto object-contain"
+                />
+              </span>
+              <span className="text-xs text-[#C6A87D]">
+                Propunere dedicată pentru {campaign.brandName}
+              </span>
+            </div>
             <h1 className="hero-stagger break-words font-serif text-[2.15rem] font-medium leading-[1.04] tracking-tight text-[#F4EFE6] sm:text-5xl lg:text-6xl">
-              {campaign.brandName}: audiență reală fără suprapuneri plătite dublu.
+              {campaign.brandName}: public nou, fără fani plătiți de două ori.
             </h1>
             <p className="hero-stagger mt-5 max-w-xl text-base leading-relaxed text-[#9BA3B4] sm:text-lg">
               {brief?.objective ??
-                "Selecție optimizată matematic pentru a atinge cât mai mulți spectatori unici din bugetul campaniei."}
+                "Am selectat creatori cu audiențe complementare, am pregătit scenariile de filmare și verificăm fiecare clip ANPC înainte să iasă live."}
             </p>
 
             <div className="hero-stagger mt-8 flex flex-wrap items-center gap-5">
@@ -260,7 +284,7 @@ export function PitchHero({
               Reach Unic Estimat
             </div>
             <div className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-[#F4EFE6] sm:text-4xl">
-              {formatCompact(simulation.optimizedUniqueReach)}
+              <AnimatedNumber value={simulation.optimizedUniqueReach} format={formatCompact} />
             </div>
           </div>
           <div className="border-b border-[#F4EFE6]/15 py-5 pl-4 sm:border-b-0 sm:border-r sm:pr-4">
@@ -276,7 +300,10 @@ export function PitchHero({
               Cost / Vizualizare
             </div>
             <div className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-[#F4EFE6] sm:text-4xl">
-              {simulation.optimizedCpvEur.toFixed(3)} €
+              <AnimatedNumber
+                value={simulation.optimizedCpvEur}
+                format={(n) => `${n.toFixed(3)} €`}
+              />
             </div>
           </div>
           <div className="py-5 pl-4">

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import type { CampaignCreator, CampaignDetail, Niche } from "@/types/schema";
-import { getCreatorPairwiseOverlaps } from "./pitch-fallback-data";
+import { getCreatorPairwiseOverlaps, getCreatorPortraitSrc } from "./pitch-fallback-data";
 
 interface CreatorRosterProps {
   campaign: CampaignDetail;
@@ -39,6 +39,7 @@ export function CreatorRoster({
   accentColor,
 }: CreatorRosterProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [brokenAvatars, setBrokenAvatars] = useState<Record<string, boolean>>({});
 
   return (
     <section
@@ -50,10 +51,10 @@ export function CreatorRoster({
         <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
           <div>
             <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl">
-              Creatorii selectați pentru campanie
+              Creatorii propuși pentru campanie
             </h2>
             <p className="mt-1.5 text-sm text-[#52525B]">
-              Click pe orice creator pentru metricile reale și matricea de suprapunere față de restul echipei.
+              Apasă pe orice nume pentru cifrele reale de engagement și cât public împarte cu restul echipei.
             </p>
           </div>
           <span className="font-mono text-xs tabular-nums text-[#52525B]">
@@ -87,15 +88,28 @@ export function CreatorRoster({
                   type="button"
                   aria-expanded={isExpanded}
                   onClick={() => setExpandedId(isExpanded ? null : cc.creatorId)}
-                  className="grid w-full items-center gap-4 px-4 py-5 text-left transition-colors hover:bg-[#F8F7F4]/60 sm:px-6 lg:grid-cols-12"
+                  className="group grid w-full items-center gap-4 px-4 py-5 text-left transition-colors hover:bg-[#F8F7F4]/60 sm:px-6 lg:grid-cols-12"
                 >
                   <div className="flex items-center gap-4 lg:col-span-4">
-                    <div
-                      className="flex size-10 shrink-0 items-center justify-center rounded-[2px] font-mono text-xs font-semibold text-white"
-                      style={{ backgroundColor: isIncluded ? "#070B14" : "#9CA3AF" }}
-                    >
-                      {getInitials(c.fullName)}
-                    </div>
+                    {!brokenAvatars[cc.creatorId] ? (
+                      <div className="relative size-11 shrink-0 overflow-hidden rounded-[2px] border border-[#E4E4E7] bg-[#070B14]">
+                        <img
+                          src={getCreatorPortraitSrc(c.handle, c.avatarUrl)}
+                          alt={c.fullName}
+                          onError={() =>
+                            setBrokenAvatars((prev) => ({ ...prev, [cc.creatorId]: true }))
+                          }
+                          className="h-full w-full object-cover grayscale transition-all duration-300 group-hover:scale-105 group-hover:grayscale-0"
+                        />
+                      </div>
+                    ) : (
+                      <div
+                        className="flex size-11 shrink-0 items-center justify-center rounded-[2px] font-mono text-xs font-semibold text-white"
+                        style={{ backgroundColor: isIncluded ? "#070B14" : "#9CA3AF" }}
+                      >
+                        {getInitials(c.fullName)}
+                      </div>
+                    )}
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-serif text-xl font-medium leading-tight text-[#09090B]">
