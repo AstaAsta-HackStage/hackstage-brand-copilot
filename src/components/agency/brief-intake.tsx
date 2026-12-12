@@ -6,7 +6,7 @@
 import { Check, FileText, Link2, Loader2, Sparkles, Upload, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { MOCK_BRIEF_LUMINA, MOCK_BRIEF_VOLTZ, MOCK_CAMPAIGN_IDS } from "@/lib/mock-data";
+import { MOCK_BRIEF_LUMINA, MOCK_BRIEF_VOLTZ, MOCK_CAMPAIGN_IDS, getAgency, getCampaign } from "@/lib/mock-data";
 import { cn, formatEur } from "@/lib/utils";
 import type { AgencyTenant, BriefRequest, BriefResponse } from "@/types/schema";
 import { card, display, eyebrow, withAgency } from "./labels";
@@ -18,7 +18,18 @@ const DEMOS: { key: DemoKey; label: string; budget: number; fallbackId: string }
   { key: "lumina_skin", label: "Lumina Skin", budget: MOCK_BRIEF_LUMINA.budgetEur, fallbackId: MOCK_CAMPAIGN_IDS.lumina },
 ];
 
+/** The demo campaigns belong to one tenant (Wave); fallbacks open them under that tenant so data and theme match. */
+const DEMO_OWNER = getAgency(getCampaign(MOCK_CAMPAIGN_IDS.voltz)?.agencyId ?? "");
+
 const STEPS = ["Citesc brief-ul", "Verific reputația brandului", "Caut creatori fără audiență dublată"];
+
+class BriefError extends Error {
+  constructor(readonly userMessage: string | null) {
+    super(userMessage ?? "brief failed");
+  }
+}
+
+const MAX_BRIEF_BYTES = 4 * 1024 * 1024; // P2 route limit (Vercel refuses bodies > 4.5 MB before it runs)
 
 async function postBrief(agencyId: string, input: { file?: File; url?: string; demoKey?: DemoKey }): Promise<BriefResponse> {
   let res: Response;
@@ -34,7 +45,11 @@ async function postBrief(agencyId: string, input: { file?: File; url?: string; d
       body: JSON.stringify({ agencyId, url: input.url, demoKey: input.demoKey } satisfies BriefRequest),
     });
   }
-  if (!res.ok) throw new Error(`/api/brief ${res.status}`);
+  if (!res.ok) {
+    // P2: 400/502 carry an ApiError message that is safe to show; Vercel's 413 (>4.5 MB) has no JSON
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new BriefError(res.status === 413 ? "PDF-ul e prea mare (maxim 4 MB)." : (body?.error ?? null));
+  }
   return res.json();
 }
 
@@ -47,37 +62,46 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [slow, setSlow] = useState(false); // live PDF/URL extraction takes 20–35 s, demo presets a few ms
 
   useEffect(() => {
     if (!busy) return;
-    const t = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 900);
+    const t = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), slow ? 9000 : 900);
     return () => clearInterval(t);
-  }, [busy]);
+  }, [busy, slow]);
 
-  const go = (campaignId: string) => router.push(withAgency(`/agency/campaigns/${campaignId}`, agency.slug));
+  const go = (campaignId: string, slug = agency.slug) => router.push(withAgency(`/agency/campaigns/${campaignId}`, slug));
+  const goDemo = (campaignId: string) => go(campaignId, DEMO_OWNER?.slug ?? agency.slug);
+  const demoElsewhere = DEMO_OWNER && DEMO_OWNER.id !== agency.id;
 
   async function run(input: { file?: File; url?: string; demoKey?: DemoKey }, fallbackId?: string) {
     setError(null);
     setStep(0);
+    setSlow(!input.demoKey);
     setBusy(true);
     const minDelay = new Promise((r) => setTimeout(r, 2400)); // let the steps read on stage
     try {
       const data = await postBrief(agency.id, input);
       await minDelay;
-      if (data.campaignId) return go(data.campaignId);
-      if (fallbackId) return go(fallbackId);
-      throw new Error("missing campaignId");
-    } catch {
+      // demo presets always answer with the seeded (Wave) campaigns → open them under their owner tenant
+      if (data.campaignId) return input.demoKey ? goDemo(data.campaignId) : go(data.campaignId);
+      if (fallbackId) return goDemo(fallbackId);
+      throw new BriefError(null);
+    } catch (err) {
       await minDelay;
-      if (fallbackId) return go(fallbackId);
+      if (fallbackId) return goDemo(fallbackId);
       setBusy(false);
-      setError("Extragerea live nu e disponibilă încă. Încearcă unul dintre brief-urile demo.");
+      setError(
+        (err instanceof BriefError && err.userMessage) ||
+          "Nu am putut analiza brief-ul acum. Încearcă din nou sau folosește unul dintre brief-urile demo.",
+      );
     }
   }
 
   const pickFile = (f: File | undefined) => {
     if (!f) return;
     if (f.type !== "application/pdf") return setError("Brief-ul trebuie să fie un PDF.");
+    if (f.size > MAX_BRIEF_BYTES) return setError("PDF-ul e prea mare (maxim 4 MB).");
     setError(null);
     setFile(f);
     setUrl("");
@@ -88,7 +112,7 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
   if (busy) {
     return (
       <div className={cn(card, "flex flex-col gap-5 p-8")} aria-live="polite">
-        <p className={eyebrow}>Analiză în curs</p>
+        <p className={eyebrow}>Analiză în curs{slow ? " · durează ~30 secunde" : ""}</p>
         <ul className="flex flex-col gap-3">
           {STEPS.map((label, i) => (
             <li key={label} className={cn("flex items-center gap-3 text-[15px]", i > step && "text-[#9BA3B4]")}>
@@ -196,6 +220,7 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
             <span className="font-mono text-xs tabular-nums text-[#71717A]">{formatEur(d.budget)}</span>
           </button>
         ))}
+        {demoElsewhere && <span className="basis-full text-center text-xs text-[#71717A]">Demo-urile se deschid în {DEMO_OWNER.name}.</span>}
       </div>
     </div>
   );
