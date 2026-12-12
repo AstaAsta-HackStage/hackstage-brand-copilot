@@ -57,10 +57,10 @@ P2 scrie asta în `AGENTS.md` în primul PR.
 
 ## Golden path pentru 02:00
 
-- [ ] 1. `/login` → intră `radu.respawn@example.com` → ajunge pe `/creator`.
-- [ ] 2. Pe `/creator` apare „Ofertele mele”: VOLTZ (trimisă), plus Lumina și Trotix cu „Așteaptă aprobarea brandului”.
+- [ ] 1. `/login` → intră `mici.si.covrigi@example.com` → ajunge pe `/creator`.
+- [ ] 2. Pe `/creator` apare „Ofertele mele”: VOLTZ (trimisă). Cu `alex.lifts.cluj@example.com` se văd și VOLTZ „Acceptat” și Lumina „Așteaptă aprobarea brandului”.
 - [ ] 3. Apasă **Accept** la VOLTZ: `offer_status = accepted`, apoi intră în fluxul existent (concepte, upload, verificare AI).
-- [ ] 4. Ieși → intră `admin.wave@example.com` → `/agency` arată doar Wave, iar pe campanie se vede „Acceptat” la Radu.
+- [ ] 4. Ieși → intră `admin.wave@example.com` → `/agency` arată doar Wave, iar pe campanie se vede „Acceptat” la @mici.si.covrigi.
 - [ ] 5. Ieși → intră `superadmin@example.com` → `/admin` arată ambele agenții cu campaniile lor.
 - [ ] 6. Fără login, `/pitch/voltz-genz-energy` și aprobarea brandului merg ca înainte.
 

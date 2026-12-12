@@ -8,12 +8,12 @@
  *   super_admin   { role }                          sees every agency
  */
 import { NextResponse } from "next/server";
+import { ACCOUNT_ROLES, type AccountRole } from "@/lib/routes";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createServerSupabase } from "@/lib/supabase/server";
 import type { ApiError } from "@/types/schema";
 
-export const ACCOUNT_ROLES = ["creator", "agency_admin", "super_admin"] as const;
-export type AccountRole = (typeof ACCOUNT_ROLES)[number];
+export { ACCOUNT_ROLES, ROLE_HOME, type AccountRole } from "@/lib/routes";
 
 export interface SessionUser {
   id: string;
@@ -22,13 +22,6 @@ export interface SessionUser {
   agencyId: string | null;
   creatorId: string | null;
 }
-
-/** Where each role lands after login, and where the proxy sends a role that opened another role's page. */
-export const ROLE_HOME: Record<AccountRole, string> = {
-  creator: "/creator",
-  agency_admin: "/agency",
-  super_admin: "/admin",
-};
 
 const text = (value: unknown) => (typeof value === "string" && value ? value : null);
 
@@ -61,21 +54,34 @@ export function canActAsCreator(user: SessionUser, creatorId: string, agencyId: 
 }
 
 /**
- * Null when the signed-in account passes `allowed`; otherwise the response to return: 401 without a session,
- * 403 with the wrong account.
+ * The signed-in account when it passes `allowed`; otherwise the response to return: 401 without a session,
+ * 403 with the wrong account. Use it when the route also needs the account (e.g. to count per user).
+ *   const access = await checkAccess((u) => canManageAgency(u, agencyId));
+ *   if (access.denied) return access.denied;
+ */
+export async function checkAccess(
+  allowed: (user: SessionUser) => boolean,
+): Promise<{ user: SessionUser; denied: null } | { user: null; denied: NextResponse<ApiError> }> {
+  const user = await getSessionUser();
+  if (!user) {
+    return { user: null, denied: NextResponse.json<ApiError>({ error: "Intră în cont ca să faci asta." }, { status: 401 }) };
+  }
+  if (!allowed(user)) {
+    return { user: null, denied: NextResponse.json<ApiError>({ error: "Contul tău nu are acces aici." }, { status: 403 }) };
+  }
+  return { user, denied: null };
+}
+
+/**
+ * Null when the signed-in account passes `allowed`, otherwise the 401/403 response to return.
  *   const denied = await denyUnless((u) => canManageAgency(u, agencyId));
  *   if (denied) return denied;
  */
 export async function denyUnless(allowed: (user: SessionUser) => boolean): Promise<NextResponse<ApiError> | null> {
-  const user = await getSessionUser();
-  if (!user) {
-    return NextResponse.json<ApiError>({ error: "Intră în cont ca să faci asta." }, { status: 401 });
-  }
-  if (!allowed(user)) {
-    return NextResponse.json<ApiError>({ error: "Contul tău nu are acces aici." }, { status: 403 });
-  }
-  return null;
+  return (await checkAccess(allowed)).denied;
 }
+
+export const isSuperAdmin = (user: SessionUser) => user.role === "super_admin";
 
 export const requireAgencyAccess = (agencyId: string) => denyUnless((u) => canManageAgency(u, agencyId));
 
