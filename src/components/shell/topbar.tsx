@@ -1,23 +1,35 @@
 "use client";
 /**
- * Topbar (owner: P1) — 56px, no sidebar.
- * [agency logo/selector]  ·  🏢 Agenție · 🎬 Creator · 🏷 Brand  ·  [Demo Safe] [reset]
- * Keeps ?agency & ?campaign when switching roles. STRUCTURE — P6 styles per DESIGN.md.
+ * Topbar (owner: P1) — 56px sticky, no sidebar (DESIGN.md §4.1).
+ *   left: agency switcher (color dot + name)  ·  center: role pills  ·  right: campaign context, Demo Safe, reset dot
+ * - Role pills keep ?agency & ?campaign (and any other params).
+ * - Switching agency drops ?campaign when that campaign belongs to another tenant.
+ * - White-label: the active agency's primaryColor is written to --brand / --agency-accent (inline <style>).
+ *   Rendered client-side (useSearchParams under the layout's Suspense), so :root's default --brand shows until mount.
+ * - Hidden on /pitch/* so the brand Magic Link feels bespoke (DESIGN.md §1).
+ * - Mobile (390px): role pills are icon-only, labels from `sm` up; Demo Safe label from `sm` up.
  */
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useSyncExternalStore } from "react";
-import { MOCK_AGENCIES } from "@/lib/mock-data";
+import { useSyncExternalStore } from "react";
+import { Building2, ChevronsUpDown, Clapperboard, Tag, type LucideIcon } from "lucide-react";
+import { MOCK_AGENCIES, getCampaign } from "@/lib/mock-data";
 import { readDemoSafeClient, writeDemoSafeClient } from "@/lib/demo";
 import { QUERY_KEYS, ROLE_ROUTES, roleFromPath } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import type { Role } from "@/types/schema";
 
-const ROLE_LABELS: Record<Role, string> = { agency: "🏢 Agenție", creator: "🎬 Creator", brand: "🏷 Brand" };
+const ROLES: { role: Role; label: string; icon: LucideIcon }[] = [
+  { role: "agency", label: "Agenție", icon: Building2 },
+  { role: "creator", label: "Creator", icon: Clapperboard },
+  { role: "brand", label: "Brand", icon: Tag },
+];
 
 // Inlined at build time (must stay a direct `process.env.NEXT_PUBLIC_…` reference).
 // Low-stakes demo guard, not auth — see .env.example.
 const DEMO_RESET_SECRET = process.env.NEXT_PUBLIC_DEMO_RESET_SECRET;
+
+const HEX_RE = /^#[0-9a-f]{3,8}$/i;
 
 const demoSafeListeners = new Set<() => void>();
 const subscribeDemoSafe = (l: () => void) => {
@@ -29,78 +41,133 @@ export function Topbar() {
   const pathname = usePathname();
   const router = useRouter();
   const params = useSearchParams();
-  const activeRole = roleFromPath(pathname);
-  const agency = MOCK_AGENCIES.find((a) => a.slug === params.get(QUERY_KEYS.agency)) ?? MOCK_AGENCIES[0];
-
-  // Cookie-backed toggle (readable by route handlers too)
   const demoSafe = useSyncExternalStore(subscribeDemoSafe, readDemoSafeClient, () => false);
 
-  // White-label: expose the agency color as --brand
-  useEffect(() => {
-    document.documentElement.style.setProperty("--brand", agency.primaryColor);
-  }, [agency.primaryColor]);
+  if (pathname.startsWith("/pitch")) return null;
 
-  const withParams = (path: string, patch?: Record<string, string>) => {
+  const activeRole = roleFromPath(pathname);
+  const agency = MOCK_AGENCIES.find((a) => a.slug === params.get(QUERY_KEYS.agency)) ?? MOCK_AGENCIES[0];
+  const accent = HEX_RE.test(agency.primaryColor) ? agency.primaryColor : MOCK_AGENCIES[0].primaryColor;
+  const campaign = getCampaign(params.get(QUERY_KEYS.campaign) ?? "");
+
+  const withParams = (path: string, patch?: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
-    Object.entries(patch ?? {}).forEach(([k, v]) => next.set(k, v));
+    Object.entries(patch ?? {}).forEach(([k, v]) => (v === null ? next.delete(k) : next.set(k, v)));
     const qs = next.toString();
     return qs ? `${path}?${qs}` : path;
   };
 
-  return (
-    <header className="sticky top-0 z-50 flex h-topbar items-center justify-between gap-4 border-b bg-background/80 px-4 backdrop-blur">
-      <select
-        aria-label="Agenție activă"
-        className="rounded-md bg-transparent text-sm font-semibold"
-        value={agency.slug}
-        onChange={(e) => router.push(withParams(pathname, { [QUERY_KEYS.agency]: e.target.value }))}
-      >
-        {MOCK_AGENCIES.map((a) => (
-          <option key={a.id} value={a.slug}>
-            {a.name}
-          </option>
-        ))}
-      </select>
+  const switchAgency = (slug: string) => {
+    const target = MOCK_AGENCIES.find((a) => a.slug === slug);
+    const keepCampaign = campaign && target && campaign.agencyId === target.id;
+    router.push(withParams(pathname, { [QUERY_KEYS.agency]: slug, [QUERY_KEYS.campaign]: keepCampaign ? campaign.id : null }));
+  };
 
-      <nav className="flex items-center gap-1 rounded-full bg-muted p-1 text-sm">
-        {(Object.keys(ROLE_ROUTES) as Role[]).map((role) => (
-          <Link
-            key={role}
-            href={withParams(ROLE_ROUTES[role])}
-            className={cn(
-              "rounded-full px-3 py-1 transition-colors",
-              activeRole === role ? "bg-background font-medium shadow-sm" : "text-muted-foreground",
-            )}
-          >
-            {ROLE_LABELS[role]}
-          </Link>
-        ))}
+  const toggleDemoSafe = () => {
+    writeDemoSafeClient(!demoSafe);
+    demoSafeListeners.forEach((l) => l());
+  };
+
+  const resetDemo = async () => {
+    if (!window.confirm("Reset demo data?")) return;
+    await fetch("/api/demo/reset", {
+      method: "POST",
+      headers: DEMO_RESET_SECRET ? { "x-demo-secret": DEMO_RESET_SECRET } : undefined,
+    });
+    router.refresh();
+  };
+
+  return (
+    <header className="sticky top-0 z-50 flex h-topbar items-center justify-between gap-2 border-b bg-background/85 px-3 backdrop-blur sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-4 sm:px-6">
+      {/* White-label accent for the whole app (--brand for Tailwind, --agency-accent per DESIGN.md). */}
+      <style>{`:root{--brand:${accent};--agency-accent:${accent}}`}</style>
+
+      {/* Agency switcher — native select overlaid for a11y + native mobile picker */}
+      <div className="relative inline-flex h-9 min-w-0 max-w-full items-center gap-2 justify-self-start rounded-lg px-1.5 transition-colors hover:bg-muted focus-within:ring-2 focus-within:ring-brand/40 sm:px-2">
+        <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: accent }} />
+        <span className="truncate text-[13px] font-semibold tracking-tight sm:text-sm">{agency.name}</span>
+        <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+        <select
+          aria-label="Agenție activă"
+          className="absolute inset-0 cursor-pointer appearance-none opacity-0"
+          value={agency.slug}
+          onChange={(e) => switchAgency(e.target.value)}
+        >
+          {MOCK_AGENCIES.map((a) => (
+            <option key={a.id} value={a.slug}>
+              {a.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Role switcher */}
+      <nav aria-label="Rol" className="flex shrink-0 items-center gap-0.5 rounded-full bg-muted p-1">
+        {ROLES.map(({ role, label, icon: Icon }) => {
+          const active = activeRole === role;
+          return (
+            <Link
+              key={role}
+              href={withParams(ROLE_ROUTES[role])}
+              aria-current={active ? "page" : undefined}
+              aria-label={label}
+              title={label}
+              className={cn(
+                "inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-2.5 text-[13px] transition-colors sm:px-3.5",
+                active
+                  ? "bg-background font-medium text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Icon aria-hidden className={cn("size-4 shrink-0", active && "text-brand")} />
+              <span className="hidden sm:inline">{label}</span>
+            </Link>
+          );
+        })}
       </nav>
 
-      <div className="flex items-center gap-2 text-xs">
-        <label className="flex cursor-pointer items-center gap-1 text-muted-foreground">
-          <input
-            type="checkbox"
-            checked={demoSafe}
-            onChange={(e) => {
-              writeDemoSafeClient(e.target.checked);
-              demoSafeListeners.forEach((l) => l());
-            }}
-          />
-          Demo Safe
-        </label>
+      {/* Context + demo controls */}
+      <div className="flex shrink-0 items-center gap-1.5 justify-self-end sm:min-w-0 sm:gap-3">
+        {campaign && (
+          <span className="hidden max-w-[12rem] truncate font-mono text-xs tracking-wide text-muted-foreground uppercase lg:inline">
+            {campaign.brandName}
+          </span>
+        )}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={demoSafe}
+          aria-label="Demo Safe Mode"
+          title="Demo Safe Mode — AI routes answer from cache"
+          onClick={toggleDemoSafe}
+          className="inline-flex h-9 items-center gap-2 rounded-lg px-1 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+        >
+          <span
+            aria-hidden
+            className={cn(
+              "relative h-[18px] w-8 shrink-0 rounded-full transition-colors",
+              demoSafe ? "bg-brand" : "bg-muted-foreground/30",
+            )}
+          >
+            <span
+              className={cn(
+                "absolute top-0.5 left-0.5 size-3.5 rounded-full bg-white shadow-sm transition-transform",
+                demoSafe && "translate-x-3.5",
+              )}
+            />
+          </span>
+          <span className={cn("hidden sm:inline", demoSafe && "text-foreground")}>Demo Safe</span>
+        </button>
+        {/* Hidden-in-plain-sight reset: 8px dot, 24px hit area */}
         <button
           type="button"
           aria-label="Reset demo"
           title="Reset demo"
-          className="size-2 rounded-full bg-muted-foreground/20"
-          onClick={() =>
-            fetch("/api/demo/reset", {
-              method: "POST",
-              headers: DEMO_RESET_SECRET ? { "x-demo-secret": DEMO_RESET_SECRET } : undefined,
-            }).then(() => router.refresh())
-          }
-        />
+          onClick={resetDemo}
+          className="group inline-flex size-6 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+        >
+          <span className="size-2 rounded-full bg-muted-foreground/25 transition-colors group-hover:bg-muted-foreground/60" />
+        </button>
       </div>
     </header>
   );
