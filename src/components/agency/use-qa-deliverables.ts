@@ -33,11 +33,15 @@ export function useQaDeliverables(campaignId: string, initial: DeliverableItem[]
     if (change.event === "INSERT") setFreshIds((ids) => [...ids, change.data.id]);
   });
 
-  /** Optimistic status change; returns false (and restores the old status) when the API refuses it. */
-  async function setStatus(id: string, status: DeliverableStatus): Promise<boolean> {
+  /**
+   * Optimistic status change. When the API refuses it, the old status comes back and `error` carries P2's
+   * Romanian message (safe to show, e.g. a 409 says to reload); null when the server gave none / was unreachable.
+   */
+  async function setStatus(id: string, status: DeliverableStatus): Promise<{ ok: boolean; error: string | null }> {
     const before = items.find((d) => d.id === id)?.status;
     setItems((list) => list.map((d) => (d.id === id ? { ...d, status } : d)));
     let ok = false;
+    let error: string | null = null;
     try {
       const res = await fetch("/api/deliverables", {
         method: "PATCH",
@@ -45,11 +49,12 @@ export function useQaDeliverables(campaignId: string, initial: DeliverableItem[]
         body: JSON.stringify({ id, status } satisfies UpdateDeliverableRequest),
       });
       ok = res.ok;
+      if (!ok) error = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? null;
     } catch {
       ok = false;
     }
     if (!ok && before) setItems((list) => list.map((d) => (d.id === id ? { ...d, status: before } : d)));
-    return ok;
+    return { ok, error };
   }
 
   return { items, live, freshIds, setStatus };

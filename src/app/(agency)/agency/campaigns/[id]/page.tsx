@@ -1,8 +1,11 @@
 import { Loader2 } from "lucide-react";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CampaignWorkspace } from "@/components/agency/campaign-workspace";
 import { loadCampaignDetail } from "@/components/agency/live-data";
+import { MOCK_AGENCIES, getAgency } from "@/lib/mock-data";
+import { AGENCY_COOKIE } from "@/lib/routes";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -26,7 +29,10 @@ export default function CampaignPage(props: Props) {
 
 async function CampaignContent({ params, searchParams }: Props) {
   const [{ id }, { agency }] = await Promise.all([params, searchParams]);
+  // Tenant isolation: a campaign only opens under its own agency (?agency > hs_agency cookie > Wave, as on /agency)
+  const slug = typeof agency === "string" ? agency : (await cookies()).get(AGENCY_COOKIE)?.value;
+  const active = (slug && getAgency(slug)) || MOCK_AGENCIES[0];
   const { campaign } = await loadCampaignDetail(id);
-  if (!campaign) notFound();
+  if (!campaign || campaign.agencyId !== active.id) notFound();
   return <CampaignWorkspace campaign={campaign} agencySlug={typeof agency === "string" ? agency : undefined} />;
 }

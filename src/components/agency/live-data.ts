@@ -35,7 +35,7 @@ export async function loadCampaigns(agencyId: string): Promise<{ campaigns: Camp
         .select("*")
         .eq("agency_id", agencyId)
         .order("created_at", { ascending: false })
-        .limit(20);
+        .limit(100); // "Campanii recente" pages through them 4 at a time
       if (error) throw error;
       return { campaigns: (data as CampaignRow[]).map(toCampaign), source: "live" };
     } catch (err) {
