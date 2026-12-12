@@ -115,9 +115,9 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
       const targets = gsap.utils.toArray<HTMLElement>("[data-reveal]", proposalRef.current);
       for (const el of targets) {
         gsap.from(el, {
-          y: 18,
+          y: 28,
           opacity: 0,
-          duration: 0.65,
+          duration: 0.7,
           ease: "power2.out",
           clearProps: "transform,opacity",
           scrollTrigger: {
@@ -151,8 +151,8 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
       ref={scrollContainerRef}
       className={
         isClientQrView
-          ? "fixed inset-0 z-[60] overflow-y-auto overflow-x-hidden bg-[#EAE5DA]"
-          : "min-h-screen w-full max-w-[100vw] overflow-x-clip bg-[#EAE5DA]"
+          ? "fixed inset-0 z-[60] overflow-y-auto overflow-x-hidden bg-black text-white"
+          : "min-h-screen w-full max-w-[100vw] overflow-x-clip bg-black text-white"
       }
     >
       {/* Razor-thin 2px Scroll Progress Hairline */}
@@ -162,15 +162,15 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
         style={{ width: `${scrollPct}%`, backgroundColor: accentColor }}
       />
 
-      {/* Ultra-minimal Dual Floating Glass Pills — senbuzy-style decluttered chrome */}
+      {/* Minimal Dual Floating Studio Noir Glass Pills */}
       <header className="pointer-events-none fixed inset-x-4 top-4 z-40 mx-auto flex max-w-6xl items-center justify-between gap-2 sm:inset-x-8 print:hidden">
         {/* Left Brand Pill */}
-        <div className="pointer-events-auto flex min-w-0 max-w-[175px] items-center gap-2 rounded-full border border-[#141413]/12 bg-[#FAF8F4]/82 px-3 py-1.5 text-[#141413] shadow-[0_6px_24px_-10px_rgba(20,20,19,0.2)] backdrop-blur-md sm:max-w-none sm:gap-2.5 sm:px-3.5">
+        <div className="pointer-events-auto flex min-w-0 max-w-[175px] items-center gap-2 rounded-full border border-white/10 bg-[#0B0C10]/80 px-3 py-1.5 text-white backdrop-blur-xl sm:max-w-none sm:gap-2.5 sm:px-3.5">
           {!isClientQrView && (
             <Link
               href={ROUTES.brand}
               aria-label="Înapoi la portal"
-              className="inline-flex shrink-0 items-center gap-1 rounded-full pr-0.5 font-mono text-[11px] text-[#5B574F] hover:text-[#141413] sm:pr-1"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full pr-0.5 font-mono text-[11px] text-white/60 hover:text-white sm:pr-1"
             >
               <ArrowLeft className="size-3.5" />
             </Link>
@@ -179,18 +179,18 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
             className="inline-block size-2 shrink-0 rounded-full"
             style={{ backgroundColor: accentColor }}
           />
-          <span className="truncate font-mono text-[11px] tracking-wide text-[#141413]">
+          <span className="truncate font-mono text-[11px] tracking-wide text-white">
             <span className="hidden sm:inline">{agency.name} × </span>
             <strong>{campaign.brandName}</strong>
           </span>
           {live && (
             <span
               title="Conectat Live"
-              className="inline-block size-1.5 animate-pulse rounded-full bg-[#16A34A]"
+              className="inline-block size-1.5 shrink-0 animate-pulse rounded-full bg-[#4ADE80]"
             />
           )}
           {!isClientQrView && (
-            <div className="hidden items-center gap-1 border-l border-[#141413]/12 pl-2 md:flex">
+            <div className="hidden items-center gap-1 border-l border-white/10 pl-2 md:flex">
               {demoCampaigns.map((c) => {
                 const targetSlug = c.pitchSlug ?? c.id;
                 const active = targetSlug === slug || c.id === campaign.id;
@@ -198,10 +198,10 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
                   <Link
                     key={c.id}
                     href={ROUTES.pitch(targetSlug)}
-                    className={`rounded-full px-2 py-0.5 font-mono text-[10px] transition-colors ${
+                    className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] transition-colors ${
                       active
-                        ? "bg-[#141413] font-medium text-[#FAF8F4]"
-                        : "text-[#5B574F] hover:text-[#141413]"
+                        ? "bg-white font-medium text-black"
+                        : "text-white/55 hover:text-white"
                     }`}
                   >
                     {c.brandName.split(" ")[0]}
@@ -213,14 +213,14 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
         </div>
 
         {/* Right Controls Pill */}
-        <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-[#141413]/12 bg-[#FAF8F4]/82 p-1 text-[#141413] shadow-[0_6px_24px_-10px_rgba(20,20,19,0.2)] backdrop-blur-md">
+        <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/10 bg-[#0B0C10]/80 p-1 text-white backdrop-blur-xl">
           <button
             type="button"
             onClick={() => setTab("proposal")}
             className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 font-mono text-[11px] transition-colors ${
               tab === "proposal"
-                ? "bg-[#141413] font-medium text-[#FAF8F4]"
-                : "text-[#5B574F] hover:text-[#141413]"
+                ? "bg-white font-medium text-black"
+                : "text-white/60 hover:text-white"
             }`}
           >
             <Layers className="size-3 shrink-0" />
@@ -232,8 +232,8 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
             onClick={() => setTab("deliverables")}
             className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 font-mono text-[11px] transition-colors ${
               tab === "deliverables"
-                ? "bg-[#141413] font-medium text-[#FAF8F4]"
-                : "text-[#5B574F] hover:text-[#141413]"
+                ? "bg-white font-medium text-black"
+                : "text-white/60 hover:text-white"
             }`}
           >
             <Film className="size-3 shrink-0" />
@@ -254,16 +254,16 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
               if (next) playSoftClickTone();
             }}
             aria-label="Activează sau oprește sunetul UI"
-            className="hidden size-7 items-center justify-center rounded-full text-[#5B574F] hover:bg-[#141413]/8 hover:text-[#141413] sm:inline-flex"
+            className="hidden size-7 items-center justify-center rounded-full text-white/55 hover:bg-white/10 hover:text-white sm:inline-flex"
           >
-            {soundEnabled ? <Volume2 className="size-3.5 text-[#2563EB]" /> : <VolumeX className="size-3.5" />}
+            {soundEnabled ? <Volume2 className="size-3.5 text-[#4ADE80]" /> : <VolumeX className="size-3.5" />}
           </button>
 
           <button
             type="button"
             onClick={() => window.print()}
             aria-label="Exportă PDF propunere"
-            className="hidden size-7 items-center justify-center rounded-full text-[#5B574F] hover:bg-[#141413]/8 hover:text-[#141413] sm:inline-flex"
+            className="hidden size-7 items-center justify-center rounded-full text-white/55 hover:bg-white/10 hover:text-white sm:inline-flex"
           >
             <Printer className="size-3.5" />
           </button>
@@ -322,11 +322,12 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
             campaign={campaign}
             budget={budget}
             currentStatus={effectiveStatus}
+            accentColor={accentColor}
             onApproved={(next) => setStatusOverride(next)}
           />
         </div>
       ) : (
-        <div className="bg-[#070B14] pt-16">
+        <div className="bg-black pt-16">
           <DeliveryRoom
             key={`${campaign.id}-${campaign.deliverables.length}`}
             deliverables={campaign.deliverables}

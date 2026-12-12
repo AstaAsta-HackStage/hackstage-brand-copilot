@@ -143,7 +143,7 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
         }
       }
     } catch {
-      // Fallback transparently to browser speech synthesis while /api/voiceover is being built
+      // Fallback transparently to browser speech synthesis
     }
 
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -171,23 +171,30 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
     <section
       id="concepts-studio"
       data-reveal
-      className="border-b border-[#141413]/10 bg-white py-16 text-[#141413] print:break-inside-avoid print:!opacity-100 print:!transform-none"
+      className="border-b border-white/[0.08] bg-black py-20 text-white print:break-inside-avoid print:!opacity-100 print:!transform-none"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
           <div>
-            <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl">
+            <h2 className="text-[clamp(30px,3.6vw,48px)] font-medium leading-[0.98] tracking-[-0.04em]">
               Concepte video per creator
             </h2>
-            <p className="mt-1.5 text-sm text-[#5B574F]">
+            <p className="mt-2 text-sm text-white/60">
               Scenarii adaptate stilului fiecărui creator, cu preview audio.
             </p>
           </div>
-          <span className="font-mono text-[11px] text-[#6B675E]">{AI_LABEL}</span>
+          <div className="flex flex-col items-start gap-1.5 sm:items-end">
+            <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+              Storyboard AI ……… (05)
+            </span>
+            <span className="rounded-full bg-[#15161C] px-2.5 py-1 font-mono text-[10px] text-white/50">
+              {AI_LABEL}
+            </span>
+          </div>
         </div>
 
-        {/* Clean pill concept switcher */}
-        <div className="flex flex-wrap gap-2 pb-4">
+        {/* Clean Studio Noir Pill Concept Switcher */}
+        <div className="flex flex-wrap gap-2 pb-6">
           {concepts.slice(0, 4).map((item, idx) => {
             const selected = idx === safeIdx;
             return (
@@ -199,37 +206,37 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
                   setSelectedIdx(idx);
                   setActiveBeatIdx(0);
                 }}
-                style={selected ? { backgroundColor: "#141413", color: "#FAF8F4" } : undefined}
-                className={`rounded-full px-4 py-1.5 text-left text-xs transition-colors ${
+                className={`rounded-full px-4 py-1.5 font-mono text-xs transition-colors ${
                   selected
-                    ? "font-medium"
-                    : "bg-[#F4F1EA] text-[#5B574F] hover:text-[#141413]"
+                    ? "bg-white font-medium text-black"
+                    : "bg-[#15161C] text-white/65 hover:bg-white hover:text-black"
                 }`}
               >
-                <span className="font-mono">{item.creatorHandle}</span>
+                {item.creatorHandle}
               </button>
             );
           })}
         </div>
 
-        {/* Open 2-column Script Detail + 9:16 Phone Storyboard */}
-        <div className="mt-8 grid items-center gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-xs font-medium" style={{ color: accentColor }}>
-                {creatorName} · {creatorHandle}
-              </span>
-            </div>
+        {/* 2-Column Studio Noir Script Card + 9:16 Phone Storyboard */}
+        <div className="grid items-center gap-8 lg:grid-cols-12">
+          <div className="rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-7 lg:col-span-7">
+            <span className="font-mono text-xs font-medium" style={{ color: accentColor }}>
+              {creatorName} • {creatorHandle}
+            </span>
 
-            <h3 className="mt-2 font-serif text-2xl font-medium leading-snug sm:text-3xl">
+            <h3 className="mt-2 text-2xl font-medium leading-tight tracking-[-0.03em] text-white sm:text-3xl">
               {concept.title}
             </h3>
 
-            <blockquote className="mt-4 border-l-2 border-[#09090B] pl-4 text-base italic text-[#09090B]">
+            <blockquote
+              className="mt-4 border-l-2 pl-4 text-base italic text-white/85"
+              style={{ borderColor: accentColor }}
+            >
               „{concept.hook0to3s}”
             </blockquote>
 
-            <div className="mt-6 divide-y divide-[#E4E4E7] border-y border-[#E4E4E7]">
+            <div className="mt-6 space-y-2">
               {concept.scriptBeats.map((beat, idx) => {
                 const isActiveBeat = idx === activeBeatIdx;
                 return (
@@ -238,17 +245,19 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
                     type="button"
                     onClick={() => setActiveBeatIdx(idx)}
                     style={
-                      isActiveBeat ? { borderLeftColor: accentColor, borderLeftWidth: "3px" } : undefined
+                      isActiveBeat
+                        ? { borderColor: accentColor, borderWidth: "1px" }
+                        : undefined
                     }
-                    className={`grid w-full grid-cols-12 gap-3 px-3 py-3.5 text-left text-sm transition-colors ${
-                      isActiveBeat ? "bg-white" : "hover:bg-white/60"
+                    className={`grid w-full grid-cols-12 gap-3 rounded-[20px] border border-white/[0.06] px-4 py-3 text-left text-sm transition-colors ${
+                      isActiveBeat ? "bg-[#15161C]" : "bg-black/40 hover:bg-[#15161C]/70"
                     }`}
                   >
-                    <span className="col-span-2 font-mono text-xs font-medium tabular-nums text-[#71717A]">
+                    <span className="col-span-2 font-mono text-xs font-medium tabular-nums text-white/50">
                       {beat.sec}
                     </span>
-                    <div className="col-span-10 text-[#52525B]">
-                      <strong className="font-medium text-[#09090B]">{beat.action}</strong> —{" "}
+                    <div className="col-span-10 text-white/65">
+                      <strong className="font-medium text-white">{beat.action}</strong> —{" "}
                       {beat.voiceover}
                     </div>
                   </button>
@@ -256,15 +265,15 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
               })}
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.08] pt-5">
               <button
                 type="button"
                 onClick={() => handlePlayVoiceover(concept)}
                 style={isPlaying ? { backgroundColor: accentColor, color: "#FFFFFF" } : undefined}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-full px-6 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.08em] transition-colors print:hidden ${
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-full px-6 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.04em] transition-opacity print:hidden ${
                   isPlaying
                     ? "text-white"
-                    : "bg-[#141413] text-[#FAF8F4] hover:opacity-90"
+                    : "bg-white text-black hover:opacity-90"
                 }`}
               >
                 {isPlaying ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
@@ -272,12 +281,12 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
               </button>
 
               {audioStatus && isPlaying ? (
-                <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[#52525B]">
+                <span className="inline-flex items-center gap-1.5 font-mono text-xs text-white/75">
                   <Volume2 className="size-3.5" style={{ color: accentColor }} />
                   {audioStatus}
                 </span>
               ) : (
-                <span className="text-xs text-[#71717A]">CTA: {concept.cta}</span>
+                <span className="font-mono text-[11px] text-white/45">CTA: {concept.cta}</span>
               )}
             </div>
           </div>
@@ -286,9 +295,8 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
           <div className="flex justify-center lg:col-span-5">
             <div
               ref={phoneRef}
-              className="relative aspect-[9/16] w-full max-w-[290px] overflow-hidden rounded-[26px] border-[6px] border-[#09090B] bg-[#070B14] text-[#F4EFE6] shadow-[0_24px_45px_-12px_rgba(7,11,20,0.5)]"
+              className="relative aspect-[9/16] w-full max-w-[290px] overflow-hidden rounded-[32px] border-[5px] border-white/15 bg-[#0B0C10] text-white shadow-2xl"
             >
-              {/* Real 9:16 AI Studio Still Frame with smooth focal zoom per active beat */}
               <Image
                 src={frameSrc}
                 alt={`Cadru storyboard 9:16 pentru ${concept.title}`}
@@ -298,40 +306,37 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
                 style={{ transform: `scale(${beatZoom})` }}
               />
 
-              {/* Directional top & bottom scrims for crisp readability */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#070B14]/85 via-transparent to-transparent"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/85 via-transparent to-transparent"
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070B14] via-[#070B14]/75 to-transparent"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/75 to-transparent"
               />
 
               <div className="relative z-10 flex h-full flex-col justify-between p-4">
-                {/* Top Phone HUD */}
                 <div>
-                  <div className="flex items-center justify-between border-b border-[#F4EFE6]/15 pb-2.5">
-                    <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#C6A87D]">
+                  <div className="flex items-center justify-between border-b border-white/15 pb-2.5">
+                    <span className="inline-flex items-center gap-1 font-mono text-[10px] text-white/70">
                       <Smartphone className="size-3" />
                       STORYBOARD 9:16
                     </span>
-                    <span className="rounded-[2px] border border-[#86EFAC]/35 bg-[#070B14]/70 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#86EFAC] backdrop-blur-xs">
+                    <span className="rounded-full border border-[#16A34A]/35 bg-[#16A34A]/20 px-2 py-0.5 font-mono text-[10px] font-medium text-[#4ADE80] backdrop-blur-md">
                       #ad · ANPC OK
                     </span>
                   </div>
-                  <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-[#E2E4EA]/85">
+                  <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-white/75">
                     <span>{creatorHandle}</span>
                     <span>#parteneriat</span>
                   </div>
                 </div>
 
-                {/* Bottom TikTok-style Active Beat Overlay + Live Waveform */}
                 <div>
                   {isPlaying && (
                     <div
                       aria-label="Waveform audio activ"
-                      className="mb-3 flex h-6 items-end gap-1 rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14]/75 px-2.5 py-1.5 backdrop-blur-xs"
+                      className="mb-3 flex h-6 items-end gap-1 rounded-full border border-white/15 bg-black/75 px-3 py-1.5 backdrop-blur-md"
                     >
                       {WAVEFORM_BARS.map((heightRatio, idx) => (
                         <span
@@ -340,22 +345,25 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
                           className="w-1 flex-1 origin-bottom rounded-full"
                           style={{
                             height: `${Math.round(heightRatio * 100)}%`,
-                            backgroundColor: idx % 3 === 0 ? "#C6A87D" : accentColor,
+                            backgroundColor: idx % 3 === 0 ? "#FFFFFF" : accentColor,
                           }}
                         />
                       ))}
                     </div>
                   )}
 
-                  <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#C6A87D]">
-                    Cadru activ · {activeBeat?.sec ?? "0-3s"}
+                  <span
+                    className="font-mono text-[10px] uppercase tracking-[0.04em]"
+                    style={{ color: accentColor }}
+                  >
+                    Cadru activ • {activeBeat?.sec ?? "0-3s"}
                   </span>
-                  <h4 className="mt-1 font-serif text-xl font-medium leading-tight text-[#F4EFE6]">
+                  <h4 className="mt-1 text-xl font-medium leading-tight tracking-[-0.02em] text-white">
                     {activeBeat?.action}
                   </h4>
 
-                  <div className="mt-3 border-t border-[#F4EFE6]/15 pt-2.5">
-                    <p className="text-xs leading-snug text-[#E2E4EA]/90">
+                  <div className="mt-3 border-t border-white/15 pt-2.5">
+                    <p className="text-xs leading-snug text-white/85">
                       „{activeBeat?.voiceover}”
                     </p>
                   </div>
@@ -370,7 +378,7 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
                         className="h-1.5 flex-1 rounded-full transition-colors"
                         style={{
                           backgroundColor:
-                            i === activeBeatIdx ? accentColor : "rgba(244,239,230,0.28)",
+                            i === activeBeatIdx ? accentColor : "rgba(255,255,255,0.28)",
                         }}
                       />
                     ))}
