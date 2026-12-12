@@ -1,0 +1,40 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { createAdminSupabase } from "@/lib/supabase/admin";
+import { CREATOR_SELECT, toCreatorProfile, type CreatorRow } from "@/lib/supabase/mappers";
+import { CreatorsQuerySchema, type ApiError, type CreatorsResponse } from "@/types/schema";
+
+export async function GET(request: NextRequest) {
+  // Forms often send `niche=` for "any"; treat empty params as absent instead of rejecting them.
+  const params = Object.fromEntries(
+    [...request.nextUrl.searchParams].filter(([, value]) => value !== ""),
+  );
+  const parsed = CreatorsQuerySchema.safeParse(params);
+  if (!parsed.success) {
+    return NextResponse.json<ApiError>(
+      { error: "Invalid query", details: z.flattenError(parsed.error).fieldErrors },
+      { status: 400 },
+    );
+  }
+  const { agencyId, niche, maxRateEur } = parsed.data;
+
+  try {
+    let query = createAdminSupabase()
+      .from("creators")
+      .select(CREATOR_SELECT)
+      .eq("agency_id", agencyId)
+      .order("followers", { ascending: false })
+      .limit(200);
+    if (niche) query = query.eq("niche", niche);
+    if (maxRateEur !== undefined) query = query.lte("rate_eur", maxRateEur);
+
+    const { data, error } = await query;
+    if (error) throw error;
+
+    const creators = (data as CreatorRow[]).map(toCreatorProfile);
+    return NextResponse.json<CreatorsResponse>({ creators });
+  } catch (err) {
+    console.error("[api/creators] failed to load creators", { agencyId, niche, maxRateEur, err });
+    return NextResponse.json<ApiError>({ error: "Could not load creators" }, { status: 502 });
+  }
+}
