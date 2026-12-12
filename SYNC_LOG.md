@@ -17,6 +17,13 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[11:20] [P1 → @ALL] mock-data, mappers, live Supabase**
+  - Files: `src/lib/mock-data.ts`, `src/lib/supabase/mappers.ts`, `src/app/api/demo/reset/route.ts`, `supabase/migrations/20261212100000_init.sql`
+  - P4/P5: build against `mock-data.ts` (12 creators, VOLTZ/Lumina `CampaignDetail`, `computeMix(ids)` for the budget slider, getters, `DEMO_CAMPAIGN_ID`, `DEMO_CREATOR_ID` = @radu.respawn c…05).
+  - P2/P3: map DB rows with `mappers.ts` (`to*` / `from*`). Supabase is live, migration applied — don't re-run. `schema.ts` unchanged.
+  - P3: VOLTZ naive = c…01,02,03,04 (0.42 overlap) · optimized = c…01,05,07,11 (0.08, +35% unique reach). Model: Σf − Σ_pairs overlap × min(f_a, f_b).
+  - `/api/demo/reset` requires header `x-demo-secret` when `DEMO_RESET_SECRET` is set.
+
 - **[10:45] [P1 → @ALL] Initial contract freeze**
   - Files: `src/types/schema.ts`, `src/lib/mock-data.ts`, `DESIGN.md`
   - Action: All roles (`P2`–`P5`) pull `main` and begin parallel development on isolated `feat/p*-*` branches.
