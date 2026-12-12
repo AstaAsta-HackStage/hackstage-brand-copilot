@@ -6,18 +6,17 @@ import { parseAsInteger, parseAsStringLiteral, useQueryState } from "nuqs";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { ArrowLeft, CheckCircle2, Film, Layers, Printer, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Film, Layers } from "lucide-react";
 import type { CampaignDetail, CampaignStatus } from "@/types/schema";
 import { ROUTES } from "@/lib/routes";
 import {
   getAllFallbackCampaigns,
   getExtendedCampaignCreators,
-  readAgencyCookieClient,
   resolveAgencyClient,
   resolveCampaignClient,
   simulateBudgetMix,
 } from "./pitch-fallback-data";
-import { PitchHero, playSoftClickTone } from "./pitch-hero";
+import { PitchHero } from "./pitch-hero";
 import { EditorialMarquee } from "./editorial-marquee";
 import { BudgetSimulator } from "./budget-simulator";
 import { CreatorRoster } from "./creator-roster";
@@ -30,15 +29,13 @@ import { useCampaignRealtime } from "@/lib/realtime";
 interface PitchClientProps {
   slug: string;
   isClientQrView: boolean;
-  agencySlug?: string;
 }
 
 const TABS = ["proposal", "deliverables"] as const;
 
-export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientProps) {
+export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
   const [campaign, setCampaign] = useState<CampaignDetail>(() => resolveCampaignClient(slug));
   const [statusOverride, setStatusOverride] = useState<CampaignStatus | null>(null);
-  const [soundEnabled, setSoundEnabled] = useState(false);
   const [scrollPct, setScrollPct] = useState(0);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -132,15 +129,15 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
     { scope: proposalRef, dependencies: [tab, campaign.id, isClientQrView], revertOnUpdate: true },
   );
 
-  const agency = resolveAgencyClient(
-    agencySlug ?? readAgencyCookieClient() ?? campaign.agencyId,
-  );
+  const agency = resolveAgencyClient(campaign.agencyId);
   const accentColor = agency.primaryColor || "#2563EB";
   const effectiveStatus = statusOverride ?? campaign.status;
   const simulation = simulateBudgetMix(campaign, budget);
   const extendedCreators = getExtendedCampaignCreators(campaign);
   const baseCreatorIds = campaign.creators.map((c) => c.creatorId);
-  const demoCampaigns = getAllFallbackCampaigns();
+  const demoCampaigns = getAllFallbackCampaigns().filter(
+    (c) => c.agencyId === campaign.agencyId,
+  );
 
   const visibleDeliverablesCount = campaign.deliverables.filter((d) =>
     ["agency_approved", "brand_approved", "revision_requested"].includes(d.status),
@@ -189,7 +186,7 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
               className="inline-block size-1.5 shrink-0 animate-pulse rounded-full bg-[#4ADE80]"
             />
           )}
-          {!isClientQrView && (
+          {!isClientQrView && demoCampaigns.length > 1 && (
             <div className="hidden items-center gap-1 border-l border-white/10 pl-2 md:flex">
               {demoCampaigns.map((c) => {
                 const targetSlug = c.pitchSlug ?? c.id;
@@ -245,28 +242,6 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
               </span>
             )}
           </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              const next = !soundEnabled;
-              setSoundEnabled(next);
-              if (next) playSoftClickTone();
-            }}
-            aria-label="Activează sau oprește sunetul UI"
-            className="hidden size-7 items-center justify-center rounded-full text-white/55 hover:bg-white/10 hover:text-white sm:inline-flex"
-          >
-            {soundEnabled ? <Volume2 className="size-3.5 text-[#4ADE80]" /> : <VolumeX className="size-3.5" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => window.print()}
-            aria-label="Exportă PDF propunere"
-            className="hidden size-7 items-center justify-center rounded-full text-white/55 hover:bg-white/10 hover:text-white sm:inline-flex"
-          >
-            <Printer className="size-3.5" />
-          </button>
         </div>
       </header>
 
@@ -276,7 +251,6 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
             campaign={campaign}
             agency={agency}
             simulation={simulation}
-            soundEnabled={soundEnabled}
             motionEnabled
             isClientQrView={isClientQrView}
             onJumpToBudget={() => {
