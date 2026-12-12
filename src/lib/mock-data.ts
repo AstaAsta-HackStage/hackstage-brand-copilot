@@ -1,39 +1,1028 @@
 /**
  * Mock data (owner: P1) — SAME SHAPE as the real API responses (src/types/schema.ts).
- * P4/P5 build against this until the routes are live. STRUCTURE ONLY — filled by 10:45:
+ * P4/P5 build against this until the routes are live; P3 may reuse it as Cached Safe Fallback.
  *  - 2 agencies (Wave Talent Lab, Nova Records), 12 creators (2 per niche), overlap edges
  *  - VOLTZ Energy (sent_to_creators, deliverables fail+pass) & Lumina Skin (sent_to_brand)
+ *
+ * GDPR Art. 9.5 / hackathon Art. 9: every person, brand, outlet and URL below is FICTIONAL
+ * (all domains use the reserved `.example` TLD). Deterministic: no Math.random / Date.now.
+ *
+ * The 12 creators are also the first 12 rows of the DB seed (supabase/seed) — keep ids stable.
+ * Run `assertMockData()` (e.g. from a tsx script) after editing to Zod-validate everything.
  */
+import { z } from "zod";
+import {
+  AI_LABEL,
+  AgencyTenantSchema,
+  BrandRiskReportSchema,
+  BriefExtractedSchema,
+  CampaignDetailSchema,
+  CreatorProfileSchema,
+  GraphEdgeSchema,
+  OverlapGraphDataSchema,
+  TikTokConceptSchema,
+  VideoAuditReportSchema,
+} from "@/types/schema";
 import type {
   AgencyTenant,
   BrandRiskReport,
   BriefExtracted,
+  BriefRequest,
+  CampaignCreator,
   CampaignDetail,
   CreatorProfile,
+  DeliverableItem,
   GraphEdge,
+  GraphNode,
+  MixMetrics,
   OverlapGraphData,
+  ScriptBeat,
   TikTokConcept,
   VideoAuditReport,
 } from "@/types/schema";
 
-export const DEMO_CAMPAIGN_ID = "d0000000-0000-4000-8000-000000000001";
-export const DEMO_CREATOR_ID = ""; // TODO
+/* ================================================================== */
+/* Fixed ids (shared with supabase/seed and P3 fallbacks)              */
+/* ================================================================== */
+export const AGENCY_IDS = {
+  wave: "11111111-1111-4111-8111-111111111111",
+  nova: "22222222-2222-4222-8222-222222222222",
+} as const;
 
+export const MOCK_CAMPAIGN_IDS = {
+  voltz: "d0000000-0000-4000-8000-000000000001",
+  lumina: "d0000000-0000-4000-8000-000000000002",
+} as const;
+
+/** Creator ids c0000000-0000-4000-8000-0000000000NN (NN = 01..12, 2 per niche in NICHES order). */
+const C = {
+  maraBeats: "c0000000-0000-4000-8000-000000000001", // music        · Wave
+  vladNocturn: "c0000000-0000-4000-8000-000000000002", // music        · Wave
+  ioanaZice: "c0000000-0000-4000-8000-000000000003", // comedy       · Wave
+  tudorGlumeste: "c0000000-0000-4000-8000-000000000004", // comedy       · Wave
+  raduRespawn: "c0000000-0000-4000-8000-000000000005", // gaming_tech  · Wave
+  biancaBytes: "c0000000-0000-4000-8000-000000000006", // gaming_tech  · Nova
+  alexLifts: "c0000000-0000-4000-8000-000000000007", // fitness      · Wave
+  sorinSprint: "c0000000-0000-4000-8000-000000000008", // fitness      · Nova
+  elizaGlowup: "c0000000-0000-4000-8000-000000000009", // beauty       · Wave
+  dariaSkin: "c0000000-0000-4000-8000-000000000010", // beauty       · Wave
+  miciCovrigi: "c0000000-0000-4000-8000-000000000011", // food_street  · Wave
+  iasiFood: "c0000000-0000-4000-8000-000000000012", // food_street  · Nova
+} as const;
+export const MOCK_CREATOR_IDS = C;
+
+export const DEMO_CAMPAIGN_ID = MOCK_CAMPAIGN_IDS.voltz;
+/** Creator phone-demo persona: @radu.respawn (VOLTZ optimized mix, has the failing deliverable). */
+export const DEMO_CREATOR_ID: string = C.raduRespawn;
+
+/* ================================================================== */
+/* Agencies                                                           */
+/* ================================================================== */
 export const MOCK_AGENCIES: AgencyTenant[] = [
   { id: "11111111-1111-4111-8111-111111111111", slug: "wave-talent-lab", name: "Wave Talent Lab", logoUrl: null, primaryColor: "#0EA5E9" },
   { id: "22222222-2222-4222-8222-222222222222", slug: "nova-records", name: "Nova Records", logoUrl: null, primaryColor: "#F97316" },
 ];
 
-export const MOCK_CREATORS: CreatorProfile[] = []; // TODO
-export const MOCK_OVERLAPS: GraphEdge[] = []; // TODO
-export const MOCK_BRIEF_VOLTZ = null as unknown as BriefExtracted; // TODO
-export const MOCK_RISK_VOLTZ = null as unknown as BrandRiskReport; // TODO
-export const MOCK_GRAPH_VOLTZ = null as unknown as OverlapGraphData; // TODO
-export const MOCK_CONCEPTS_VOLTZ: TikTokConcept[] = []; // TODO
-export const MOCK_AUDIT_FAIL = null as unknown as VideoAuditReport; // TODO
-export const MOCK_AUDIT_PASS = null as unknown as VideoAuditReport; // TODO
-export const MOCK_CAMPAIGNS: CampaignDetail[] = []; // TODO
+/* ================================================================== */
+/* Creators — 12, 2 per niche; 9 Wave + 3 Nova                         */
+/* ================================================================== */
+export const MOCK_CREATORS: CreatorProfile[] = [
+  {
+    id: C.maraBeats,
+    agencyId: AGENCY_IDS.wave,
+    handle: "@mara.beats",
+    fullName: "Mara Constantinescu",
+    niche: "music",
+    tone: "warm, playful, producer-nerd, RO/EN Gen-Z slang",
+    followers: 418_600,
+    avgViews: 117_900,
+    engagementRate: 0.072,
+    rateEur: 3_400,
+    audienceClusters: ["bucharest_genz_music", "festival_goers", "bedroom_producers"],
+    brandSafetyScore: 91,
+    bioSummary: "Bucharest bedroom producer who turns everyday sounds into beats. Runs the weekly 'sample this' series.",
+    avatarUrl: null,
+  },
+  {
+    id: C.vladNocturn,
+    agencyId: AGENCY_IDS.wave,
+    handle: "@vlad.nocturn",
+    fullName: "Vlad Mitrea",
+    niche: "music",
+    tone: "moody, cinematic, late-night storytelling",
+    followers: 612_400,
+    avgViews: 141_300,
+    engagementRate: 0.058,
+    rateEur: 4_800,
+    audienceClusters: ["bucharest_genz_music", "romanian_trap_fans", "nightlife_18_24", "festival_goers"],
+    brandSafetyScore: 82,
+    bioSummary: "Trap and lo-fi artist from Bucharest posting studio snippets and night-drive edits.",
+    avatarUrl: null,
+  },
+  {
+    id: C.ioanaZice,
+    agencyId: AGENCY_IDS.wave,
+    handle: "@ioana.zice",
+    fullName: "Ioana Bărbulescu",
+    niche: "comedy",
+    tone: "deadpan, ironic, relatable student humour",
+    followers: 379_200,
+    avgViews: 120_800,
+    engagementRate: 0.091,
+    rateEur: 3_400,
+    audienceClusters: ["bucharest_genz_memes", "students_bucharest", "bucharest_genz_music"],
+    brandSafetyScore: 84,
+    bioSummary: "Sketches about student life in Bucharest: dorms, exams and group chats gone wrong.",
+    avatarUrl: null,
+  },
+  {
+    id: C.tudorGlumeste,
+    agencyId: AGENCY_IDS.wave,
+    handle: "@tudor.glumeste",
+    fullName: "Tudor Neagu",
+    niche: "comedy",
+    tone: "chaotic, loud, street-interview energy",
+    followers: 291_500,
+    avgViews: 88_400,
+    engagementRate: 0.083,
+    rateEur: 2_800,
+    audienceClusters: ["bucharest_genz_memes", "nightlife_18_24", "standup_fans"],
+    brandSafetyScore: 71,
+    bioSummary: "Street-interview comedian asking Bucharest strangers the questions nobody else asks.",
+    avatarUrl: null,
+  },
+  {
+    id: C.raduRespawn,
+    agencyId: AGENCY_IDS.wave,
+    handle: "@radu.respawn",
+    fullName: "Radu Stoica",
+    niche: "gaming_tech",
+    tone: "hype, competitive, clear tech-explainer",
+    followers: 258_900,
+    avgViews: 74_200,
+    engagementRate: 0.064,
+    rateEur: 2_900,
+    audienceClusters: ["pc_gamers_ro", "esports_fans", "iasi_students"],
+    brandSafetyScore: 88,
+    bioSummary: "FPS clutches, setup tours and honest tech reviews from Iași.",
+    avatarUrl: null,
+  },
+  {
+    id: C.biancaBytes,
+    agencyId: AGENCY_IDS.nova,
+    handle: "@bianca.bytes",
+    fullName: "Bianca Moldovan",
+    niche: "gaming_tech",
+    tone: "cozy, nerdy, upbeat",
+    followers: 191_300,
+    avgViews: 52_600,
+    engagementRate: 0.069,
+    rateEur: 2_100,
+    audienceClusters: ["cozy_gamers", "tech_curious_women", "timisoara_students"],
+    brandSafetyScore: 93,
+    bioSummary: "Cozy games, keyboard ASMR and budget tech picks from Timișoara.",
+    avatarUrl: null,
+  },
+  {
+    id: C.alexLifts,
+    agencyId: AGENCY_IDS.wave,
+    handle: "@alex.lifts.cluj",
+    fullName: "Alexandra Rusu",
+    niche: "fitness_sports",
+    tone: "motivational, no-nonsense, science-based",
+    followers: 209_800,
+    avgViews: 68_700,
+    engagementRate: 0.081,
+    rateEur: 2_600,
+    audienceClusters: ["gym_goers_cluj", "running_community", "healthy_eating_ro"],
+    brandSafetyScore: 95,
+    bioSummary: "Cluj-based strength coach sharing evidence-based training tips and run-club vlogs.",
+    avatarUrl: null,
+  },
+  {
+    id: C.sorinSprint,
+    agencyId: AGENCY_IDS.nova,
+    handle: "@sorin.sprint",
+    fullName: "Sorin Damian",
+    niche: "fitness_sports",
+    tone: "competitive, funny, coach-like",
+    followers: 148_700,
+    avgViews: 40_900,
+    engagementRate: 0.074,
+    rateEur: 1_700,
+    audienceClusters: ["running_community", "amateur_football", "constanta_outdoor"],
+    brandSafetyScore: 90,
+    bioSummary: "Former junior sprinter from Constanța sharing drills, races and beach workouts.",
+    avatarUrl: null,
+  },
+  {
+    id: C.elizaGlowup,
+    agencyId: AGENCY_IDS.wave,
+    handle: "@eliza.glowup",
+    fullName: "Eliza Munteanu",
+    niche: "beauty_lifestyle",
+    tone: "soft, honest, routine-focused",
+    followers: 331_400,
+    avgViews: 95_800,
+    engagementRate: 0.077,
+    rateEur: 2_900,
+    audienceClusters: ["beauty_genz_women", "skincare_beginners", "bucharest_lifestyle"],
+    brandSafetyScore: 92,
+    bioSummary: "Honest skincare routines and drugstore-vs-premium tests for sensitive skin.",
+    avatarUrl: null,
+  },
+  {
+    id: C.dariaSkin,
+    agencyId: AGENCY_IDS.wave,
+    handle: "@daria.skinnotes",
+    fullName: "Daria Popa",
+    niche: "beauty_lifestyle",
+    tone: "educational, calm, ingredient-nerd",
+    followers: 238_600,
+    avgViews: 76_900,
+    engagementRate: 0.086,
+    rateEur: 2_200,
+    audienceClusters: ["skincare_beginners", "ingredient_nerds", "beauty_genz_women"],
+    brandSafetyScore: 94,
+    bioSummary: "Pharmacy student breaking down skincare ingredients in 30 seconds or less.",
+    avatarUrl: null,
+  },
+  {
+    id: C.miciCovrigi,
+    agencyId: AGENCY_IDS.wave,
+    handle: "@mici.si.covrigi",
+    fullName: "Cosmin Barbu",
+    niche: "food_street",
+    tone: "funny, always hungry, unfiltered reviews",
+    followers: 352_700,
+    avgViews: 131_200,
+    engagementRate: 0.095,
+    rateEur: 3_100,
+    audienceClusters: ["street_food_lovers", "bucharest_foodies", "budget_students"],
+    brandSafetyScore: 86,
+    bioSummary: "Rates Bucharest street food on a student budget, from mici to midnight shaorma.",
+    avatarUrl: null,
+  },
+  {
+    id: C.iasiFood,
+    agencyId: AGENCY_IDS.nova,
+    handle: "@iasi.food.hunter",
+    fullName: "Matei Grigore",
+    niche: "food_street",
+    tone: "warm, nostalgic, local-hero",
+    followers: 179_900,
+    avgViews: 62_800,
+    engagementRate: 0.088,
+    rateEur: 1_900,
+    audienceClusters: ["street_food_lovers", "iasi_students", "moldova_region_foodies"],
+    brandSafetyScore: 89,
+    bioSummary: "Hunting the best cheap eats in Iași, one plăcintă at a time.",
+    avatarUrl: null,
+  },
+];
 
+/* ================================================================== */
+/* Audience overlap edges (same agency only)                           */
+/* ================================================================== */
+const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+
+function edge(a: string, b: string, overlapPct: number): GraphEdge {
+  const [source, target] = a < b ? [a, b] : [b, a];
+  return { id: `${source}-${target}`, source, target, overlapPct };
+}
+
+/**
+ * Hand-picked pairwise overlaps (fraction of the smaller audience that is shared).
+ * NOTE: the 4 Wave music↔comedy pairs sit at 0.41–0.44 (above the generic 0.15–0.25 band):
+ * all four creators share the `bucharest_genz_*` clusters. With the generic band the naive
+ * 2 music + 2 comedy mix could reach at most a 0.31 mean overlap, not the pitched ≈0.42.
+ */
+export const MOCK_OVERLAPS: GraphEdge[] = [
+  // ---- Wave Talent Lab (9 creators → 36 pairs) ----
+  // music ↔ music
+  edge(C.maraBeats, C.vladNocturn, 0.52),
+  // music ↔ comedy (same Bucharest Gen-Z audience)
+  edge(C.maraBeats, C.ioanaZice, 0.44),
+  edge(C.maraBeats, C.tudorGlumeste, 0.42),
+  edge(C.vladNocturn, C.ioanaZice, 0.41),
+  edge(C.vladNocturn, C.tudorGlumeste, 0.43),
+  // comedy ↔ comedy
+  edge(C.ioanaZice, C.tudorGlumeste, 0.3),
+  // music ↔ others
+  edge(C.maraBeats, C.raduRespawn, 0.07),
+  edge(C.maraBeats, C.alexLifts, 0.05),
+  edge(C.maraBeats, C.elizaGlowup, 0.06),
+  edge(C.maraBeats, C.dariaSkin, 0.05),
+  edge(C.maraBeats, C.miciCovrigi, 0.11),
+  edge(C.vladNocturn, C.raduRespawn, 0.08),
+  edge(C.vladNocturn, C.alexLifts, 0.04),
+  edge(C.vladNocturn, C.elizaGlowup, 0.07),
+  edge(C.vladNocturn, C.dariaSkin, 0.06),
+  edge(C.vladNocturn, C.miciCovrigi, 0.12),
+  // comedy ↔ others
+  edge(C.ioanaZice, C.raduRespawn, 0.09),
+  edge(C.ioanaZice, C.alexLifts, 0.05),
+  edge(C.ioanaZice, C.elizaGlowup, 0.08),
+  edge(C.ioanaZice, C.dariaSkin, 0.07),
+  edge(C.ioanaZice, C.miciCovrigi, 0.13),
+  edge(C.tudorGlumeste, C.raduRespawn, 0.08),
+  edge(C.tudorGlumeste, C.alexLifts, 0.06),
+  edge(C.tudorGlumeste, C.elizaGlowup, 0.07),
+  edge(C.tudorGlumeste, C.dariaSkin, 0.09),
+  edge(C.tudorGlumeste, C.miciCovrigi, 0.1),
+  // gaming ↔ fitness / beauty / food
+  edge(C.raduRespawn, C.alexLifts, 0.04),
+  edge(C.raduRespawn, C.elizaGlowup, 0.06),
+  edge(C.raduRespawn, C.dariaSkin, 0.05),
+  edge(C.raduRespawn, C.miciCovrigi, 0.09),
+  // fitness ↔ beauty / food
+  edge(C.alexLifts, C.elizaGlowup, 0.1),
+  edge(C.alexLifts, C.dariaSkin, 0.09),
+  edge(C.alexLifts, C.miciCovrigi, 0.12),
+  // beauty ↔ beauty / food
+  edge(C.elizaGlowup, C.dariaSkin, 0.45),
+  edge(C.elizaGlowup, C.miciCovrigi, 0.09),
+  edge(C.dariaSkin, C.miciCovrigi, 0.08),
+  // ---- Nova Records (3 creators → 3 pairs) ----
+  edge(C.biancaBytes, C.sorinSprint, 0.06),
+  edge(C.biancaBytes, C.iasiFood, 0.1),
+  edge(C.sorinSprint, C.iasiFood, 0.14),
+];
+
+const CREATOR_INDEX = new Map(MOCK_CREATORS.map((c) => [c.id, c]));
+const OVERLAP_INDEX = new Map(MOCK_OVERLAPS.map((e) => [pairKey(e.source, e.target), e.overlapPct]));
+
+/** Overlap between two creators (0 when there is no edge, e.g. different agencies or same id). */
+export function getOverlapPct(a: string, b: string): number {
+  if (a === b) return 0;
+  return OVERLAP_INDEX.get(pairKey(a, b)) ?? 0;
+}
+
+const round4 = (x: number) => Math.round(x * 1e4) / 1e4;
+
+/* ================================================================== */
+/* Unique Reach model (shared with P3 /api/match and the DB seed)      */
+/* ================================================================== */
+/**
+ * Metrics for a creator mix. Shared formula — P3 (/api/match) and P5 (budget slider) MUST match:
+ *
+ *   totalCostEur  = Σ rateEur
+ *   totalReach    = Σ followers
+ *   uniqueReach   = round( max(0, Σ followers − Σ_{pairs a<b in mix} overlapPct(a,b) × min(f_a, f_b)) )
+ *   avgOverlapPct = round4( mean overlapPct over ALL pairs in the mix )   (missing edge = 0; < 2 creators → 0)
+ *   estViews      = round( Σ avgViews × uniqueReach / totalReach )        (totalReach = 0 → 0)
+ *   cpvEur        = round4( totalCostEur / estViews )                      (estViews = 0 → 0)
+ *
+ * Ids are de-duplicated; unknown ids are ignored (so `creatorIds` echoes only known creators).
+ * Safe for any subset: [] → all zeros, never NaN.
+ */
+export function computeMix(ids: readonly string[]): MixMetrics {
+  const creators = [...new Set(ids)]
+    .map((id) => CREATOR_INDEX.get(id))
+    .filter((c): c is CreatorProfile => c !== undefined);
+
+  let totalCostEur = 0;
+  let totalReach = 0;
+  let sumAvgViews = 0;
+  for (const c of creators) {
+    totalCostEur += c.rateEur;
+    totalReach += c.followers;
+    sumAvgViews += c.avgViews;
+  }
+
+  let overlapLoss = 0;
+  let overlapSum = 0;
+  let pairs = 0;
+  for (let i = 0; i < creators.length; i++) {
+    for (let j = i + 1; j < creators.length; j++) {
+      const a = creators[i];
+      const b = creators[j];
+      const o = getOverlapPct(a.id, b.id);
+      overlapLoss += o * Math.min(a.followers, b.followers);
+      overlapSum += o;
+      pairs++;
+    }
+  }
+
+  const uniqueReach = Math.round(Math.max(0, totalReach - overlapLoss));
+  const estViews = totalReach > 0 ? Math.round((sumAvgViews * uniqueReach) / totalReach) : 0;
+
+  return {
+    creatorIds: creators.map((c) => c.id),
+    totalCostEur,
+    totalReach,
+    uniqueReach,
+    avgOverlapPct: pairs > 0 ? round4(overlapSum / pairs) : 0,
+    estViews,
+    cpvEur: estViews > 0 ? round4(totalCostEur / estViews) : 0,
+  };
+}
+
+/**
+ * Per-creator share of a mix's unique reach (used for CampaignCreator.uniqueReachEst):
+ *   f_i − ½ Σ_{j in mix, j≠i} overlapPct(i,j) × min(f_i, f_j)
+ * (each pair's shared audience is split evenly, so the shares sum to the mix's uniqueReach ± rounding).
+ */
+export function computeCreatorUniqueReach(creatorId: string, mixIds: readonly string[]): number {
+  const me = CREATOR_INDEX.get(creatorId);
+  if (!me) return 0;
+  let loss = 0;
+  for (const id of new Set(mixIds)) {
+    const other = CREATOR_INDEX.get(id);
+    if (!other || other.id === me.id) continue;
+    loss += 0.5 * getOverlapPct(me.id, other.id) * Math.min(me.followers, other.followers);
+  }
+  return Math.round(Math.max(0, me.followers - loss));
+}
+
+/**
+ * Builds an OverlapGraphData from mock creators: nodes = nodeIds ∪ naiveIds ∪ optimizedIds,
+ * edges = every MOCK_OVERLAPS edge between two nodes,
+ * savingsPct = round4(optimized.uniqueReach / naive.uniqueReach − 1)  (naive = 0 → 0).
+ */
+export function buildOverlapGraph(
+  nodeIds: readonly string[],
+  naiveIds: readonly string[],
+  optimizedIds: readonly string[],
+): OverlapGraphData {
+  const naive = new Set(naiveIds);
+  const optimized = new Set(optimizedIds);
+  const ids = [...new Set([...nodeIds, ...naiveIds, ...optimizedIds])].filter((id) => CREATOR_INDEX.has(id));
+  const idSet = new Set(ids);
+
+  const nodes: GraphNode[] = ids.map((id) => {
+    const c = CREATOR_INDEX.get(id) as CreatorProfile;
+    return {
+      id: c.id,
+      label: c.handle,
+      niche: c.niche,
+      followers: c.followers,
+      rateEur: c.rateEur,
+      selectedNaive: naive.has(c.id),
+      selectedOptimized: optimized.has(c.id),
+    };
+  });
+  const edges = MOCK_OVERLAPS.filter((e) => idSet.has(e.source) && idSet.has(e.target));
+  const naiveMix = computeMix(naiveIds);
+  const optimizedMix = computeMix(optimizedIds);
+  const savingsPct = naiveMix.uniqueReach > 0 ? round4(optimizedMix.uniqueReach / naiveMix.uniqueReach - 1) : 0;
+
+  return { nodes, edges, naiveMix, optimizedMix, savingsPct };
+}
+
+/* ================================================================== */
+/* Briefs                                                             */
+/* ================================================================== */
+export const MOCK_BRIEF_VOLTZ: BriefExtracted = {
+  brandName: "VOLTZ Energy",
+  industry: "Beverages — energy drinks",
+  budgetEur: 15_000,
+  objective:
+    "Launch VOLTZ Zero (sugar-free) to Gen-Z in urban Romania: maximise unique reach and drive first-time trial during the winter exam season.",
+  targetAudience:
+    "18–24, urban Romania (Bucharest, Cluj, Iași, Timișoara): students and young professionals into music, gaming, fitness and street food. No under-18 targeting.",
+  mandatoryMessages: [
+    "VOLTZ Zero — zero zahăr, energie full",
+    "Name VOLTZ Zero within the first 5 seconds",
+    "Show the can with the logo facing the camera for at least 2 seconds",
+    "Responsible-consumption line: not recommended for under-18s, pregnant women or people sensitive to caffeine",
+    "#VOLTZZero",
+  ],
+  forbiddenTopics: [
+    "Mixing energy drinks with alcohol",
+    "Driving, extreme stunts or dangerous challenges",
+    "Claims that VOLTZ replaces sleep, food or medical advice",
+    "School settings or anyone who looks under 18",
+    "Drinking more than one can on camera",
+  ],
+  competitorBrands: ["Thunder Rush", "RedPeak"],
+  deadline: "2027-01-20",
+  brandUrl: "https://voltz-energy.example",
+};
+
+export const MOCK_BRIEF_LUMINA: BriefExtracted = {
+  brandName: "Lumina Skin",
+  industry: "Beauty — skincare",
+  budgetEur: 9_000,
+  objective:
+    "Launch the Lumina Glow Serum (niacinamide 10%) and build credibility with skincare beginners through honest routines instead of filtered before/afters.",
+  targetAudience: "20–32, urban Romania: skincare-curious women and men with sensitive or combination skin.",
+  mandatoryMessages: [
+    "Testat dermatologic",
+    "Fără parfum (fragrance-free)",
+    "Rezultate vizibile în 4 săptămâni de utilizare zilnică",
+    "#LuminaGlow",
+  ],
+  forbiddenTopics: [
+    "Medical or curative claims (acne treatment, eczema, rosacea)",
+    "Filtered or edited before/after footage",
+    "Naming or comparing competitor products",
+    "Sun exposure without SPF",
+  ],
+  competitorBrands: ["Glowé", "DermaPure"],
+  deadline: "2027-02-14",
+  brandUrl: "https://lumina-skin.example",
+};
+
+/* ================================================================== */
+/* Brand risk (Exa) reports                                           */
+/* ================================================================== */
+export const MOCK_RISK_VOLTZ: BrandRiskReport = {
+  score: 38,
+  riskLevel: "medium",
+  summary:
+    "Moderate risk driven by the energy-drink category rather than the brand itself. Main exposure: perceived marketing to minors and past 'skip sleep' messaging. Mitigate with 18+ framing, no school or all-nighter scenes, and a responsible-consumption line in every video.",
+  redFlags: [
+    "Category under regulatory scrutiny: high-caffeine drinks may not be sold to under-18s in Romania, and TikTok's Gen-Z audience includes minors.",
+    "June 2026 student-forum backlash over an exam-season post implying VOLTZ helps you skip sleep (≈1.2k mostly negative comments).",
+    "Competitor Thunder Rush runs heavy creator campaigns in the same niches — check creators for recent exclusivity conflicts.",
+  ],
+  positiveSignals: [
+    "Sugar-free VOLTZ Zero reformulation received positively by fitness and health creators.",
+    "No product recalls, food-safety incidents or litigation found in the last 24 months.",
+    "University esports league sponsorship generated mostly positive sentiment.",
+  ],
+  sources: [
+    {
+      title: "Energizantele și minorii: ce înseamnă regulile de vânzare pentru branduri",
+      url: "https://www.consumator-azi.example/energizante-minori-reguli",
+      publishedAt: "2026-10-03",
+      sentiment: "negative",
+    },
+    {
+      title: "Thread: „VOLTZ ne încurajează să nu dormim în sesiune?”",
+      url: "https://forum.studentesc.example/t/voltz-sesiune-campanie",
+      publishedAt: "2026-06-21",
+      sentiment: "negative",
+    },
+    {
+      title: "VOLTZ Zero: sugar-free relaunch lands well with the fitness community",
+      url: "https://www.retailpulse.example/ro/voltz-zero-relaunch",
+      publishedAt: "2026-11-18",
+      sentiment: "positive",
+    },
+    {
+      title: "VOLTZ devine sponsor al unei ligi universitare de esports",
+      url: "https://www.esports-ro.example/stiri/voltz-liga-universitara",
+      publishedAt: "2026-09-09",
+      sentiment: "positive",
+    },
+    {
+      title: "Romanian energy-drink market grows 9% year on year",
+      url: "https://www.bizdaily.example/energy-drinks-market-2026",
+      publishedAt: "2026-08-14",
+      sentiment: "neutral",
+    },
+  ],
+};
+
+export const MOCK_RISK_LUMINA: BrandRiskReport = {
+  score: 12,
+  riskLevel: "low",
+  summary:
+    "Low risk. Young Romanian skincare brand with positive reviews and no regulatory issues; the only negatives are minor complaints about webshop delivery times.",
+  redFlags: ["A handful of November 2026 reviews mention 5–7 day webshop delivery delays."],
+  positiveSignals: [
+    "Dermatologically tested, fragrance-free range praised by skincare educators.",
+    "4.6/5 average rating across 1,800+ marketplace reviews.",
+    "No misleading-claim warnings or product recalls found.",
+  ],
+  sources: [
+    {
+      title: "Lumina Skin Glow Serum review: niacinamide fără parfum, testat 4 săptămâni",
+      url: "https://www.frumusete-reala.example/review/lumina-glow-serum",
+      publishedAt: "2026-11-27",
+      sentiment: "positive",
+    },
+    {
+      title: "Indie skincare brands to watch in Romania",
+      url: "https://www.beautybiz-cee.example/indie-skincare-romania",
+      publishedAt: "2026-09-30",
+      sentiment: "positive",
+    },
+    {
+      title: "Lumina Skin — customer reviews (delivery)",
+      url: "https://www.reviewhub.example/ro/lumina-skin",
+      publishedAt: "2026-11-12",
+      sentiment: "neutral",
+    },
+  ],
+};
+
+/** Cached Safe Fallback for POST /api/brief { demoKey } (BriefRequestSchema). */
+export const MOCK_BRIEF_BY_DEMO_KEY: Record<NonNullable<BriefRequest["demoKey"]>, { brief: BriefExtracted; risk: BrandRiskReport }> = {
+  energy_drink: { brief: MOCK_BRIEF_VOLTZ, risk: MOCK_RISK_VOLTZ },
+  lumina_skin: { brief: MOCK_BRIEF_LUMINA, risk: MOCK_RISK_LUMINA },
+};
+
+/* ================================================================== */
+/* Overlap graphs (React Flow)                                        */
+/* ================================================================== */
+/** VOLTZ naive mix: the 4 biggest Bucharest Gen-Z music + comedy creators (≈0.42 mean overlap). */
+export const VOLTZ_NAIVE_IDS = [C.maraBeats, C.vladNocturn, C.ioanaZice, C.tudorGlumeste] as const;
+/** VOLTZ optimized mix: music + gaming_tech + fitness_sports + food_street (≈0.08 mean overlap). */
+export const VOLTZ_OPTIMIZED_IDS = [C.maraBeats, C.raduRespawn, C.alexLifts, C.miciCovrigi] as const;
+
+export const MOCK_GRAPH_VOLTZ: OverlapGraphData = buildOverlapGraph(
+  [C.maraBeats, C.vladNocturn, C.ioanaZice, C.tudorGlumeste, C.raduRespawn, C.alexLifts, C.elizaGlowup, C.miciCovrigi],
+  VOLTZ_NAIVE_IDS,
+  VOLTZ_OPTIMIZED_IDS,
+);
+
+/** Lumina: naive = both beauty creators + a comedian; optimized = beauty + fitness + comedy. */
+export const LUMINA_NAIVE_IDS = [C.elizaGlowup, C.dariaSkin, C.tudorGlumeste] as const;
+export const LUMINA_OPTIMIZED_IDS = [C.elizaGlowup, C.alexLifts, C.ioanaZice] as const;
+
+export const MOCK_GRAPH_LUMINA: OverlapGraphData = buildOverlapGraph(
+  [C.elizaGlowup, C.dariaSkin, C.tudorGlumeste, C.alexLifts, C.ioanaZice],
+  LUMINA_NAIVE_IDS,
+  LUMINA_OPTIMIZED_IDS,
+);
+
+/* ================================================================== */
+/* TikTok concepts (AI-generated → always carry AI_LABEL)              */
+/* ================================================================== */
+function concept(
+  n: number,
+  creatorId: string,
+  title: string,
+  hook0to3s: string,
+  scriptBeats: ScriptBeat[],
+  cta: string,
+): TikTokConcept {
+  return { id: `concept-${n}`, creatorId, title, hook0to3s, scriptBeats, cta, aiLabel: AI_LABEL };
+}
+
+const VOLTZ_CTA_TAGS = "#VOLTZZero #ad #parteneriat";
+
+export const MOCK_CONCEPTS_VOLTZ: TikTokConcept[] = [
+  // ---- @mara.beats (music) ----
+  concept(1, C.maraBeats, "Beat din sunetul dozei", "Pot face un beat DOAR din sunetul unei doze? Watch this.", [
+    { sec: "0-3", action: "Close-up: Mara deschide doza VOLTZ Zero lângă microfon. Overlay „#ad #parteneriat”.", voiceover: "Pot face un beat doar din sunetul ăsta? Watch this." },
+    { sec: "3-8", action: "Sample-uiește „pssst”-ul și tap-urile pe doză, le pune pe pad-uri.", voiceover: "Pssst-ul devine hi-hat, tap-ul pe doză devine kick." },
+    { sec: "8-15", action: "Timelapse în studio: bass și synth peste loop.", voiceover: "Sesiune lungă, zero zahăr, energie full." },
+    { sec: "15-22", action: "Drop-ul pornește; doza cu logo-ul spre cameră, 3 secunde în cadru.", voiceover: "VOLTZ Zero — zero zahăr, energie full." },
+    { sec: "22-26", action: "End card: sunetul e disponibil pentru duet + mențiune 18+.", voiceover: "Sunetul e al vostru. Arătați-mi ce faceți cu el." },
+  ], `Fă duet cu sunetul meu ${VOLTZ_CTA_TAGS}`),
+  concept(2, C.maraBeats, "Studio POV: deadline în 20 de minute", "POV: ai 20 de minute să termini un beat și artistul e deja în hol.", [
+    { sec: "0-3", action: "Ceas pe ecran 19:40, Mara intră în studio în grabă. Overlay „#ad #parteneriat”.", voiceover: "Douăzeci de minute. Un beat. Zero panică. Ok, puțină panică." },
+    { sec: "3-9", action: "Ia o doză VOLTZ Zero din mini-frigider, logo spre cameră.", voiceover: "VOLTZ Zero, zero zahăr — focus mode on." },
+    { sec: "9-18", action: "Montaj rapid: drums, melodie, mix; ceasul accelerează.", voiceover: "Kick, snare, o melodie care-ți rămâne în cap…" },
+    { sec: "18-24", action: "Artistul intră, ascultă și dă din cap. Mara ridică doza.", voiceover: "Și gata. Energie full până la ultimul bar." },
+  ], `Tu ce termini azi pe ultima sută? ${VOLTZ_CTA_TAGS}`),
+  concept(3, C.maraBeats, "Finish my beat — duet challenge", "Vă las jumătate de beat. Cine îl termină cel mai bine intră în următorul meu video.", [
+    { sec: "0-3", action: "Mara pe scaun, căști pe gât, doza VOLTZ Zero pe consolă. Overlay „#ad #parteneriat”.", voiceover: "Vă las jumătate de beat. Voi îl terminați." },
+    { sec: "3-10", action: "Cântă loop-ul de 8 bare; waveform animat pe ecran.", voiceover: "Opt bare, făcute cu sunete din doza asta." },
+    { sec: "10-16", action: "Arată doza: „VOLTZ Zero — zero zahăr, energie full”.", voiceover: "VOLTZ Zero mă ține în flow, fără zahăr." },
+    { sec: "16-22", action: "Text: „Duet + #VOLTZZero” și regulile challenge-ului (18+).", voiceover: "Duet, hashtag, și cel mai tare remix apare la mine pe pagină." },
+  ], `Duet cu #FinishMyBeat ${VOLTZ_CTA_TAGS}`),
+
+  // ---- @radu.respawn (gaming_tech) ----
+  concept(4, C.raduRespawn, "Clutch 1v4 cu VOLTZ Zero", "1v4, ultima rundă. Mâinile tremură. Hai să vedem.", [
+    { sec: "0-3", action: "Facecam + gameplay: 1v4, scorul 12-12. Overlay „#ad #parteneriat”.", voiceover: "Unu la patru, ultima rundă. Hai să vedem." },
+    { sec: "3-6", action: "Radu ia o gură din VOLTZ Zero, doza cu logo spre cameră.", voiceover: "VOLTZ Zero, zero zahăr. Focus." },
+    { sec: "6-16", action: "Gameplay: trei kill-uri rapide, slow-mo la ultimul.", voiceover: "Unu… doi… trei… și ULTIMUL!" },
+    { sec: "16-22", action: "Reacție în cameră, doza pe birou, nicio altă băutură în cadru.", voiceover: "VOLTZ Zero — zero zahăr, energie full. Gg." },
+  ], `Arată-mi cel mai tare clutch al tău ${VOLTZ_CTA_TAGS}`),
+  concept(5, C.raduRespawn, "Setup tour în 20 de secunde", "Am un setup de 3.000 de lei, dar piesa mea preferată e asta.", [
+    { sec: "0-3", action: "Cameră pe birou, zoom pe doza VOLTZ Zero. Overlay „#ad #parteneriat”.", voiceover: "Setup de trei mii de lei, dar piesa preferată e asta." },
+    { sec: "3-10", action: "Pan rapid: monitor, tastatură, mouse, căști — cu prețuri pe ecran.", voiceover: "Monitor 240 Hz, tastatură custom, căști wireless…" },
+    { sec: "10-16", action: "Revine la doză, logo spre cameră; text „zero zahăr”.", voiceover: "…și VOLTZ Zero: zero zahăr, energie full pentru ranked." },
+    { sec: "16-20", action: "End card cu mențiunea 18+ și consum responsabil.", voiceover: "Lăsați setup-ul vostru în comentarii." },
+  ], `Rate my setup 1-10 ${VOLTZ_CTA_TAGS}`),
+  concept(6, C.raduRespawn, "Tech myth-busting: «mai mult FPS = mai bun»", "Mai mulți FPS te fac mai bun? Am testat 7 zile.", [
+    { sec: "0-3", action: "Split screen 60 vs 240 FPS. Overlay „#ad #parteneriat”.", voiceover: "Mai mulți FPS te fac mai bun? Am testat șapte zile." },
+    { sec: "3-10", action: "Grafice cu aim-ul zilnic; doza VOLTZ Zero pe birou.", voiceover: "Ziua unu vs ziua șapte — uitați-vă la reaction time." },
+    { sec: "10-16", action: "Radu explică rezultatul, deschide un VOLTZ Zero.", voiceover: "Hardware-ul ajută, dar focusul face diferența. Și da, zero zahăr." },
+    { sec: "16-21", action: "Verdict pe ecran + întrebare pentru comentarii.", voiceover: "VOLTZ Zero — energie full. Voi pe ce FPS jucați?" },
+  ], `Spune-mi FPS-ul tău în comentarii ${VOLTZ_CTA_TAGS}`),
+
+  // ---- @alex.lifts.cluj (fitness_sports) ----
+  concept(7, C.alexLifts, "Leg day: ce am în geantă", "Leg day la 7 dimineața. Ce am în geantă ca să nu renunț.", [
+    { sec: "0-3", action: "Alexandra deschide geanta de sală în vestiar. Overlay „#ad #parteneriat”.", voiceover: "Leg day la șapte dimineața. Ce am în geantă?" },
+    { sec: "3-9", action: "Scoate: centură, magneziu, sticlă de apă, doza VOLTZ Zero.", voiceover: "Centură, magneziu, apă… și VOLTZ Zero, zero zahăr." },
+    { sec: "9-17", action: "Montaj genuflexiuni; doza pe bancă, logo spre cameră.", voiceover: "Nu înlocuiește somnul sau mâncarea — doar un boost înainte de set." },
+    { sec: "17-23", action: "Ultimul set, high-five cu partenera de antrenament.", voiceover: "VOLTZ Zero — zero zahăr, energie full. 18+, consum responsabil." },
+  ], `Tu ce ai în geanta de sală? ${VOLTZ_CTA_TAGS}`),
+  concept(8, C.alexLifts, "Run club Cluj: km 5 din 10", "Km 5 din 10, și grupul începe să cedeze.", [
+    { sec: "0-3", action: "Run club pe malul Someșului, grupul gâfâie. Overlay „#ad #parteneriat”.", voiceover: "Kilometrul cinci din zece. Grupul începe să cedeze." },
+    { sec: "3-9", action: "Pauză scurtă la punct de hidratare: apă și VOLTZ Zero.", voiceover: "Apă întâi. Apoi VOLTZ Zero — zero zahăr." },
+    { sec: "9-16", action: "Grupul pornește din nou, cadre drone-style.", voiceover: "Ritm constant, fără eroi. Terminăm împreună." },
+    { sec: "16-22", action: "Finish line, poză de grup, doza în mână cu logo vizibil.", voiceover: "VOLTZ Zero — zero zahăr, energie full. Vii duminică?" },
+  ], `Tag-uiește-ți partenerul de alergat ${VOLTZ_CTA_TAGS}`),
+  concept(9, C.alexLifts, "Myth vs fact: energizantele", "„Energizantele sunt doar zahăr.” Myth sau fact?", [
+    { sec: "0-3", action: "Alexandra cu două cartonașe: MYTH / FACT. Overlay „#ad #parteneriat”.", voiceover: "„Energizantele sunt doar zahăr.” Myth sau fact?" },
+    { sec: "3-10", action: "Întoarce doza VOLTZ Zero și arată eticheta nutrițională.", voiceover: "La VOLTZ Zero: zero zahăr. Deci… myth." },
+    { sec: "10-17", action: "Text pe ecran: „Nu e recomandat sub 18 ani, femeilor însărcinate sau persoanelor sensibile la cafeină”.", voiceover: "Dar cafeina rămâne cafeină: maxim o doză, nu înlocuiește somnul." },
+    { sec: "17-22", action: "Ridică doza spre cameră.", voiceover: "VOLTZ Zero — zero zahăr, energie full. Smart, nu extrem." },
+  ], `Ce alt mit vrei să verific? ${VOLTZ_CTA_TAGS}`),
+
+  // ---- @mici.si.covrigi (food_street) ----
+  concept(10, C.miciCovrigi, "Tur de street food cu 50 de lei", "Am 50 de lei și o seară în Centrul Vechi. Cât de bine pot mânca?", [
+    { sec: "0-3", action: "Cosmin ține o bancnotă de 50 lei în fața camerei. Overlay „#ad #parteneriat”.", voiceover: "Cincizeci de lei și o seară. Cât de bine pot mânca?" },
+    { sec: "3-10", action: "Stop 1: covrigi calzi; stop 2: mici; contor de buget pe ecran.", voiceover: "Covrigi: 6 lei. Mici: 18 lei. Mai avem bani!" },
+    { sec: "10-16", action: "Stop 3: ia un VOLTZ Zero de la chioșc, logo spre cameră.", voiceover: "Pauză de energie: VOLTZ Zero, zero zahăr." },
+    { sec: "16-22", action: "Stop final: papanași la împărțit; contorul arată 2 lei rest.", voiceover: "Doi lei rest. Misiune îndeplinită." },
+    { sec: "22-25", action: "Rating final pe ecran, doza VOLTZ Zero în cadru.", voiceover: "VOLTZ Zero — zero zahăr, energie full. Unde mergem data viitoare?" },
+  ], `Lasă-mi un loc pentru următorul tur ${VOLTZ_CTA_TAGS}`),
+  concept(11, C.miciCovrigi, "Rating: combo-urile voastre ciudate", "Mici cu… VOLTZ Zero? Testez combo-urile din comentarii.", [
+    { sec: "0-3", action: "Screenshot cu comentariul „mici + VOLTZ Zero”. Overlay „#ad #parteneriat”.", voiceover: "Mici cu VOLTZ Zero? Voi ați cerut, eu testez." },
+    { sec: "3-10", action: "Gustă combo-ul, reacție exagerată.", voiceover: "Hmm… stai. Merge?! Merge." },
+    { sec: "10-16", action: "Combo 2: shaorma + VOLTZ Zero; scor pe ecran.", voiceover: "Zero zahăr, deci nu se bate cap în cap cu usturoiul." },
+    { sec: "16-22", action: "Tier list final cu doza VOLTZ Zero pe locul 1.", voiceover: "VOLTZ Zero — zero zahăr, energie full. Următorul combo?" },
+  ], `Scrie combo-ul tău și îl testez ${VOLTZ_CTA_TAGS}`),
+  concept(12, C.miciCovrigi, "Food truck-ul cu coadă de 40 de minute", "Food truck-ul ăsta are coadă de 40 de minute. Merită?", [
+    { sec: "0-3", action: "Timelapse cu coada la food truck. Overlay „#ad #parteneriat”.", voiceover: "Patruzeci de minute la coadă. Merită?" },
+    { sec: "3-9", action: "În coadă, Cosmin scoate un VOLTZ Zero din rucsac, logo vizibil.", voiceover: "Ca să supraviețuiesc cozii: VOLTZ Zero, zero zahăr." },
+    { sec: "9-17", action: "Primește burgerul, prima mușcătură în slow-mo.", voiceover: "Momentul adevărului…" },
+    { sec: "17-23", action: "Verdict pe ecran: 9/10; doza în mână.", voiceover: "Merită. Și VOLTZ Zero — zero zahăr, energie full." },
+  ], `Ce food truck să testez data viitoare? ${VOLTZ_CTA_TAGS}`),
+];
+
+const LUMINA_CTA_TAGS = "#LuminaGlow #ad #parteneriat";
+
+/** Lumina Skin concepts — 1 per optimized creator (pitch preview). */
+export const MOCK_CONCEPTS_LUMINA: TikTokConcept[] = [
+  concept(13, C.elizaGlowup, "4 săptămâni cu Glow Serum, fără filtre", "Am pielea sensibilă și am folosit serul ăsta 4 săptămâni. Fără filtre.", [
+    { sec: "0-3", action: "Close-up pe fața Elizei, lumină naturală, fără filtru. Overlay „#ad #parteneriat”.", voiceover: "Piele sensibilă, patru săptămâni, zero filtre." },
+    { sec: "3-10", action: "Arată flaconul Lumina Glow Serum și eticheta.", voiceover: "Niacinamidă 10%, fără parfum, testat dermatologic." },
+    { sec: "10-18", action: "Rutina de seară în 3 pași, ritm calm.", voiceover: "Curățare, ser, cremă. Atât." },
+    { sec: "18-24", action: "Clip din săptămâna 1 vs săptămâna 4, aceeași lumină.", voiceover: "Rezultate vizibile în patru săptămâni de utilizare zilnică." },
+  ], `Întreabă-mă orice despre rutină ${LUMINA_CTA_TAGS}`),
+  concept(14, C.alexLifts, "Skincare post-workout în 60 de secunde", "Transpirație + piele sensibilă = dezastru? Nu neapărat.", [
+    { sec: "0-3", action: "Alexandra după antrenament, prosop pe umăr. Overlay „#ad #parteneriat”.", voiceover: "Transpirație plus piele sensibilă? Nu e neapărat dezastru." },
+    { sec: "3-10", action: "În vestiar: curățare rapidă, apoi Lumina Glow Serum.", voiceover: "Curăț, aplic serul — fără parfum, deci nu mă înțeapă." },
+    { sec: "10-16", action: "Cremă cu SPF înainte să iasă afară.", voiceover: "Și SPF, mereu, chiar și iarna." },
+    { sec: "16-22", action: "Iese din sală, flaconul în geantă, logo vizibil.", voiceover: "Testat dermatologic, gata în 60 de secunde." },
+  ], `Tu ai rutină după sală? ${LUMINA_CTA_TAGS}`),
+  concept(15, C.ioanaZice, "Colega de cameră vs. rutina mea", "Colega mea de cameră crede că serul meu e „apă scumpă”.", [
+    { sec: "0-3", action: "Ioana în cămin, colega ține flaconul suspicioasă. Overlay „#ad #parteneriat”.", voiceover: "Colega mea crede că serul ăsta e apă scumpă." },
+    { sec: "3-10", action: "Ioana citește eticheta teatral, ca la tribunal.", voiceover: "Doamna judecător: niacinamidă 10%, fără parfum, testat dermatologic." },
+    { sec: "10-17", action: "Montaj „4 săptămâni mai târziu”: colega își fură pe ascuns serul.", voiceover: "Patru săptămâni mai târziu… cine folosește apa scumpă acum?" },
+    { sec: "17-22", action: "Amândouă în cadru, flaconul la mijloc.", voiceover: "Lumina Glow Serum. Rezultate vizibile în patru săptămâni." },
+  ], `Tag-uiește colega de cameră ${LUMINA_CTA_TAGS}`),
+];
+
+/* ================================================================== */
+/* Video audits (Gemini pre-check)                                    */
+/* ================================================================== */
+export const MOCK_AUDIT_FAIL: VideoAuditReport = {
+  overallStatus: "fail",
+  anpcCompliant: false,
+  competitorsDetected: ["Thunder Rush"],
+  briefScore: 54,
+  markers: [
+    {
+      timestampSec: 0,
+      category: "anpc",
+      severity: "fail",
+      label: "No #ad / #parteneriat disclosure in the first seconds",
+      fixSuggestion:
+        "Add an on-screen overlay „#ad #parteneriat VOLTZ” from 0s to at least 3s and start the caption with #ad #parteneriat (ANPC influencer-marketing guidance).",
+    },
+    {
+      timestampSec: 7.5,
+      category: "competitor",
+      severity: "fail",
+      label: "Thunder Rush can visible on the desk (6.8s–9.2s)",
+      fixSuggestion: "Re-shoot 6–10s without the Thunder Rush can (or crop/blur it) and keep the VOLTZ Zero can with the logo facing the camera instead.",
+    },
+    {
+      timestampSec: 11,
+      category: "brief",
+      severity: "pass",
+      label: "VOLTZ Zero can logo on screen for 2.4s",
+      fixSuggestion: "No change needed.",
+    },
+    {
+      timestampSec: 14,
+      category: "brief",
+      severity: "warning",
+      label: "Mandatory message missing: „VOLTZ Zero — zero zahăr, energie full”",
+      fixSuggestion: "Say the line in the voiceover (or add it as a caption) before the final clutch at ~15s.",
+    },
+    {
+      timestampSec: 19,
+      category: "brief",
+      severity: "warning",
+      label: "Responsible-consumption line missing (18+, pregnancy, caffeine sensitivity)",
+      fixSuggestion:
+        "Add a 2s end card: „Nu este recomandat copiilor sub 18 ani, femeilor însărcinate sau persoanelor sensibile la cafeină.”",
+    },
+  ],
+};
+
+export const MOCK_AUDIT_PASS: VideoAuditReport = {
+  overallStatus: "pass",
+  anpcCompliant: true,
+  competitorsDetected: [],
+  briefScore: 92,
+  markers: [
+    {
+      timestampSec: 0,
+      category: "anpc",
+      severity: "pass",
+      label: "#ad #parteneriat overlay visible 0–4s and in the caption",
+      fixSuggestion: "No change needed.",
+    },
+    {
+      timestampSec: 2.5,
+      category: "brief",
+      severity: "pass",
+      label: "VOLTZ Zero named within the first 5 seconds",
+      fixSuggestion: "No change needed.",
+    },
+    {
+      timestampSec: 9,
+      category: "competitor",
+      severity: "pass",
+      label: "No competitor brands detected in frame or audio",
+      fixSuggestion: "No change needed.",
+    },
+    {
+      timestampSec: 16,
+      category: "brief",
+      severity: "pass",
+      label: "Mandatory message „zero zahăr, energie full” spoken; can logo on screen for 3.1s",
+      fixSuggestion: "No change needed.",
+    },
+    {
+      timestampSec: 23,
+      category: "brief",
+      severity: "pass",
+      label: "Responsible-consumption end card present",
+      fixSuggestion: "Optional: keep the end card on screen ~0.5s longer for readability.",
+    },
+  ],
+};
+
+/* ================================================================== */
+/* Campaigns (CampaignDetail = GET /api/campaigns/[id])                */
+/* ================================================================== */
+function campaignCreator(
+  id: string,
+  campaignId: string,
+  creatorId: string,
+  mixIds: readonly string[],
+  concepts: TikTokConcept[],
+  offerStatus: CampaignCreator["offerStatus"],
+): CampaignCreator {
+  const creator = CREATOR_INDEX.get(creatorId) as CreatorProfile;
+  return {
+    id,
+    campaignId,
+    creatorId,
+    allocatedFeeEur: creator.rateEur,
+    uniqueReachEst: computeCreatorUniqueReach(creatorId, mixIds),
+    concepts: concepts.filter((c) => c.creatorId === creatorId),
+    offerStatus,
+    creator,
+  };
+}
+
+const VOLTZ_DELIVERABLES: DeliverableItem[] = [
+  {
+    id: "e0000000-0000-4000-8000-000000000001",
+    campaignId: MOCK_CAMPAIGN_IDS.voltz,
+    creatorId: C.raduRespawn,
+    videoUrl: "/demo-samples/voltz-fail.mp4",
+    durationSec: 21,
+    status: "agency_rejected",
+    audit: MOCK_AUDIT_FAIL,
+    createdAt: "2026-12-12T09:42:00.000Z",
+  },
+  {
+    id: "e0000000-0000-4000-8000-000000000002",
+    campaignId: MOCK_CAMPAIGN_IDS.voltz,
+    creatorId: C.maraBeats,
+    videoUrl: "/demo-samples/voltz-pass.mp4",
+    durationSec: 26,
+    status: "brand_approved",
+    audit: MOCK_AUDIT_PASS,
+    brandFeedback: "Love the can-sound beat — approved as is. Please post Tuesday at 19:00.",
+    createdAt: "2026-12-12T09:10:00.000Z",
+  },
+  {
+    id: "e0000000-0000-4000-8000-000000000003",
+    campaignId: MOCK_CAMPAIGN_IDS.voltz,
+    creatorId: C.alexLifts,
+    videoUrl: "/demo-samples/voltz-pass.mp4",
+    durationSec: 23,
+    status: "uploaded",
+    createdAt: "2026-12-12T10:05:00.000Z",
+  },
+];
+
+export const MOCK_CAMPAIGNS: CampaignDetail[] = [
+  {
+    id: MOCK_CAMPAIGN_IDS.voltz,
+    agencyId: AGENCY_IDS.wave,
+    brandName: "VOLTZ Energy",
+    brandUrl: MOCK_BRIEF_VOLTZ.brandUrl ?? null,
+    budgetEur: 15_000,
+    status: "sent_to_creators",
+    brief: MOCK_BRIEF_VOLTZ,
+    risk: MOCK_RISK_VOLTZ,
+    matchSummary: MOCK_GRAPH_VOLTZ,
+    pitchSlug: "voltz-genz-energy",
+    createdAt: "2026-12-12T07:30:00.000Z",
+    creators: [
+      campaignCreator("f0000000-0000-4000-8000-000000000001", MOCK_CAMPAIGN_IDS.voltz, C.maraBeats, VOLTZ_OPTIMIZED_IDS, MOCK_CONCEPTS_VOLTZ, "accepted"),
+      campaignCreator("f0000000-0000-4000-8000-000000000002", MOCK_CAMPAIGN_IDS.voltz, C.raduRespawn, VOLTZ_OPTIMIZED_IDS, MOCK_CONCEPTS_VOLTZ, "accepted"),
+      campaignCreator("f0000000-0000-4000-8000-000000000003", MOCK_CAMPAIGN_IDS.voltz, C.alexLifts, VOLTZ_OPTIMIZED_IDS, MOCK_CONCEPTS_VOLTZ, "accepted"),
+      campaignCreator("f0000000-0000-4000-8000-000000000004", MOCK_CAMPAIGN_IDS.voltz, C.miciCovrigi, VOLTZ_OPTIMIZED_IDS, MOCK_CONCEPTS_VOLTZ, "sent"),
+    ],
+    deliverables: VOLTZ_DELIVERABLES,
+  },
+  {
+    id: MOCK_CAMPAIGN_IDS.lumina,
+    agencyId: AGENCY_IDS.wave,
+    brandName: "Lumina Skin",
+    brandUrl: MOCK_BRIEF_LUMINA.brandUrl ?? null,
+    budgetEur: 9_000,
+    status: "sent_to_brand",
+    brief: MOCK_BRIEF_LUMINA,
+    risk: MOCK_RISK_LUMINA,
+    matchSummary: MOCK_GRAPH_LUMINA,
+    pitchSlug: "lumina-skin-glow",
+    createdAt: "2026-12-12T08:55:00.000Z",
+    creators: [
+      campaignCreator("f0000000-0000-4000-8000-000000000005", MOCK_CAMPAIGN_IDS.lumina, C.elizaGlowup, LUMINA_OPTIMIZED_IDS, MOCK_CONCEPTS_LUMINA, "pending"),
+      campaignCreator("f0000000-0000-4000-8000-000000000006", MOCK_CAMPAIGN_IDS.lumina, C.alexLifts, LUMINA_OPTIMIZED_IDS, MOCK_CONCEPTS_LUMINA, "pending"),
+      campaignCreator("f0000000-0000-4000-8000-000000000007", MOCK_CAMPAIGN_IDS.lumina, C.ioanaZice, LUMINA_OPTIMIZED_IDS, MOCK_CONCEPTS_LUMINA, "pending"),
+    ],
+    deliverables: [],
+  },
+];
+
+/* ================================================================== */
+/* Getters                                                            */
+/* ================================================================== */
 export const getAgency = (idOrSlug: string) => MOCK_AGENCIES.find((a) => a.id === idOrSlug || a.slug === idOrSlug);
+export const getCreator = (id: string) => CREATOR_INDEX.get(id);
+export const getCreatorsByAgency = (agencyId: string) => MOCK_CREATORS.filter((c) => c.agencyId === agencyId);
 export const getCampaign = (id: string) => MOCK_CAMPAIGNS.find((c) => c.id === id);
 export const getCampaignBySlug = (slug: string) => MOCK_CAMPAIGNS.find((c) => c.pitchSlug === slug);
+export const getCampaignsByAgency = (agencyId: string) => MOCK_CAMPAIGNS.filter((c) => c.agencyId === agencyId);
+export const getDeliverablesForCreator = (creatorId: string, campaignId?: string): DeliverableItem[] =>
+  MOCK_CAMPAIGNS.filter((c) => !campaignId || c.id === campaignId).flatMap((c) =>
+    c.deliverables.filter((d) => d.creatorId === creatorId),
+  );
+
+/* ================================================================== */
+/* Self-check                                                         */
+/* ================================================================== */
+function check(label: string, schema: z.ZodType, value: unknown): void {
+  const res = schema.safeParse(value);
+  if (!res.success) throw new Error(`mock-data: ${label} failed schema validation:\n${res.error.message}`);
+}
+
+function invariant(ok: unknown, message: string): asserts ok {
+  if (!ok) throw new Error(`mock-data: ${message}`);
+}
+
+/** Zod-parses every export against src/types/schema.ts and checks cross-references. Throws on failure. */
+export function assertMockData(): void {
+  check("MOCK_AGENCIES", z.array(AgencyTenantSchema), MOCK_AGENCIES);
+  check("MOCK_CREATORS", z.array(CreatorProfileSchema), MOCK_CREATORS);
+  check("MOCK_OVERLAPS", z.array(GraphEdgeSchema), MOCK_OVERLAPS);
+  check("MOCK_BRIEF_VOLTZ", BriefExtractedSchema, MOCK_BRIEF_VOLTZ);
+  check("MOCK_BRIEF_LUMINA", BriefExtractedSchema, MOCK_BRIEF_LUMINA);
+  check("MOCK_RISK_VOLTZ", BrandRiskReportSchema, MOCK_RISK_VOLTZ);
+  check("MOCK_RISK_LUMINA", BrandRiskReportSchema, MOCK_RISK_LUMINA);
+  check("MOCK_GRAPH_VOLTZ", OverlapGraphDataSchema, MOCK_GRAPH_VOLTZ);
+  check("MOCK_GRAPH_LUMINA", OverlapGraphDataSchema, MOCK_GRAPH_LUMINA);
+  check("MOCK_CONCEPTS_VOLTZ", z.array(TikTokConceptSchema), MOCK_CONCEPTS_VOLTZ);
+  check("MOCK_CONCEPTS_LUMINA", z.array(TikTokConceptSchema), MOCK_CONCEPTS_LUMINA);
+  check("MOCK_AUDIT_FAIL", VideoAuditReportSchema, MOCK_AUDIT_FAIL);
+  check("MOCK_AUDIT_PASS", VideoAuditReportSchema, MOCK_AUDIT_PASS);
+  check("MOCK_CAMPAIGNS", z.array(CampaignDetailSchema), MOCK_CAMPAIGNS);
+
+  invariant(new Set(MOCK_CREATORS.map((c) => c.id)).size === MOCK_CREATORS.length, "duplicate creator ids");
+  invariant(new Set(MOCK_OVERLAPS.map((e) => e.id)).size === MOCK_OVERLAPS.length, "duplicate overlap edges");
+  for (const c of MOCK_CREATORS) invariant(getAgency(c.agencyId), `creator ${c.handle} has unknown agency`);
+  for (const e of MOCK_OVERLAPS) {
+    const a = CREATOR_INDEX.get(e.source);
+    const b = CREATOR_INDEX.get(e.target);
+    invariant(a && b, `edge ${e.id} references an unknown creator`);
+    invariant(a.agencyId === b.agencyId, `edge ${e.id} crosses agencies`);
+    invariant(e.source < e.target && e.id === `${e.source}-${e.target}`, `edge ${e.id} is not ordered source < target`);
+  }
+  for (const k of [...MOCK_CONCEPTS_VOLTZ, ...MOCK_CONCEPTS_LUMINA]) {
+    invariant(CREATOR_INDEX.has(k.creatorId), `concept ${k.id} references an unknown creator`);
+    invariant(k.cta.includes("#ad #parteneriat"), `concept ${k.id} CTA lacks #ad #parteneriat`);
+  }
+  for (const camp of MOCK_CAMPAIGNS) {
+    invariant(camp.matchSummary === null || camp.matchSummary.naiveMix.totalCostEur <= camp.budgetEur, `${camp.brandName} naive mix over budget`);
+    invariant(camp.matchSummary === null || camp.matchSummary.optimizedMix.totalCostEur <= camp.budgetEur, `${camp.brandName} optimized mix over budget`);
+    for (const cc of camp.creators) {
+      const creator = CREATOR_INDEX.get(cc.creatorId);
+      invariant(creator && creator.agencyId === camp.agencyId, `${camp.brandName}: creator ${cc.creatorId} not in campaign agency`);
+    }
+    for (const d of camp.deliverables) {
+      invariant(d.campaignId === camp.id, `deliverable ${d.id} has wrong campaignId`);
+      invariant(camp.creators.some((cc) => cc.creatorId === d.creatorId), `deliverable ${d.id} creator not on campaign`);
+    }
+  }
+  invariant(getDeliverablesForCreator(DEMO_CREATOR_ID, DEMO_CAMPAIGN_ID).length > 0, "DEMO_CREATOR_ID has no deliverable");
+}

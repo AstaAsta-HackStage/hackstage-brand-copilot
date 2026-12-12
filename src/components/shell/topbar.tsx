@@ -15,6 +15,10 @@ import type { Role } from "@/types/schema";
 
 const ROLE_LABELS: Record<Role, string> = { agency: "🏢 Agenție", creator: "🎬 Creator", brand: "🏷 Brand" };
 
+// Inlined at build time (must stay a direct `process.env.NEXT_PUBLIC_…` reference).
+// Low-stakes demo guard, not auth — see .env.example.
+const DEMO_RESET_SECRET = process.env.NEXT_PUBLIC_DEMO_RESET_SECRET;
+
 const demoSafeListeners = new Set<() => void>();
 const subscribeDemoSafe = (l: () => void) => {
   demoSafeListeners.add(l);
@@ -90,7 +94,12 @@ export function Topbar() {
           aria-label="Reset demo"
           title="Reset demo"
           className="size-2 rounded-full bg-muted-foreground/20"
-          onClick={() => fetch("/api/demo/reset", { method: "POST" }).then(() => router.refresh())}
+          onClick={() =>
+            fetch("/api/demo/reset", {
+              method: "POST",
+              headers: DEMO_RESET_SECRET ? { "x-demo-secret": DEMO_RESET_SECRET } : undefined,
+            }).then(() => router.refresh())
+          }
         />
       </div>
     </header>
