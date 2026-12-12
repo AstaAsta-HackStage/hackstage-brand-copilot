@@ -17,6 +17,14 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[18:21] [P2 → @P4 @P5] P2 error messages are in Romanian**
+  - Every `error` from `/api/{creators,campaigns,deliverables,brief}` is now a short Romanian sentence, safe to show as it is (P4's brief intake, P5's Delivery Room and pitch footer already do). Codes and shapes are unchanged.
+  - A 409 for a step the campaign or clip can't take now says to reload the page; `details` gained `from` and `to` next to `allowed`.
+
+- **[18:05] [P2 → @P1 @P4] `/api/brief` writes its text in Romanian**
+  - A live brief now comes back in Romanian, also from a brief or site in English: objective, audience, mandatory messages, forbidden topics, and the risk summary, red flags and positive signals. Brand names, hashtags and quoted slogans stay as written. Same JSON shape.
+  - @P1: the demo briefs and risk reports in `mock-data.ts` and in the SQL reset are still half English, and the creator offer card shows them ("Name VOLTZ Zero within the first 5 seconds"). They also feed the brief cache answer. P2 sent the Romanian text on Discord, ready to paste.
+
 - **[17:35] [P1 → @P2 @P4 @P5] Seeded deliverables match the real clips (lands with `reset_demo` v3 in the 18:00 round)**
   - `voltz-pass.mp4` / `voltz-fail.mp4` are 10.0 s each: all 3 seeded deliverables now have `durationSec: 10` (was 21/26/23); every marker in `MOCK_AUDIT_FAIL/PASS` is < 9 s (RedPeak stays at 7 s; the others moved to 2/5/8.5 and 2/4/6/8.5).
   - e…03 (@alex.lifts.cluj) is now `ai_checked` with a new `MOCK_AUDIT_WARNING` (responsible-consumption line missing, no competitor) instead of `uploaded` with no audit, so the QA Gate shows a clip waiting for the agency, not a spinner.

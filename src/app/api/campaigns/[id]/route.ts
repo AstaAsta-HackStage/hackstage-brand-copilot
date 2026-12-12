@@ -34,7 +34,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/campaign
       .maybeSingle();
     if (error) throw error;
     if (!campaignRow) {
-      return NextResponse.json<ApiError>({ error: "Campaign not found" }, { status: 404 });
+      return NextResponse.json<ApiError>({ error: "Campania nu există" }, { status: 404 });
     }
 
     const campaign = toCampaign(campaignRow as CampaignRow);
@@ -65,6 +65,6 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/campaign
     });
   } catch (err) {
     console.error("[api/campaigns/:id] failed to load campaign", { key, err });
-    return NextResponse.json<ApiError>({ error: "Could not load campaign" }, { status: 502 });
+    return NextResponse.json<ApiError>({ error: "Nu am putut încărca campania" }, { status: 502 });
   }
 }
