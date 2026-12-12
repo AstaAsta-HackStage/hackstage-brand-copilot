@@ -943,6 +943,15 @@ export const MOCK_CONCEPTS_TROTIX: TikTokConcept[] = [
 /* ================================================================== */
 /* Video audits (Gemini pre-check)                                    */
 /* ================================================================== */
+/**
+ * Both demo clips (public/demo-samples/voltz-{fail,pass}.mp4) are 10.0 s (240 frames @ 24 fps).
+ * Every marker sits below DEMO_CLIP_DURATION_SEC − 1 so a click never seeks past the end;
+ * the seed dry run re-reads the MP4 headers and checks both rules.
+ * voltz-fail: no #ad overlay, VOLTZ Zero can 0–10 s, RedPeak can enters at ~7.5 s.
+ * voltz-pass: „#ad · Parteneriat Plătit” overlay 0–10 s, VOLTZ Zero can 0–10 s, no end card.
+ */
+export const DEMO_CLIP_DURATION_SEC = 10;
+
 export const MOCK_AUDIT_FAIL: VideoAuditReport = {
   overallStatus: "fail",
   anpcCompliant: false,
@@ -958,28 +967,28 @@ export const MOCK_AUDIT_FAIL: VideoAuditReport = {
         "Add an on-screen overlay „#ad #parteneriat VOLTZ” from 0s to at least 3s and start the caption with #ad #parteneriat (ANPC influencer-marketing guidance).",
     },
     {
-      timestampSec: 7,
-      category: "competitor",
-      severity: "fail",
-      label: "RedPeak can visible in frame (7s–11s)",
-      fixSuggestion: "Re-shoot 7–11s without the RedPeak can (or crop/blur it) and keep the VOLTZ Zero can with the logo facing the camera instead.",
-    },
-    {
-      timestampSec: 11,
+      timestampSec: 2,
       category: "brief",
       severity: "pass",
-      label: "VOLTZ Zero can logo on screen for 2.4s",
+      label: "VOLTZ Zero can with the logo to camera from 0s to 7s",
       fixSuggestion: "No change needed.",
     },
     {
-      timestampSec: 14,
+      timestampSec: 5,
       category: "brief",
       severity: "warning",
       label: "Mandatory message missing: „VOLTZ Zero — zero zahăr, energie full”",
-      fixSuggestion: "Say the line in the voiceover (or add it as a caption) before the final clutch at ~15s.",
+      fixSuggestion: "Say the line in the voiceover (or add it as a caption) before ~7s.",
     },
     {
-      timestampSec: 17,
+      timestampSec: 7,
+      category: "competitor",
+      severity: "fail",
+      label: "RedPeak can visible in frame (from ~7.5s to the end)",
+      fixSuggestion: "Re-shoot from 7s without the RedPeak can (or crop/blur it) and keep only the VOLTZ Zero can with the logo facing the camera.",
+    },
+    {
+      timestampSec: 8.5,
       category: "brief",
       severity: "warning",
       label: "Responsible-consumption line missing (18+, pregnancy, caffeine sensitivity)",
@@ -999,36 +1008,68 @@ export const MOCK_AUDIT_PASS: VideoAuditReport = {
       timestampSec: 0,
       category: "anpc",
       severity: "pass",
-      label: "#ad #parteneriat overlay visible 0–4s and in the caption",
+      label: "„#ad · Parteneriat Plătit” overlay visible for the whole clip (0–10s)",
       fixSuggestion: "No change needed.",
     },
     {
-      timestampSec: 2.5,
+      timestampSec: 2,
       category: "brief",
       severity: "pass",
       label: "VOLTZ Zero named within the first 5 seconds",
       fixSuggestion: "No change needed.",
     },
     {
-      timestampSec: 9,
+      timestampSec: 4,
       category: "competitor",
       severity: "pass",
       label: "No competitor brands detected in frame or audio",
       fixSuggestion: "No change needed.",
     },
     {
-      timestampSec: 16,
+      timestampSec: 6,
       category: "brief",
       severity: "pass",
-      label: "Mandatory message „zero zahăr, energie full” spoken; can logo on screen for 3.1s",
+      label: "Mandatory message „zero zahăr, energie full” spoken; can logo on screen throughout",
       fixSuggestion: "No change needed.",
     },
     {
-      timestampSec: 23,
+      timestampSec: 8.5,
       category: "brief",
       severity: "pass",
-      label: "Responsible-consumption end card present",
-      fixSuggestion: "Optional: keep the end card on screen ~0.5s longer for readability.",
+      label: "Responsible-consumption line (18+) in the caption",
+      fixSuggestion: "Optional: also show it as a 2s end card for viewers who skip the caption.",
+    },
+  ],
+};
+
+/** e…03 (@alex.lifts.cluj): same clean clip, but this post has no responsible-consumption line anywhere → waits for the agency. */
+export const MOCK_AUDIT_WARNING: VideoAuditReport = {
+  overallStatus: "warning",
+  anpcCompliant: true,
+  competitorsDetected: [],
+  briefScore: 78,
+  markers: [
+    {
+      timestampSec: 0,
+      category: "anpc",
+      severity: "pass",
+      label: "„#ad · Parteneriat Plătit” overlay visible for the whole clip (0–10s)",
+      fixSuggestion: "No change needed.",
+    },
+    {
+      timestampSec: 3,
+      category: "competitor",
+      severity: "pass",
+      label: "No competitor brands detected in frame or audio",
+      fixSuggestion: "No change needed.",
+    },
+    {
+      timestampSec: 8.5,
+      category: "brief",
+      severity: "warning",
+      label: "Responsible-consumption line missing (18+, pregnancy, caffeine sensitivity)",
+      fixSuggestion:
+        "Add a 2s end card (or a caption line): „Nu este recomandat copiilor sub 18 ani, femeilor însărcinate sau persoanelor sensibile la cafeină.”",
     },
   ],
 };
@@ -1063,7 +1104,7 @@ const VOLTZ_DELIVERABLES: DeliverableItem[] = [
     campaignId: MOCK_CAMPAIGN_IDS.voltz,
     creatorId: C.raduRespawn,
     videoUrl: "/demo-samples/voltz-fail.mp4",
-    durationSec: 21,
+    durationSec: DEMO_CLIP_DURATION_SEC,
     status: "agency_rejected",
     audit: MOCK_AUDIT_FAIL,
     createdAt: "2026-12-12T09:42:00.000Z",
@@ -1073,7 +1114,7 @@ const VOLTZ_DELIVERABLES: DeliverableItem[] = [
     campaignId: MOCK_CAMPAIGN_IDS.voltz,
     creatorId: C.maraBeats,
     videoUrl: "/demo-samples/voltz-pass.mp4",
-    durationSec: 26,
+    durationSec: DEMO_CLIP_DURATION_SEC,
     status: "brand_approved",
     audit: MOCK_AUDIT_PASS,
     brandFeedback: "Love the can-sound beat — approved as is. Please post Tuesday at 19:00.",
@@ -1084,8 +1125,9 @@ const VOLTZ_DELIVERABLES: DeliverableItem[] = [
     campaignId: MOCK_CAMPAIGN_IDS.voltz,
     creatorId: C.alexLifts,
     videoUrl: "/demo-samples/voltz-pass.mp4",
-    durationSec: 23,
-    status: "uploaded",
+    durationSec: DEMO_CLIP_DURATION_SEC,
+    status: "ai_checked",
+    audit: MOCK_AUDIT_WARNING,
     createdAt: "2026-12-12T10:05:00.000Z",
   },
 ];
@@ -1197,6 +1239,7 @@ export function assertMockData(): void {
   check("MOCK_CONCEPTS_TROTIX", z.array(TikTokConceptSchema), MOCK_CONCEPTS_TROTIX);
   check("MOCK_AUDIT_FAIL", VideoAuditReportSchema, MOCK_AUDIT_FAIL);
   check("MOCK_AUDIT_PASS", VideoAuditReportSchema, MOCK_AUDIT_PASS);
+  check("MOCK_AUDIT_WARNING", VideoAuditReportSchema, MOCK_AUDIT_WARNING);
   check("MOCK_CAMPAIGNS", z.array(CampaignDetailSchema), MOCK_CAMPAIGNS);
 
   invariant(new Set(MOCK_CREATORS.map((c) => c.id)).size === MOCK_CREATORS.length, "duplicate creator ids");
