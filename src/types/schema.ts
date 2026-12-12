@@ -402,6 +402,16 @@ export const VoiceoverRequestSchema = z.object({
 export type VoiceoverRequest = z.infer<typeof VoiceoverRequestSchema>;
 export type VoiceoverResponse = { audioUrl: string; cached: boolean; meta: ResponseMeta };
 
+// 9. GET /api/offers | PATCH /api/offers   (P2 → P4) — the signed-in creator's offers and its answer
+export const OfferDecisionRequestSchema = z.object({
+  campaignId: z.string().uuid(),
+  decision: z.enum(["accepted", "declined"]),
+});
+export type OfferDecisionRequest = z.infer<typeof OfferDecisionRequestSchema>;
+export type CreatorOffer = { campaign: Campaign; offer: CampaignCreator };
+export type OffersResponse = { offers: CreatorOffer[] };
+export type OfferResponse = { offer: CampaignCreator };
+
 /* ================================================================== */
 /* Realtime channel names (P2 lib/realtime.ts uses these)              */
 /* ================================================================== */
