@@ -23,7 +23,14 @@ export function CreatorPortal({ campaign, offer, previous }: { campaign: Campaig
         : null;
 
   return (
-    <div className={cn("flex flex-col gap-4 px-4 pt-4", next ? "pb-28" : "pb-6")}>
+    <div
+      className={cn(
+        "flex flex-col gap-4 px-4 pt-4 lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start lg:gap-x-12 lg:px-8 lg:pt-12 lg:pb-16",
+        next ? "pb-28" : "pb-6",
+      )}
+    >
+      {/* Desktop: left rail (who · switch creator · tabs), content on the right. Mobile: one column. */}
+      <aside className="contents lg:sticky lg:top-24 lg:flex lg:flex-col lg:gap-6">
       <header className="flex items-center gap-3">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-semibold text-brand-foreground">
           {initials(creator?.handle ?? "")}
@@ -37,7 +44,7 @@ export function CreatorPortal({ campaign, offer, previous }: { campaign: Campaig
       </header>
 
       {campaign.creators.length > 1 && (
-        <nav aria-label="Schimbă creatorul (demo)" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+        <nav aria-label="Schimbă creatorul (demo)" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
           {campaign.creators.map((c) => (
             <Link
               key={c.creatorId}
@@ -46,7 +53,7 @@ export function CreatorPortal({ campaign, offer, previous }: { campaign: Campaig
               aria-current={c.creatorId === offer.creatorId ? "true" : undefined}
               ref={c.creatorId === offer.creatorId ? (el) => el?.scrollIntoView({ block: "nearest", inline: "nearest" }) : undefined}
               className={cn(
-                "flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full border px-3.5 text-xs",
+                "flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full border px-3.5 text-xs lg:text-sm",
                 c.creatorId === offer.creatorId ? "border-brand bg-brand/25 text-white" : "border-white/[0.08] bg-[#0B0C10] text-white/70",
               )}
             >
@@ -56,7 +63,7 @@ export function CreatorPortal({ campaign, offer, previous }: { campaign: Campaig
         </nav>
       )}
 
-      <div role="tablist" className="sticky top-14 z-30 -mx-4 grid grid-cols-3 gap-1 border-b border-white/[0.08] bg-black/95 px-4 py-2 backdrop-blur">
+      <div role="tablist" className="sticky top-14 z-30 -mx-4 grid grid-cols-3 gap-1 border-b border-white/[0.08] bg-black/95 px-4 py-2 backdrop-blur lg:static lg:mx-0 lg:grid-cols-1 lg:rounded-[20px] lg:border lg:bg-[#0B0C10] lg:p-1.5">
         {TABS.map((t) => (
           <button
             key={t}
@@ -65,8 +72,8 @@ export function CreatorPortal({ campaign, offer, previous }: { campaign: Campaig
             aria-selected={tab === t}
             onClick={() => void setTab(t === "offer" ? null : t)}
             className={cn(
-              "min-h-[44px] rounded-lg text-sm font-medium transition-colors",
-              tab === t ? "bg-white/95 text-black" : "text-white/55",
+              "min-h-[44px] rounded-full text-sm font-medium transition-colors lg:px-4 lg:text-left",
+              tab === t ? "bg-white/95 text-black" : "text-white/55 hover:text-white",
             )}
           >
             {TAB_LABEL[t]}
@@ -74,23 +81,27 @@ export function CreatorPortal({ campaign, offer, previous }: { campaign: Campaig
         ))}
       </div>
 
+      </aside>
+
+      <section className="flex min-w-0 flex-col gap-4 lg:gap-6">
       {tab === "offer" && <OfferCard campaign={campaign} offer={offer} />}
       {tab === "ideas" && <ConceptStudio key={offer.creatorId} concepts={offer.concepts.slice(0, 3)} campaignId={campaign.id} />}
       {next && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-black/95 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-black/95 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
           <button
             type="button"
             onClick={() => {
               void setTab(next.to);
               window.scrollTo({ top: 0 });
             }}
-            className="mx-auto flex h-12 w-full max-w-[408px] items-center justify-center gap-2 rounded-full bg-brand text-[15px] font-medium text-brand-foreground"
+            className="mx-auto flex h-12 w-full max-w-[408px] items-center lg:mx-0 lg:w-auto lg:px-7 justify-center gap-2 rounded-full bg-brand text-[15px] font-medium text-brand-foreground"
           >
             {next.label} <ArrowRight className="size-4" />
           </button>
         </div>
       )}
       {tab === "upload" && <UploadAudit key={offer.creatorId} campaignId={campaign.id} creatorId={offer.creatorId} brief={campaign.brief} previous={previous} />}
+      </section>
     </div>
   );
 }

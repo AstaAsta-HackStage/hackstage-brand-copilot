@@ -208,7 +208,7 @@ export function UploadAudit({
   const issues = markers.filter((m) => m.severity !== "pass").length;
 
   return (
-    <div className="flex flex-col gap-4 pb-28">
+    <div className="flex flex-col gap-4 pb-28 lg:pb-0">
       {previous && phase === "idle" && !localUrl && (
         <section className={cn(card, "flex flex-col gap-1 p-4")}>
           <span className={eyebrow}>Ultimul clip trimis</span>
@@ -335,8 +335,8 @@ export function UploadAudit({
       />
 
       {/* Sticky primary bar (DESIGN.md §4.3) */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-black/95 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur">
-        <div className="mx-auto flex max-w-[408px] gap-2">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-black/95 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+        <div className="mx-auto flex max-w-[408px] gap-2 lg:mx-0">
           {audit && phase !== "sent" ? (
             <>
               <button

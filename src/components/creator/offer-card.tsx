@@ -19,8 +19,8 @@ export function OfferCard({ campaign, offer }: { campaign: CampaignDetail; offer
   const ready = canFilm(campaign);
 
   return (
-    <div className="flex flex-col gap-4">
-      <section className={cn(card, "flex flex-col gap-4 p-4")}>
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-6">
+      <section className={cn(card, "flex flex-col gap-4 p-4 lg:col-span-2 lg:p-7")}>
         <div className="flex items-center gap-3">
           <span className="flex size-12 items-center justify-center rounded-[20px] bg-white/95 text-sm font-semibold text-black">
             {initials(campaign.brandName.replace(/\s+/g, "."))}
@@ -34,7 +34,7 @@ export function OfferCard({ campaign, offer }: { campaign: CampaignDetail; offer
         <div className="flex items-end justify-between gap-3">
           <div className="flex flex-col">
             <span className={eyebrow}>Suma ta</span>
-            <span className={cn(display, "text-3xl font-semibold tabular-nums")}>{formatEur(offer.allocatedFeeEur)}</span>
+            <span className={cn(display, "text-3xl font-semibold tabular-nums lg:text-5xl")}>{formatEur(offer.allocatedFeeEur)}</span>
           </div>
           <span className="inline-flex items-center gap-1.5 text-sm text-white/70">
             <CalendarDays className="size-4" /> {fmtDeadline(brief?.deadline)}
@@ -51,7 +51,7 @@ export function OfferCard({ campaign, offer }: { campaign: CampaignDetail; offer
         </span>
       </section>
 
-      <section className={cn(card, "flex flex-col gap-3 p-4")}>
+      <section className={cn(card, "flex flex-col gap-3 p-4 lg:p-7")}>
         <h2 className={eyebrow}>Obligatoriu</h2>
         <ul className="flex flex-col gap-2.5">
           {dos.map((d) => (
@@ -69,7 +69,7 @@ export function OfferCard({ campaign, offer }: { campaign: CampaignDetail; offer
         </ul>
       </section>
 
-      <section className={cn(card, "flex flex-col gap-3 p-4")}>
+      <section className={cn(card, "flex flex-col gap-3 p-4 lg:p-7")}>
         <h2 className={eyebrow}>Interzis</h2>
         <ul className="flex flex-col gap-2.5">
           {donts.map((d) => (
