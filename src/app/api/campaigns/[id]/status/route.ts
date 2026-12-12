@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { requireAgencyAccess } from "@/lib/auth";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { toCampaign, type CampaignRow } from "@/lib/supabase/mappers";
 import {
@@ -12,6 +13,10 @@ import {
 import { dbDeadline } from "../../db-deadline";
 
 const UuidSchema = z.string().uuid();
+
+// Moves made from the public pitch, without an account: the brand approves or sends the campaign back, and the
+// pitch footer (P5) then sends the approved campaign to the creators. Every other move needs the agency.
+const BRAND_MOVES = new Set(["sent_to_brand>approved_by_brand", "sent_to_brand>draft", "approved_by_brand>sent_to_creators"]);
 
 export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/campaigns/[id]/status">) {
   const { id } = await ctx.params;
@@ -38,7 +43,7 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/campai
     const supabase = createAdminSupabase();
     const { data: current, error: readError } = await supabase
       .from("campaigns")
-      .select("status")
+      .select("status, agency_id")
       .eq("id", id)
       .abortSignal(dbDeadline())
       .maybeSingle();
@@ -59,6 +64,11 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/campai
       );
     }
 
+    if (!BRAND_MOVES.has(`${from}>${next}`)) {
+      const denied = await requireAgencyAccess(current.agency_id);
+      if (denied) return denied;
+    }
+
     // Matching on the old status too means two people clicking at once can't both win.
     const { data: updated, error: updateError } = await supabase
       .from("campaigns")
@@ -74,6 +84,17 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/campai
         { error: "Statusul campaniei s-a schimbat între timp. Reîncarcă pagina și încearcă din nou." },
         { status: 409 },
       );
+    }
+
+    if (next === "sent_to_creators") {
+      // The creators can answer from now on: their offers move from pending to sent.
+      const { error: offersError } = await supabase
+        .from("campaign_creators")
+        .update({ offer_status: "sent" })
+        .eq("campaign_id", id)
+        .eq("offer_status", "pending")
+        .abortSignal(dbDeadline());
+      if (offersError) console.error("[api/campaigns/:id/status] offers stayed pending", { id, offersError });
     }
 
     return NextResponse.json<CampaignResponse>({ campaign: toCampaign(updated as CampaignRow) });
