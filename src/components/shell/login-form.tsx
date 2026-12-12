@@ -14,7 +14,8 @@ import {
 
 function resolveSafeNext(rawNext: string | null): string | null {
   if (!rawNext) return null;
-  if (!rawNext.startsWith("/") || rawNext.startsWith("//")) return null;
+  // "//host" and "/\host" both leave the site: browsers read a backslash as a slash.
+  if (!rawNext.startsWith("/") || rawNext.startsWith("//") || rawNext.includes("\\")) return null;
   if (rawNext.startsWith(ROUTES.login)) return null;
   return rawNext;
 }
