@@ -1,5 +1,5 @@
 /**
- * Presenter unlock for the hidden "Reset demo" control (owner: P1). SERVER ONLY (node:crypto, server env).
+ * Presenter unlock for the hidden "Reset demo" control (owner: P2 since Dec 13, ex-P1). SERVER ONLY (node:crypto, server env).
  *
  * GET /api/demo/unlock?key=… checks the key against DEMO_RESET_SECRET and sets the httpOnly cookie
  * `hs_presenter` = `<expiryMs>.<hmac>`; HMAC-SHA256 keyed with DEMO_RESET_SECRET, so a hand-made
@@ -47,14 +47,18 @@ export function mintPresenterToken(now = Date.now()): string | null {
   return `${exp}.${sign(key, exp)}`;
 }
 
-/** True when the cookie value is a valid, unexpired token signed with the current key. */
-export function isPresenterToken(value: string | undefined, now = Date.now()): boolean {
+/**
+ * True when the cookie value is a valid, unexpired token signed with the current key.
+ * The clock is read only once there is a token: Next prerenders the topbar without cookies, and reading the
+ * time during a prerender is an error under cacheComponents.
+ */
+export function isPresenterToken(value: string | undefined, now?: number): boolean {
   const key = signingKey();
   if (!key || !value) return false;
   const dot = value.indexOf(".");
   if (dot <= 0) return false;
   const exp = Number(value.slice(0, dot));
-  if (!Number.isSafeInteger(exp) || exp <= now) return false;
+  if (!Number.isSafeInteger(exp) || exp <= (now ?? Date.now())) return false;
   return safeEqual(value.slice(dot + 1), sign(key, exp));
 }
 
