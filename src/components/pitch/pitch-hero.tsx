@@ -89,16 +89,24 @@ export function PitchHero({
   const scrollProgressRef = useRef(0);
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);
 
-  const isLumina =
-    campaign.pitchSlug?.includes("lumina") ||
-    campaign.brandName.toLowerCase().includes("lumina");
+  const campaignKey = `${campaign.pitchSlug ?? ""} ${campaign.brandName}`.toLowerCase();
+  const heroVariant: "voltz" | "lumina" | "editorial" = campaignKey.includes("lumina")
+    ? "lumina"
+    : campaignKey.includes("voltz")
+      ? "voltz"
+      : "editorial";
   const accentColor = agency.primaryColor || "#2563EB";
   const show3DStage = useSyncExternalStore(
     subscribeMin768,
     getMin768Snapshot,
     getMin768ServerSnapshot,
   );
-  const heroImageSrc = isLumina ? "/assets/lumina-hero.jpg" : "/assets/voltz-hero.jpg";
+  const heroImageSrc =
+    heroVariant === "lumina"
+      ? "/assets/lumina-hero.jpg"
+      : heroVariant === "voltz"
+        ? "/assets/voltz-hero.jpg"
+        : null;
 
   const stageCreators: StageCreatorCard[] = useMemo(() => {
     const activeSet = new Set(simulation.selectedCreatorIds);
@@ -198,7 +206,7 @@ export function PitchHero({
     <section
       id="pitch-hero"
       ref={containerRef}
-      className="relative h-[100svh] min-h-[680px] overflow-hidden bg-black text-white print:h-auto print:min-h-0 print:py-12 print:break-inside-avoid"
+      className="relative min-h-[100svh] overflow-hidden bg-black text-white md:h-[100svh] md:min-h-[680px] print:h-auto print:min-h-0 print:py-12 print:break-inside-avoid"
     >
       {/* Subtle Studio Noir ambient halo behind the 3D object */}
       <div
@@ -217,46 +225,92 @@ export function PitchHero({
         {watermarkWord}
       </div>
 
-      {/* Full-Viewport Interactive 3D WebGL Canvas (>=768px) or Studio Key Visual (<768px) */}
-      <div className="absolute inset-0 z-10 print:hidden">
-        {show3DStage ? (
+      {/* Desktop 3D WebGL Canvas or Editorial Stage (>=768px only; 0 Three.js on mobile) */}
+      <div className="pointer-events-auto absolute inset-0 z-10 hidden md:block print:hidden">
+        {show3DStage && (heroVariant === "voltz" || heroVariant === "lumina") ? (
           <Pitch3DStage
-            variant={isLumina ? "lumina" : "voltz"}
+            variant={heroVariant}
             creators={stageCreators}
             scrollProgressRef={scrollProgressRef}
             accentColor={accentColor}
           />
-        ) : (
-          <div className="relative h-full w-full">
-            <Image
-              src={heroImageSrc}
-              alt={`${campaign.brandName} studio key visual`}
-              fill
-              priority
-              sizes="100vw"
-              className="object-cover object-center opacity-70"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/45 to-black/65"
-            />
+        ) : show3DStage && heroVariant === "editorial" ? (
+          <div className="mx-auto flex h-full max-w-6xl items-center px-8">
+            <div className="relative flex w-full max-w-[430px] flex-col justify-between overflow-hidden rounded-[28px] border border-white/[0.1] bg-[#0B0C10]/90 p-8 shadow-2xl">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background: `radial-gradient(circle at 30% 25%, ${accentColor}30, transparent 65%)`,
+                }}
+              />
+              <div className="relative z-10">
+                <span className="inline-block rounded-full border border-white/15 bg-black/60 px-3 py-1 font-mono text-xs uppercase tracking-[0.04em] text-white/80">
+                  {campaign.brief?.industry || agency.name}
+                </span>
+                <div className="mt-8 text-4xl font-medium leading-[0.98] tracking-[-0.04em] text-white">
+                  {campaign.brandName}
+                </div>
+                <p className="mt-3 text-sm leading-relaxed text-white/65">
+                  {campaign.brief?.objective ||
+                    `Propunere interactivă ${agency.name} cu creatori verificați și simulator anti-overlap.`}
+                </p>
+              </div>
+              <div className="relative z-10 mt-8 flex items-center justify-between border-t border-white/[0.08] pt-4 font-mono text-xs text-white/60">
+                <span>{agency.name}</span>
+                <span style={{ color: accentColor }}>
+                  {campaign.budgetEur.toLocaleString("ro-RO")} €
+                </span>
+              </div>
+            </div>
           </div>
-        )}
+        ) : null}
       </div>
 
-      {/* Subtle mobile bottom fade so text reads crisply below the 3D object */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-[15] h-[54%] lg:hidden print:hidden"
-        style={{
-          background: "linear-gradient(to top, #000000 62%, rgba(0,0,0,0))",
-        }}
-      />
+      {/* Studio Noir Typography, Mobile Showcase Frame & Pill Controls */}
+      <div className="pointer-events-none relative z-20 mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-between px-5 pb-8 pt-20 sm:px-8 md:h-full md:min-h-0 md:justify-center md:pb-10 md:pt-24">
+        {/* Clean Framed Studio Product Visual on Mobile (<768px) above headline */}
+        <div className="relative mb-5 h-[25vh] min-h-[180px] max-h-[230px] w-full overflow-hidden rounded-[24px] border border-white/[0.08] bg-[#0B0C10] md:hidden print:hidden">
+          {heroImageSrc ? (
+            <>
+              <Image
+                src={heroImageSrc}
+                alt={`${campaign.brandName} studio key visual`}
+                fill
+                priority
+                sizes="100vw"
+                className="object-cover object-center"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/25"
+              />
+            </>
+          ) : (
+            <div
+              className="flex h-full flex-col justify-between p-5"
+              style={{
+                background: `radial-gradient(circle at 25% 30%, ${accentColor}35, #0B0C10 72%)`,
+              }}
+            >
+              <span className="w-fit rounded-full border border-white/15 bg-black/60 px-3 py-1 font-mono text-xs uppercase text-white/80">
+                {campaign.brief?.industry || agency.name}
+              </span>
+              <div className="text-2xl font-medium tracking-[-0.03em] text-white">
+                {campaign.brandName}
+              </div>
+            </div>
+          )}
+          <div className="absolute inset-x-4 bottom-3 flex items-center justify-between font-mono text-xs text-white/85">
+            <span>{campaign.brandName}</span>
+            <span style={{ color: accentColor }}>
+              {campaign.budgetEur.toLocaleString("ro-RO")} €
+            </span>
+          </div>
+        </div>
 
-      {/* Naked Studio Noir Typography & Pill Controls */}
-      <div className="pointer-events-none relative z-20 mx-auto flex h-full max-w-6xl flex-col justify-end px-5 pb-8 pt-24 sm:px-8 sm:pb-10 lg:justify-center">
         <div className="lg:ml-auto lg:w-[44%]">
-          <div className="hero-stagger flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+          <div className="hero-stagger flex items-center gap-2 font-mono text-xs uppercase tracking-[0.04em] text-white/55">
             <span
               className="inline-block size-2 rounded-full"
               style={{ backgroundColor: accentColor }}
@@ -266,16 +320,16 @@ export function PitchHero({
             </span>
           </div>
 
-          <h1 className="hero-stagger mt-4 text-[clamp(42px,5.6vw,84px)] font-medium leading-[0.95] tracking-[-0.04em]">
+          <h1 className="hero-stagger mt-3 text-[clamp(36px,5.6vw,84px)] font-medium leading-[0.95] tracking-[-0.04em] md:mt-4">
             <span className="block text-white">{activeChapter.line1}</span>
             <span className="block text-white/35">{activeChapter.line2}</span>
           </h1>
 
-          <p className="hero-stagger mt-5 max-w-md text-[15px] leading-relaxed text-white/70 sm:text-[17px]">
+          <p className="hero-stagger mt-4 max-w-md text-[15px] leading-relaxed text-white/70 sm:text-[17px] md:mt-5">
             {activeChapter.caption}
           </p>
 
-          <div className="hero-stagger pointer-events-auto mt-7 flex flex-wrap items-center gap-4">
+          <div className="hero-stagger pointer-events-auto mt-6 flex flex-wrap items-center gap-4 md:mt-7">
             <button
               type="button"
               onClick={() => {
@@ -294,39 +348,41 @@ export function PitchHero({
             </span>
           </div>
 
-          <div className="hero-stagger mt-4 hidden font-mono text-[10px] uppercase tracking-[0.06em] text-white/40 md:block">
-            Trage obiectul 3D • Scroll pentru capitole
+          <div className="hero-stagger mt-4 hidden font-mono text-xs uppercase tracking-[0.06em] text-white/45 md:block">
+            {heroVariant === "editorial"
+              ? "Scroll pentru capitole"
+              : "Trage obiectul 3D • Scroll pentru capitole"}
           </div>
         </div>
 
         {/* Bottom Bare Exhibition Strip */}
-        <div className="mt-8 flex flex-wrap items-end justify-between gap-4 border-t border-white/[0.08] pt-4 lg:absolute lg:inset-x-8 lg:bottom-7 lg:mt-0">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-xs text-white/50">
-            <span>
-              <strong className="font-sans text-lg font-medium tabular-nums text-white">
+        <div className="mt-7 flex flex-col gap-4 border-t border-white/[0.08] pt-4 lg:absolute lg:inset-x-8 lg:bottom-7 lg:mt-0 lg:flex-row lg:items-end lg:justify-between">
+          <div className="grid grid-cols-3 gap-3 font-mono text-xs text-white/55 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-1">
+            <div>
+              <strong className="block font-sans text-lg font-medium tabular-nums text-white sm:inline">
                 {formatCompact(simulation.optimizedUniqueReach)}
               </strong>{" "}
-              reach unic
-            </span>
-            <span>•</span>
-            <span>
-              <strong className="font-sans text-lg font-medium tabular-nums text-white">
+              <span className="text-xs text-white/55">reach unic</span>
+            </div>
+            <span className="hidden sm:inline" aria-hidden="true">•</span>
+            <div>
+              <strong className="block font-sans text-lg font-medium tabular-nums text-white sm:inline">
                 {Math.round(simulation.naiveOverlapPct * 100)}% →{" "}
                 {Math.round(simulation.optimizedOverlapPct * 100)}%
               </strong>{" "}
-              overlap
-            </span>
-            <span>•</span>
-            <span>
-              <strong className="font-sans text-lg font-medium tabular-nums text-white">
+              <span className="text-xs text-white/55">overlap</span>
+            </div>
+            <span className="hidden sm:inline" aria-hidden="true">•</span>
+            <div>
+              <strong className="block font-sans text-lg font-medium tabular-nums text-white sm:inline">
                 {safetyScore}/100
               </strong>{" "}
-              safety
-            </span>
+              <span className="text-xs text-white/55">safety</span>
+            </div>
           </div>
 
           <div className="pointer-events-auto flex items-center gap-3">
-            <div className="flex items-center gap-1.5" role="group" aria-label="Capitole 3D">
+            <div className="flex items-center gap-2" role="group" aria-label="Capitole 3D">
               {HERO_CHAPTERS.map((ch, idx) => {
                 const isActive = idx === activeChapterIdx;
                 return (
@@ -335,10 +391,10 @@ export function PitchHero({
                     type="button"
                     onClick={() => handleSelectChapter(idx)}
                     aria-label={`Capitol ${ch.code}: ${ch.line1} ${ch.line2}`}
-                    className={`rounded-full px-3 py-1 font-mono text-[11px] tabular-nums transition-colors ${
+                    className={`min-h-[40px] min-w-[48px] rounded-full px-3.5 py-2 font-mono text-xs tabular-nums transition-colors ${
                       isActive
                         ? "bg-white font-medium text-black"
-                        : "bg-[#15161C] text-white/60 hover:bg-white hover:text-black"
+                        : "bg-[#15161C] text-white/65 hover:bg-white hover:text-black"
                     }`}
                   >
                     ({ch.code})
@@ -346,7 +402,7 @@ export function PitchHero({
                 );
               })}
             </div>
-            <span className="hidden rounded-full bg-[#15161C] px-2.5 py-1 font-mono text-[10px] text-white/50 sm:inline-block">
+            <span className="hidden rounded-full bg-[#15161C] px-3 py-1.5 font-mono text-xs text-white/55 sm:inline-block">
               {AI_LABEL}
             </span>
           </div>
