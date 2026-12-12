@@ -12,13 +12,21 @@ gsap.registerPlugin(useGSAP);
 
 interface ConceptsStudioProps {
   campaignId?: string;
+  brandName?: string;
+  pitchSlug?: string | null;
   creators: CampaignCreator[];
   accentColor: string;
 }
 
 const WAVEFORM_BARS = [0.45, 0.9, 0.65, 1.0, 0.55, 0.85, 0.7, 0.95, 0.5, 0.8, 0.6, 0.4];
 
-export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsStudioProps) {
+export function ConceptsStudio({
+  campaignId,
+  brandName,
+  pitchSlug,
+  creators,
+  accentColor,
+}: ConceptsStudioProps) {
   const firstPerCreator: {
     concept: TikTokConcept;
     creatorHandle: string;
@@ -164,7 +172,8 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
 
   const { concept, creatorHandle, creatorName, creatorNiche } = activeItem;
   const activeBeat = concept.scriptBeats[activeBeatIdx] ?? concept.scriptBeats[0];
-  const frameSrc = getStoryboardFrameSrc(creatorNiche, safeIdx);
+  const brandContext = `${pitchSlug ?? ""} ${brandName ?? ""}`;
+  const frameSrc = getStoryboardFrameSrc(creatorNiche, safeIdx, brandContext);
   const beatZoom = 1.02 + activeBeatIdx * 0.06;
 
   return (

@@ -289,6 +289,8 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
           />
           <ConceptsStudio
             campaignId={campaign.id}
+            brandName={campaign.brandName}
+            pitchSlug={campaign.pitchSlug}
             creators={campaign.creators}
             accentColor={accentColor}
           />
