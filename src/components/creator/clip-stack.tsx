@@ -9,6 +9,7 @@ import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AI_LABEL, type TikTokConcept } from "@/types/schema";
 import { cn } from "@/lib/utils";
+import { Swap } from "./swap";
 
 const mono = "font-[family-name:var(--font-ls-mono)] tabular-nums";
 const EASE = "cubic-bezier(.16,1,.3,1)";
@@ -30,6 +31,14 @@ export function ClipStack({ concepts, brandName }: { concepts: TikTokConcept[]; 
   const [still, setStill] = useState(false);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const lastClick = useRef(0);
+  // another creator picked: same cards, new text, cycle restarts from the first idea
+  const sig = ideas.map((c) => c.id).join("|");
+  const [prevSig, setPrevSig] = useState(sig);
+  if (sig !== prevSig) {
+    setPrevSig(sig);
+    setFront(0);
+    setTicks(still ? CHECKS.length : 0);
+  }
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -53,7 +62,7 @@ export function ClipStack({ concepts, brandName }: { concepts: TikTokConcept[]; 
       timers.forEach(clearTimeout);
       clearTimeout(next);
     };
-  }, [front, n, still]);
+  }, [front, n, still, sig]);
 
   const advance = () => {
     lastClick.current = Date.now();
@@ -92,7 +101,7 @@ export function ClipStack({ concepts, brandName }: { concepts: TikTokConcept[]; 
             const isFront = slot === 0;
             return (
               <article
-                key={c?.id ?? i}
+                key={i}
                 aria-hidden={!isFront}
                 className="absolute inset-0 flex flex-col overflow-hidden rounded-[28px] border border-white/10 bg-[linear-gradient(160deg,#1B1C24_0%,#0B0C10_55%,#050507_100%)] p-5 shadow-[0_40px_80px_-30px_rgb(0_0_0/0.9)]"
                 style={{ transform: p.t, opacity: p.o, zIndex: p.z, transition: `transform 900ms ${EASE}, opacity 700ms ${EASE}` }}
@@ -108,10 +117,12 @@ export function ClipStack({ concepts, brandName }: { concepts: TikTokConcept[]; 
                   <span>9:16</span>
                 </div>
 
-                <p className="relative mt-5 line-clamp-5 text-[21px] leading-[1.15] font-medium tracking-[-0.02em] text-white">
-                  {c ? `„${c.hook0to3s}”` : `Ideea ta pentru ${brandName}`}
-                </p>
-                <p className="relative mt-2 line-clamp-1 text-[13px] text-white/55">{c?.title}</p>
+                <Swap k={c?.id ?? "none"} className="relative mt-5 block">
+                  <p className="line-clamp-5 text-[21px] leading-[1.15] font-medium tracking-[-0.02em] text-white">
+                    {c ? `„${c.hook0to3s}”` : `Ideea ta pentru ${brandName}`}
+                  </p>
+                  <p className="mt-2 line-clamp-1 text-[13px] text-white/55">{c?.title}</p>
+                </Swap>
 
                 <ul className="relative mt-auto flex flex-col gap-1.5">
                   {CHECKS.map((label, k) => {
