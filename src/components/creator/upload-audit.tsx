@@ -10,6 +10,7 @@ import { CheckCircle2, Loader2, RotateCcw, Send, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { card, display, eyebrow } from "@/components/agency/labels";
 import { fileKey, readCache, writeCache } from "@/components/agency/rerun-cache";
+import { useCampaignRealtime } from "@/lib/realtime";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import {
@@ -127,6 +128,13 @@ export function UploadAudit({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [activeMarker, setActiveMarker] = useState<number | null>(null);
+  // Live decision on the clip this creator just sent (agency / brand approve, redo asked): no refresh needed.
+  const [sentStatus, setSentStatus] = useState<DeliverableItem["status"] | null>(null);
+  useCampaignRealtime(campaignId, (change) => {
+    if (change.type !== "deliverable" || change.event === "DELETE") return;
+    if (change.data.creatorId !== creatorId || (deliverableId && change.data.id !== deliverableId)) return;
+    setSentStatus(change.data.status);
+  });
 
   useEffect(() => () => void (localUrl && URL.revokeObjectURL(localUrl)), [localUrl]);
   useEffect(() => {
@@ -208,7 +216,7 @@ export function UploadAudit({
   const issues = markers.filter((m) => m.severity !== "pass").length;
 
   return (
-    <div className="flex flex-col gap-4 pb-28">
+    <div className="flex flex-col gap-4 pb-28 lg:pb-0">
       {previous && phase === "idle" && !localUrl && (
         <section className={cn(card, "flex flex-col gap-1 p-4")}>
           <span className={eyebrow}>Ultimul clip trimis</span>
@@ -313,10 +321,18 @@ export function UploadAudit({
 
       {phase === "sent" && (
         <section className={cn(card, "flex items-start gap-3 p-4")}>
-          <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-[#4ADE80]" />
-          <div className="flex flex-col gap-1">
-            <span className="font-medium">Trimis către agenție</span>
-            <span className="text-[13px] text-white/70">Primești o notificare când agenția și brandul îl aprobă.</span>
+          <CheckCircle2 className={cn("mt-0.5 size-5 shrink-0", sentStatus === "agency_rejected" || sentStatus === "revision_requested" ? "text-[#FBBF24]" : "text-[#4ADE80]")} />
+          <div className="flex flex-col gap-1" aria-live="polite">
+            <span className="font-medium">
+              {sentStatus && sentStatus !== "uploaded" && sentStatus !== "ai_checked" ? PREVIOUS_LABEL[sentStatus] : "Trimis către agenție"}
+            </span>
+            <span className="text-[13px] text-white/70">
+              {sentStatus === "brand_approved"
+                ? "Poți posta clipul."
+                : sentStatus === "agency_rejected" || sentStatus === "revision_requested"
+                  ? "Încarcă o versiune nouă cu corecturile cerute."
+                  : "Statusul se actualizează aici, live, când agenția și brandul decid."}
+            </span>
           </div>
         </section>
       )}
@@ -335,8 +351,8 @@ export function UploadAudit({
       />
 
       {/* Sticky primary bar (DESIGN.md §4.3) */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-black/95 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur">
-        <div className="mx-auto flex max-w-[408px] gap-2">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-black/95 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+        <div className="mx-auto flex max-w-[408px] gap-2 lg:mx-0">
           {audit && phase !== "sent" ? (
             <>
               <button
