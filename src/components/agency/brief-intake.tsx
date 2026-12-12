@@ -10,6 +10,7 @@ import { MOCK_BRIEF_LUMINA, MOCK_BRIEF_VOLTZ, MOCK_CAMPAIGN_IDS, getAgency, getC
 import { cn, formatEur } from "@/lib/utils";
 import type { AgencyTenant, BriefRequest, BriefResponse } from "@/types/schema";
 import { card, display, eyebrow, withAgency } from "./labels";
+import { dropCache, fileKey, readCache, urlKey, writeCache } from "./rerun-cache";
 
 type DemoKey = NonNullable<BriefRequest["demoKey"]>;
 
@@ -81,7 +82,19 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
     setBusy(true);
     const minDelay = new Promise((r) => setTimeout(r, 2400)); // let the steps read on stage
     try {
+      // Same PDF / URL again (rehearsals): reopen its campaign instead of paying Gemini + Exa twice
+      const key = input.demoKey ? null : `${agency.id}:${input.file ? await fileKey(input.file) : urlKey(input.url ?? "")}`;
+      const cachedId = key ? readCache<string>("brief", key) : null;
+      if (key && cachedId) {
+        const still = await fetch(`/api/campaigns/${cachedId}`, { method: "GET" }).then((r) => r.ok, () => false);
+        if (still) {
+          await minDelay;
+          return go(cachedId);
+        }
+        dropCache("brief", key);
+      }
       const data = await postBrief(agency.id, input);
+      if (key && data.campaignId) writeCache("brief", key, data.campaignId);
       await minDelay;
       // demo presets always answer with the seeded (Wave) campaigns → open them under their owner tenant
       if (data.campaignId) return input.demoKey ? goDemo(data.campaignId) : go(data.campaignId);
