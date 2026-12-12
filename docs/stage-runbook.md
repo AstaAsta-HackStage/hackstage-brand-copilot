@@ -48,6 +48,10 @@ Dacă trece de 3:50 → taie din 2:25–3:15, dar păstrează QR-ul.
 
 ## 4. Înainte de a urca pe scenă (T-15 min)
 
+> **Reset demo e obligatoriu înainte de FIECARE rundă** (fiecare repetiție, fiecare QA: 01:00, 08:30, fiecare trecere prin demo) **și înainte de finală.** După fiecare rundă, starea e murdară: clipul `@alex.lifts.cluj` e deja aprobat, `voltz-fail.mp4` e deja urcat, iar pe `/brand` nu mai e nimic de aprobat. Fără reset, următoarea rundă pică la 2:25.
+>
+> Pe scurt: **Reset demo → verifică `/brand` = VOLTZ → verifică QA Gate: `@alex.lifts.cluj` „De verificat” → abia apoi start.**
+
 - [ ] Laptop 1: în topbar apasă punctul de **Reset demo** (dreapta) → apare „Reset demo? ✓ ✕” → **✓**. Pagina se reîncarcă curată.
 - [ ] **Nicio campanie de test:** pe `/brand` campania selectată e **VOLTZ Energy** (nu „HACKSTAGE” sau alt brief urcat de probă). Dacă apare alta, Reset demo din nou. Nu urcați brief-uri de test pe Vercel după reset.
 - [ ] **Demo Safe** (butonul din topbar) **ON** pe Laptop 1, Laptop 2 și telefon — e cookie per browser (`hs_demo_safe=1`), trebuie pornit pe fiecare dispozitiv.
