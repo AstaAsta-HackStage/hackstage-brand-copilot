@@ -1,17 +1,16 @@
-import { IBM_Plex_Mono, Manrope, Space_Grotesk } from "next/font/google";
+import { IBM_Plex_Mono, Manrope } from "next/font/google";
 
 /**
- * MOCKUP (branch p4-lusion-mockup): soft studio look inspired by lusion.co, no WebGL.
- * Lavender-grey canvas, Manrope as a free stand-in for the licensed Aeonik, mono micro-labels, slate pill buttons.
+ * P4 · Agency shell, DESIGN.md v2 "Studio Noir": black stage, Manrope (free stand-in for Aeonik) for display + UI,
+ * IBM Plex Mono for micro-labels. --font-display points at Manrope so the shared `display` class follows.
  */
-const display = Space_Grotesk({ subsets: ["latin", "latin-ext"], weight: ["500", "600", "700"], variable: "--font-display" });
-const sans = Manrope({ subsets: ["latin", "latin-ext"], weight: ["400", "500", "600"], variable: "--font-ls" });
+const sans = Manrope({ subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700"], variable: "--font-ls" });
 const mono = IBM_Plex_Mono({ subsets: ["latin", "latin-ext"], weight: ["400", "500"], variable: "--font-ls-mono" });
 
 export default function AgencyLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className={`${display.variable} ${sans.variable} ${mono.variable} flex flex-1 flex-col bg-black font-[family-name:var(--font-ls)] text-white`}
+      className={`${sans.variable} ${mono.variable} [--font-display:var(--font-ls)] flex flex-1 flex-col bg-black font-[family-name:var(--font-ls)] text-white`}
     >
       {children}
     </div>

@@ -1,8 +1,8 @@
 "use client";
 /**
- * MOCKUP (branch p4-lusion-mockup): motion in the spirit of lusion.co, rebuilt from scratch.
+ * P4 · Studio Noir motion kit (DESIGN.md v2 §5), in the spirit of lusion.co, rebuilt from scratch.
  * Raw WebGL shader (no three.js dependency) with a Canvas 2D fallback; calms down under prefers-reduced-motion.
- * NOTE: DESIGN.md (P6) currently forbids 3D/WebGL in the product, so adopting this needs the team's OK.
+ * AudienceSpheres is the no-three.js fallback for <HeroSpheres>.
  *
  * - IntroLoader: black curtain with a rolling 000→100 counter and a bar, slides away once per session.
  * - AudienceSpheres: glossy spheres with simple physics. Each one is a creator's audience: they huddle and

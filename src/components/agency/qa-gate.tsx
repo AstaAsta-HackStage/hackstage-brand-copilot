@@ -20,18 +20,18 @@ const DELIVERABLE_LABEL: Record<DeliverableStatus, string> = {
 };
 
 const DELIVERABLE_TONE: Record<DeliverableStatus, string> = {
-  uploaded: "bg-[#F4F4F5] text-[#52525B]",
-  ai_checked: "bg-brand/10 text-brand",
-  agency_approved: "bg-brand/10 text-brand",
-  agency_rejected: "bg-[#FFFBEB] text-[#D97706]",
-  brand_approved: "bg-[#F0FDF4] text-[#16A34A]",
-  revision_requested: "bg-[#FFFBEB] text-[#D97706]",
+  uploaded: "bg-white/[0.06] text-white/70",
+  ai_checked: "bg-brand/25 text-white",
+  agency_approved: "bg-brand/25 text-white",
+  agency_rejected: "bg-[#D97706]/15 text-[#FBBF24]",
+  brand_approved: "bg-[#16A34A]/15 text-[#4ADE80]",
+  revision_requested: "bg-[#D97706]/15 text-[#FBBF24]",
 };
 
 const SEVERITY: Record<AuditSeverity, { pill: string; dot: string }> = {
-  pass: { pill: "border-[#BBF7D0] bg-[#F0FDF4] text-[#16A34A]", dot: "bg-[#16A34A]" },
-  warning: { pill: "border-[#FDE68A] bg-[#FFFBEB] text-[#D97706]", dot: "bg-[#D97706]" },
-  fail: { pill: "border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]", dot: "bg-[#DC2626]" },
+  pass: { pill: "border-[#16A34A]/30 bg-[#16A34A]/15 text-[#4ADE80]", dot: "bg-[#16A34A]" },
+  warning: { pill: "border-[#D97706]/30 bg-[#D97706]/15 text-[#FBBF24]", dot: "bg-[#D97706]" },
+  fail: { pill: "border-[#DC2626]/30 bg-[#DC2626]/15 text-[#F87171]", dot: "bg-[#DC2626]" },
 };
 
 const TO_REVIEW: DeliverableStatus[] = ["uploaded", "ai_checked"];
@@ -70,7 +70,7 @@ function ClipRow({
     <li className={cn(card, "flex gap-5 p-4", fresh && "animate-in fade-in slide-in-from-top-2 ring-2 ring-brand/40 duration-500")}>
       <div className="relative aspect-[9/16] w-[132px] shrink-0 overflow-hidden rounded-lg bg-[#09090B]">
         {videoError ? (
-          <div className="flex size-full flex-col items-center justify-center gap-2 text-[#9BA3B4]">
+          <div className="flex size-full flex-col items-center justify-center gap-2 text-white/40">
             <VideoOff className="size-5" />
             <span className="px-2 text-center text-[11px]">Previzualizare indisponibilă</span>
           </div>
@@ -94,7 +94,7 @@ function ClipRow({
           <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", DELIVERABLE_TONE[item.status])}>
             {DELIVERABLE_LABEL[item.status]}
           </span>
-          {fresh && <span className="font-mono text-[11px] text-brand uppercase">nou · live</span>}
+          {fresh && <span className="font-[family-name:var(--font-ls-mono)] text-[11px] text-[color-mix(in_oklab,var(--brand),white_45%)] uppercase">nou · live</span>}
         </div>
 
         {audit ? (
@@ -105,7 +105,7 @@ function ClipRow({
                 {audit.competitorsDetected.length ? `Concurent: ${audit.competitorsDetected.join(", ")}` : "Fără concurenți în cadru"}
               </Badge>
               <Badge severity={audit.briefScore >= 80 ? "pass" : audit.briefScore >= 60 ? "warning" : "fail"}>
-                Brief <span className="font-mono tabular-nums">{audit.briefScore}/100</span>
+                Brief <span className="font-[family-name:var(--font-ls-mono)] tabular-nums">{audit.briefScore}/100</span>
               </Badge>
             </div>
             {issues.length > 0 ? (
@@ -121,28 +121,28 @@ function ClipRow({
                         v.currentTime = m.timestampSec;
                         void v.play().catch(() => {});
                       }}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-[#F4F4F5] px-1.5 py-0.5 font-mono text-[11px] tabular-nums hover:bg-[#E4E4E7]"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-white/[0.06] px-1.5 py-0.5 font-[family-name:var(--font-ls-mono)] text-[11px] tabular-nums hover:bg-white/15"
                     >
                       <span className={cn("size-1.5 rounded-full", SEVERITY[m.severity].dot)} />
                       {mmss(m.timestampSec)}
                     </button>
-                    <span className="line-clamp-2 text-[#52525B]">{m.label}</span>
+                    <span className="line-clamp-2 text-white/70">{m.label}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-[13px] text-[#16A34A]">Nicio problemă găsită de AI.</p>
+              <p className="text-[13px] text-[#4ADE80]">Nicio problemă găsită de AI.</p>
             )}
           </>
         ) : pending ? (
-          <p className="flex items-center gap-2 text-[13px] text-[#71717A]">
-            <Loader2 className="size-3.5 animate-spin text-brand" /> AI-ul verifică clipul (ANPC, concurenți, brief)…
+          <p className="flex items-center gap-2 text-[13px] text-white/55">
+            <Loader2 className="size-3.5 animate-spin text-[color-mix(in_oklab,var(--brand),white_45%)]" /> AI-ul verifică clipul (ANPC, concurenți, brief)…
           </p>
         ) : (
-          <p className="text-[13px] text-[#71717A]">Fără raport AI pentru acest clip.</p>
+          <p className="text-[13px] text-white/55">Fără raport AI pentru acest clip.</p>
         )}
 
-        {item.brandFeedback && <p className="text-[13px] text-[#52525B] italic">„{item.brandFeedback}”</p>}
+        {item.brandFeedback && <p className="text-[13px] text-white/70 italic">„{item.brandFeedback}”</p>}
       </div>
 
       {pending && (
@@ -151,7 +151,7 @@ function ClipRow({
             type="button"
             disabled={busy !== null}
             onClick={() => decide("agency_approved")}
-            className="flex h-10 items-center justify-center gap-2 rounded-lg bg-brand text-sm font-medium text-brand-foreground disabled:opacity-50"
+            className="flex h-10 items-center justify-center gap-2 rounded-full bg-brand text-sm font-medium text-brand-foreground disabled:opacity-50"
           >
             {busy === "agency_approved" ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
             Aprobă pentru Brand
@@ -160,12 +160,12 @@ function ClipRow({
             type="button"
             disabled={busy !== null}
             onClick={() => decide("agency_rejected")}
-            className="flex h-10 items-center justify-center gap-2 rounded-lg border border-[#E4E4E7] bg-white text-sm font-medium hover:border-[#A1A1AA] disabled:opacity-50"
+            className="flex h-10 items-center justify-center gap-2 rounded-lg border border-white/[0.08] bg-[#0B0C10] text-sm font-medium hover:border-white/30 disabled:opacity-50"
           >
             {busy === "agency_rejected" ? <Loader2 className="size-4 animate-spin" /> : <Undo2 className="size-4" />}
             Trimite înapoi
           </button>
-          {audit?.overallStatus === "fail" && <p className="text-center text-[11px] text-[#DC2626]">AI-ul a găsit probleme critice</p>}
+          {audit?.overallStatus === "fail" && <p className="text-center text-[11px] text-[#F87171]">AI-ul a găsit probleme critice</p>}
         </div>
       )}
     </li>
@@ -204,7 +204,7 @@ export function QaGate({
         {title} <span className="tabular-nums">({list.length})</span>
       </h2>
       {list.length === 0 ? (
-        <p className="text-sm text-[#71717A]">{empty}</p>
+        <p className="text-sm text-white/55">{empty}</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {list.map((d) => (
@@ -218,13 +218,13 @@ export function QaGate({
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-[#52525B]">Clipurile urcate de creatori apar aici automat, verificate de AI înainte să ajungă la brand.</p>
-        <span className="inline-flex items-center gap-2 font-mono text-[11px] text-[#71717A] uppercase">
-          <span className={cn("size-2 rounded-full", live ? "animate-pulse bg-[#16A34A]" : "bg-[#D4D4D8]")} />
+        <p className="text-sm text-white/70">Clipurile urcate de creatori apar aici automat, verificate de AI înainte să ajungă la brand.</p>
+        <span className="inline-flex items-center gap-2 font-[family-name:var(--font-ls-mono)] text-[11px] text-white/55 uppercase">
+          <span className={cn("size-2 rounded-full", live ? "animate-pulse bg-[#16A34A]" : "bg-white/25")} />
           {live ? "Live" : "Offline"}
         </span>
       </div>
-      {notice && <p className="text-sm text-[#D97706]">{notice}</p>}
+      {notice && <p className="text-sm text-[#FBBF24]">{notice}</p>}
       {section("De verificat", toReview, "Niciun clip nou. Când un creator urcă un clip, apare aici instant.")}
       {section("Istoric", history, "Încă nu ai decis pe niciun clip.")}
     </div>

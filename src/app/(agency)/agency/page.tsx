@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { BriefIntake } from "@/components/agency/brief-intake";
-import { AudienceSpheres, IntroLoader, LineReveal, Reveal, RollingCounter } from "@/components/agency/lusion-fx";
+import { HeroSpheres } from "@/components/agency/hero-spheres";
+import { IntroLoader, LineReveal, Reveal, RollingCounter } from "@/components/agency/lusion-fx";
 import { RecentCampaigns } from "@/components/agency/recent-campaigns";
 import { AGENCY_COOKIE } from "@/lib/routes";
 import { loadCampaigns } from "@/components/agency/live-data";
@@ -44,7 +45,7 @@ async function AgencyHomeContent({ searchParams }: { searchParams: SearchParams 
           <p className={`${label} text-white/50`}>brief • risc • match • pitch • qa</p>
         </div>
         <div className="flex justify-center">
-          <AudienceSpheres />
+          <HeroSpheres />
         </div>
         <div className="flex items-end justify-between gap-6 border-t border-white/10 pt-6 lg:col-span-2">
           <RollingCounter to={campaigns.length} label="campanii active" />
