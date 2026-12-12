@@ -1,0 +1,199 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { createAdminSupabase } from "@/lib/supabase/admin";
+import { fromUpdateDeliverable, toDeliverableItem, type DeliverableRow } from "@/lib/supabase/mappers";
+import {
+  BUCKETS,
+  CreateDeliverableFieldsSchema,
+  MAX_VIDEO_BYTES,
+  UpdateDeliverableRequestSchema,
+  type ApiError,
+  type DeliverableResponse,
+  type DeliverableStatus,
+} from "@/types/schema";
+
+/**
+ * Review flow for one clip. P3's /api/audit-video writes `ai_checked` itself; the agency may also
+ * decide on a clip whose AI check never ran (P4's QA gate offers both buttons on `uploaded`).
+ */
+const DELIVERABLE_TRANSITIONS: Record<DeliverableStatus, DeliverableStatus[]> = {
+  uploaded: ["ai_checked", "agency_approved", "agency_rejected"],
+  ai_checked: ["agency_approved", "agency_rejected"],
+  agency_approved: ["brand_approved", "revision_requested"],
+  agency_rejected: [],
+  brand_approved: [],
+  revision_requested: ["uploaded"],
+};
+
+const VIDEO_EXTENSIONS: Record<string, string> = { "video/mp4": "mp4", "video/quicktime": "mov" };
+
+const CreateFromUrlSchema = CreateDeliverableFieldsSchema.extend({
+  videoUrl: z.url({ protocol: /^https?$/ }),
+  durationSec: z.number().positive().optional(),
+});
+
+const DurationFieldSchema = z.coerce.number().positive().optional();
+
+function badRequest(error: string, details?: unknown) {
+  return NextResponse.json<ApiError>({ error, ...(details ? { details } : {}) }, { status: 400 });
+}
+
+/**
+ * POST /api/deliverables
+ * - JSON { campaignId, creatorId, videoUrl, durationSec? }: the browser already uploaded to Storage
+ *   (route bodies on Vercel stop at ~4.5 MB, clips go up to 30 MB).
+ * - multipart { file, campaignId, creatorId, durationSec? }: small files, uploaded here.
+ */
+export async function POST(request: NextRequest) {
+  const isMultipart = request.headers.get("content-type")?.includes("multipart/form-data") ?? false;
+
+  let fields: z.infer<typeof CreateDeliverableFieldsSchema>;
+  let durationSec: number | undefined;
+  let videoUrl: string | undefined;
+  let file: File | undefined;
+
+  if (isMultipart) {
+    let form: FormData;
+    try {
+      form = await request.formData();
+    } catch {
+      return badRequest("Could not read the upload");
+    }
+    const parsed = CreateDeliverableFieldsSchema.safeParse({
+      campaignId: form.get("campaignId"),
+      creatorId: form.get("creatorId"),
+    });
+    if (!parsed.success) return badRequest("Invalid deliverable", z.flattenError(parsed.error).fieldErrors);
+    const duration = DurationFieldSchema.safeParse(form.get("durationSec") || undefined);
+    if (!duration.success) return badRequest("durationSec must be a positive number");
+
+    const upload = form.get("file");
+    if (!(upload instanceof File) || upload.size === 0) return badRequest("Attach the video as `file`");
+    if (!VIDEO_EXTENSIONS[upload.type]) return badRequest("Only MP4 or MOV videos are accepted");
+    if (upload.size > MAX_VIDEO_BYTES) {
+      return badRequest(`The video is larger than ${MAX_VIDEO_BYTES / 1024 / 1024} MB`);
+    }
+
+    fields = parsed.data;
+    durationSec = duration.data;
+    file = upload;
+  } else {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return badRequest("Body must be JSON or multipart/form-data");
+    }
+    const parsed = CreateFromUrlSchema.safeParse(body);
+    if (!parsed.success) return badRequest("Invalid deliverable", z.flattenError(parsed.error).fieldErrors);
+    ({ videoUrl, durationSec, ...fields } = parsed.data);
+  }
+
+  let supabase: ReturnType<typeof createAdminSupabase> | undefined;
+  let uploadedPath: string | undefined;
+  try {
+    supabase = createAdminSupabase();
+    const { data: member, error: memberError } = await supabase
+      .from("campaign_creators")
+      .select("id")
+      .eq("campaign_id", fields.campaignId)
+      .eq("creator_id", fields.creatorId)
+      .maybeSingle();
+    if (memberError) throw memberError;
+    if (!member) {
+      return NextResponse.json<ApiError>({ error: "This creator is not part of the campaign" }, { status: 404 });
+    }
+
+    if (file) {
+      uploadedPath = `${fields.campaignId}/${fields.creatorId}/${crypto.randomUUID()}.${VIDEO_EXTENSIONS[file.type]}`;
+      const { error: uploadError } = await supabase.storage
+        .from(BUCKETS.deliverables)
+        .upload(uploadedPath, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw uploadError;
+      videoUrl = supabase.storage.from(BUCKETS.deliverables).getPublicUrl(uploadedPath).data.publicUrl;
+    }
+
+    const { data, error } = await supabase
+      .from("deliverables")
+      .insert({
+        campaign_id: fields.campaignId,
+        creator_id: fields.creatorId,
+        video_url: videoUrl,
+        duration_sec: durationSec ?? null,
+        status: "uploaded",
+      })
+      .select("*")
+      .single();
+    if (error) throw error;
+
+    return NextResponse.json<DeliverableResponse>(
+      { deliverable: toDeliverableItem(data as DeliverableRow) },
+      { status: 201 },
+    );
+  } catch (err) {
+    console.error("[api/deliverables] failed to create deliverable", { ...fields, uploadedPath, err });
+    if (supabase && uploadedPath) {
+      const { error: removeError } = await supabase.storage.from(BUCKETS.deliverables).remove([uploadedPath]);
+      if (removeError) console.error("[api/deliverables] orphaned upload", { uploadedPath, removeError });
+    }
+    return NextResponse.json<ApiError>({ error: "Could not save the video" }, { status: 502 });
+  }
+}
+
+/** PATCH /api/deliverables: AI audit result (P3 via P4), agency decision (P4) or brand decision (P5). */
+export async function PATCH(request: NextRequest) {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return badRequest("Body must be JSON");
+  }
+  const parsed = UpdateDeliverableRequestSchema.safeParse(body);
+  if (!parsed.success) return badRequest("Invalid update", z.flattenError(parsed.error).fieldErrors);
+  const req = parsed.data;
+  if (req.status === undefined && req.audit === undefined && req.brandFeedback === undefined) {
+    return badRequest("Nothing to update: send status, audit or brandFeedback");
+  }
+
+  try {
+    const supabase = createAdminSupabase();
+    const { data: current, error: readError } = await supabase
+      .from("deliverables")
+      .select("status")
+      .eq("id", req.id)
+      .maybeSingle();
+    if (readError) throw readError;
+    if (!current) return NextResponse.json<ApiError>({ error: "Deliverable not found" }, { status: 404 });
+
+    // deliverables.status has a CHECK constraint on the same values, so the cast is safe.
+    const from = current.status as DeliverableStatus;
+    // Same status is not a move: it lets a re-run audit or new feedback be saved without a transition.
+    if (req.status && req.status !== from && !DELIVERABLE_TRANSITIONS[from].includes(req.status)) {
+      return NextResponse.json<ApiError>(
+        { error: `Cannot move from ${from} to ${req.status}`, details: { allowed: DELIVERABLE_TRANSITIONS[from] } },
+        { status: 409 },
+      );
+    }
+
+    // Matching on the old status too means a concurrent decision can't be silently overwritten.
+    const { data: updated, error: updateError } = await supabase
+      .from("deliverables")
+      .update(fromUpdateDeliverable(req))
+      .eq("id", req.id)
+      .eq("status", from)
+      .select("*")
+      .maybeSingle();
+    if (updateError) throw updateError;
+    if (!updated) {
+      return NextResponse.json<ApiError>(
+        { error: "The video changed meanwhile, reload and try again" },
+        { status: 409 },
+      );
+    }
+
+    return NextResponse.json<DeliverableResponse>({ deliverable: toDeliverableItem(updated as DeliverableRow) });
+  } catch (err) {
+    console.error("[api/deliverables] failed to update deliverable", { id: req.id, status: req.status, err });
+    return NextResponse.json<ApiError>({ error: "Could not update the video" }, { status: 502 });
+  }
+}
