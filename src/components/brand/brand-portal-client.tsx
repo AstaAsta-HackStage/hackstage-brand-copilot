@@ -48,6 +48,15 @@ function getCampaignBackdropSrc(campaign: CampaignDetail): string | null {
   return null;
 }
 
+function campaignClientPriority(c: Campaign): number {
+  let score = 0;
+  if (c.status !== "draft") score += 100;
+  if (c.budgetEur > 0) score += 50;
+  if (c.status === "sent_to_creators" || c.status === "completed") score += 20;
+  if (c.status === "approved_by_brand") score += 10;
+  return score;
+}
+
 async function fetchAgencyCampaigns(agencyId: string): Promise<Campaign[] | null> {
   try {
     const res = await fetch(`/api/campaigns?agencyId=${encodeURIComponent(agencyId)}`);
@@ -96,7 +105,14 @@ export function BrandPortalClient({
   const [expandedCreatorId, setExpandedCreatorId] = useState<string | null>(null);
 
   const fallbackForAgency = getFallbackCampaignsByAgency(agency.id);
-  const campaignList = campaignsByAgency[agency.id] ?? fallbackForAgency;
+  const rawList = campaignsByAgency[agency.id] ?? fallbackForAgency;
+  const clientReadyList = rawList.filter(
+    (c) => !(c.status === "draft" && c.budgetEur <= 0),
+  );
+  const baseList = clientReadyList.length > 0 ? clientReadyList : rawList;
+  const campaignList = [...baseList].sort(
+    (a, b) => campaignClientPriority(b) - campaignClientPriority(a),
+  );
   const selectedSummary =
     campaignList.find((c) => c.id === selectedId || c.pitchSlug === selectedId) ??
     campaignList[0] ??
@@ -188,20 +204,20 @@ export function BrandPortalClient({
         <div className="relative mx-auto max-w-6xl px-4 sm:px-8">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div>
-              <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.04em] text-white/55">
+              <div className="flex flex-wrap items-center gap-3 font-mono text-xs uppercase tracking-[0.04em] text-white/55">
                 <AgencyWordmark slug={agency.slug} name={agency.name} className="h-6 w-auto" />
                 <span>•</span>
                 <span>Portal Client</span>
                 {activeDetail && (
                   <>
                     <span>•</span>
-                    <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/15 px-2.5 py-0.5 text-[10px] text-[#4ADE80]">
+                    <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/15 px-3 py-0.5 text-xs text-[#4ADE80]">
                       {formatCampaignStatusRo(activeDetail.status)}
                     </span>
                   </>
                 )}
                 {live && (
-                  <span className="inline-flex items-center gap-1.5 text-[10px] text-[#4ADE80]">
+                  <span className="inline-flex items-center gap-1.5 text-xs text-[#4ADE80]">
                     <span className="size-1.5 animate-pulse rounded-full bg-[#4ADE80]" />
                     Live
                   </span>
@@ -261,7 +277,7 @@ export function BrandPortalClient({
           {/* Fluid Pill Campaign Switcher */}
           {activeDetail && campaignList.length > 0 && (
             <div className="mt-7 flex flex-wrap items-center gap-2">
-              <span className="mr-1 font-mono text-[10px] uppercase tracking-[0.06em] text-white/45">
+              <span className="mr-1 font-mono text-xs uppercase tracking-[0.06em] text-white/50">
                 Campanii {agency.name}:
               </span>
               <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-white/[0.08] bg-[#0B0C10] p-1">
@@ -275,7 +291,7 @@ export function BrandPortalClient({
                         setSelectedId(c.id);
                         setExpandedCreatorId(null);
                       }}
-                      className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 font-mono text-xs transition-colors ${
+                      className={`inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 py-2 font-mono text-xs transition-colors ${
                         isActive
                           ? "bg-white font-medium text-black"
                           : "text-white/70 hover:bg-white/10 hover:text-white"
@@ -324,7 +340,7 @@ export function BrandPortalClient({
                   className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/75 to-black/30"
                 />
 
-                <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.04em]">
+                <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 font-mono text-xs uppercase tracking-[0.04em]">
                   <span className="rounded-full border border-white/15 bg-black/70 px-3 py-1 text-white/80 backdrop-blur-md">
                     {activeDetail.brief?.industry || "Campanie Brand"}
                   </span>
@@ -336,7 +352,7 @@ export function BrandPortalClient({
                 </div>
 
                 <div className="relative z-10 mt-14">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-white/50">
+                  <div className="font-mono text-xs uppercase tracking-[0.06em] text-white/55">
                     Obiectiv brief aprobat
                   </div>
                   <p className="mt-2 line-clamp-3 text-base font-medium leading-snug tracking-[-0.01em] text-white sm:text-lg">
@@ -347,7 +363,7 @@ export function BrandPortalClient({
                     <div className="mt-5">
                       <Link
                         href={`${ROUTES.pitch(slug)}?budget=${activeDetail.budgetEur}`}
-                        className="group inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 font-mono text-xs font-medium text-black transition-opacity hover:opacity-90"
+                        className="group inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white px-4 py-2 font-mono text-xs font-medium text-black transition-opacity hover:opacity-90"
                       >
                         <Sparkles className="size-3.5" style={{ color: accentColor }} />
                         <span>Deschide Pitch 3D + QR</span>
@@ -363,10 +379,10 @@ export function BrandPortalClient({
                 {/* 5-Step Pipeline Card */}
                 <div className="rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-6">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+                    <span className="font-mono text-xs uppercase tracking-[0.04em] text-white/55">
                       Status flux campanie ……… Live
                     </span>
-                    <span className="font-mono text-[11px] text-[#4ADE80]">
+                    <span className="font-mono text-xs text-[#4ADE80]">
                       Etapa {activeStepIdx + 1}/{PIPELINE_STEPS.length} •{" "}
                       {formatCampaignStatusRo(activeDetail.status)}
                     </span>
@@ -380,7 +396,7 @@ export function BrandPortalClient({
                         <div key={step.key} className="flex flex-col gap-2">
                           <div className="flex items-center gap-1.5">
                             <span
-                              className={`flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-[10px] ${
+                              className={`flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs ${
                                 isDone
                                   ? "border border-[#16A34A]/40 bg-[#16A34A]/20 text-[#4ADE80]"
                                   : isCurrent
@@ -400,12 +416,12 @@ export function BrandPortalClient({
                             )}
                           </div>
                           <span
-                            className={`truncate font-mono text-[10px] sm:text-[11px] ${
+                            className={`truncate font-mono text-xs ${
                               isCurrent
                                 ? "font-medium text-white"
                                 : isDone
                                   ? "text-white/75"
-                                  : "text-white/35"
+                                  : "text-white/40"
                             }`}
                           >
                             {step.label}
@@ -419,7 +435,7 @@ export function BrandPortalClient({
                 {/* 3-Column KPI Strip */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div className="rounded-[24px] border border-white/[0.07] bg-[#0B0C10] p-5">
-                    <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-white/45">
+                    <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                       Buget campanie
                     </div>
                     <div className="mt-1.5 text-2xl font-medium tabular-nums tracking-[-0.03em] text-white">
@@ -427,7 +443,7 @@ export function BrandPortalClient({
                     </div>
                   </div>
                   <div className="rounded-[24px] border border-white/[0.07] bg-[#0B0C10] p-5">
-                    <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-white/45">
+                    <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                       Reach unic estimat
                     </div>
                     <div className="mt-1.5 text-2xl font-medium tabular-nums tracking-[-0.03em] text-white">
@@ -435,7 +451,7 @@ export function BrandPortalClient({
                     </div>
                   </div>
                   <div className="rounded-[24px] border border-white/[0.07] bg-[#0B0C10] p-5">
-                    <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-white/45">
+                    <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                       Overlap redus
                     </div>
                     <div
@@ -451,10 +467,10 @@ export function BrandPortalClient({
                 {/* Expandable Campaign Creators Lineup (Strictly zero internal fees) */}
                 <div className="rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-6">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+                    <span className="font-mono text-xs uppercase tracking-[0.04em] text-white/55">
                       Creatori în campanie ({activeDetail.creators.length})
                     </span>
-                    <span className="font-mono text-[10px] text-white/40">
+                    <span className="font-mono text-xs text-white/45">
                       Apasă pe card pentru detalii
                     </span>
                   </div>
@@ -482,7 +498,7 @@ export function BrandPortalClient({
                               setExpandedCreatorId(isExpanded ? null : cc.creatorId)
                             }
                             aria-expanded={isExpanded}
-                            className="flex flex-col rounded-[20px] border border-white/[0.08] bg-[#15161C]/75 p-3.5 text-left transition-colors hover:border-white/25 hover:bg-[#15161C]"
+                            className="flex min-h-[60px] flex-col rounded-[20px] border border-white/[0.08] bg-[#15161C]/75 p-3.5 text-left transition-colors hover:border-white/25 hover:bg-[#15161C]"
                           >
                             <div className="flex w-full items-center justify-between gap-2.5">
                               <div className="flex min-w-0 items-center gap-3">
@@ -499,14 +515,14 @@ export function BrandPortalClient({
                                   <div className="truncate text-sm font-medium text-white">
                                     {creator?.fullName ?? handle}
                                   </div>
-                                  <div className="truncate font-mono text-[11px] text-white/50">
+                                  <div className="truncate font-mono text-xs text-white/55">
                                     {handle}
                                   </div>
                                 </div>
                               </div>
 
                               <div className="flex shrink-0 items-center gap-2">
-                                <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/15 px-2 py-0.5 font-mono text-[10px] tabular-nums text-[#4ADE80]">
+                                <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/15 px-2.5 py-0.5 font-mono text-xs tabular-nums text-[#4ADE80]">
                                   {creator?.brandSafetyScore ?? 95}/100
                                 </span>
                                 <ChevronDown
@@ -520,11 +536,11 @@ export function BrandPortalClient({
                             {isExpanded && (
                               <div className="mt-3 w-full space-y-1.5 border-t border-white/[0.08] pt-2.5 text-xs text-white/70">
                                 {creator?.tone && (
-                                  <p className="line-clamp-2 text-[11px] leading-relaxed text-white/65">
+                                  <p className="line-clamp-2 text-xs leading-relaxed text-white/65">
                                     Ton: {creator.tone}
                                   </p>
                                 )}
-                                <div className="flex items-center justify-between font-mono text-[10px] text-white/55">
+                                <div className="flex items-center justify-between font-mono text-xs text-white/55">
                                   <span>
                                     Reach unic:{" "}
                                     <strong className="text-white">
@@ -559,7 +575,7 @@ export function BrandPortalClient({
       ) : (
         <section className="mx-auto max-w-6xl px-4 py-16 sm:px-8">
           <div className="rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-10 text-center">
-            <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+            <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
               {agency.name} • Delivery Room gol
             </div>
             <h2 className="mt-3 text-2xl font-medium tracking-[-0.03em] text-white sm:text-3xl">

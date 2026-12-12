@@ -71,10 +71,10 @@ export function CreatorRoster({
             </p>
           </div>
           <div className="flex flex-col items-start gap-1.5 sm:items-end">
-            <span className="font-mono text-[11px] uppercase tracking-[0.04em] tabular-nums text-white/50">
+            <span className="font-mono text-xs uppercase tracking-[0.04em] tabular-nums text-white/50">
               {selectedIds.length}/{creators.length} activi ……… (03)
             </span>
-            <span className="rounded-full bg-[#15161C] px-2.5 py-1 font-mono text-[10px] text-white/50">
+            <span className="rounded-full bg-[#15161C] px-2.5 py-1 font-mono text-xs text-white/55">
               {AI_LABEL}
             </span>
           </div>
@@ -136,7 +136,7 @@ export function CreatorRoster({
                 {/* Top status row */}
                 <div className="absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 p-4">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/75 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.04em] text-white backdrop-blur-md">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/75 px-2.5 py-0.5 font-mono text-xs uppercase tracking-[0.04em] text-white backdrop-blur-md">
                       <span
                         className="size-1.5 rounded-full"
                         style={{ backgroundColor: isIncluded ? accentColor : "#71717A" }}
@@ -144,19 +144,19 @@ export function CreatorRoster({
                       {isIncluded ? "Inclus" : "Opțional"}
                     </span>
                     {isExtension && (
-                      <span className="rounded-full bg-[#15161C]/90 px-2 py-0.5 font-mono text-[9px] uppercase text-white/70">
+                      <span className="rounded-full bg-[#15161C]/90 px-2.5 py-0.5 font-mono text-xs uppercase text-white/75">
                         Extensie
                       </span>
                     )}
                   </div>
-                  <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/15 px-2 py-0.5 font-mono text-[10px] tabular-nums text-[#4ADE80] backdrop-blur-md">
+                  <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/15 px-2.5 py-0.5 font-mono text-xs tabular-nums text-[#4ADE80] backdrop-blur-md">
                     {c.brandSafetyScore}
                   </span>
                 </div>
 
                 {/* Bottom Studio Noir caption */}
                 <div className="absolute inset-x-0 bottom-0 z-10 p-5 text-white">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-white/50">
+                  <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/55">
                     {NICHE_LABELS[c.niche]}
                   </div>
                   <div className="mt-0.5 text-xl font-medium leading-tight tracking-[-0.02em]">
@@ -166,7 +166,7 @@ export function CreatorRoster({
 
                   <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-white/[0.1] pt-3">
                     <div>
-                      <div className="font-mono text-[9px] uppercase tracking-[0.04em] text-white/45">
+                      <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                         Reach nou
                       </div>
                       <div className="font-mono text-sm font-medium tabular-nums text-white">
@@ -174,7 +174,7 @@ export function CreatorRoster({
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="font-mono text-[9px] uppercase tracking-[0.04em] text-white/45">
+                      <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                         {isIncluded ? "Onorariu" : "Estimat"}
                       </div>
                       <div
@@ -196,7 +196,7 @@ export function CreatorRoster({
           <div className="mt-6 rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-7">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.08] pb-5">
               <div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-white/50">
+                <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                   Inspector audiență • {NICHE_LABELS[inspected.creator.niche]}
                 </div>
                 <h3 className="mt-1 text-2xl font-medium tracking-[-0.03em] text-white">
@@ -222,7 +222,7 @@ export function CreatorRoster({
             <div className="mt-5 grid gap-6 lg:grid-cols-12">
               <div className="grid grid-cols-3 gap-4 lg:col-span-5">
                 <div>
-                  <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-white/50">
+                  <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                     Engagement
                   </div>
                   <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-white">
@@ -230,7 +230,7 @@ export function CreatorRoster({
                   </div>
                 </div>
                 <div>
-                  <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-white/50">
+                  <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                     Avg Views
                   </div>
                   <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-white">
@@ -238,7 +238,7 @@ export function CreatorRoster({
                   </div>
                 </div>
                 <div>
-                  <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-white/50">
+                  <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                     Followers
                   </div>
                   <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-white">
@@ -246,7 +246,7 @@ export function CreatorRoster({
                   </div>
                 </div>
                 <div className="col-span-3 border-t border-white/[0.08] pt-3">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.04em] text-white/50">
+                  <span className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                     Clustere:{" "}
                   </span>
                   <span className="font-mono text-xs text-white/80">
@@ -258,7 +258,7 @@ export function CreatorRoster({
               </div>
 
               <div className="border-t border-white/[0.08] pt-4 lg:col-span-7 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-                <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-white/50">
+                <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                   Suprapunere public față de ceilalți creatori selectați
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
