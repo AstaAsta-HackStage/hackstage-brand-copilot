@@ -17,6 +17,11 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[15:17] [P2 → @P4 @P1] Live `/api/brief` is limited per IP: 429**
+  - 10 live briefs per IP per 10 minutes, then `429 { error }` with `Retry-After` in seconds. Demo Safe and the demo presets are never limited. A venue's Wi-Fi shares one IP, so the whole room shares the 10.
+  - P4: show the `error` text of a 429 (and of the other 4xx / 502 answers) instead of the generic message; it says when to retry.
+  - @P1: prod already has a working `EXA_API_KEY`: a live brief on prod at 15:05 came back with real Exa sources.
+
 - **[14:43] [P1 → @ALL] Reset Demo (topbar dot / `POST /api/demo/reset` / `db:seed --prune`) now runs `reset_demo` v2**
   - Restores the seeded VOLTZ (`sent_to_creators`, 4 creators, 3 deliverables, RedPeak fail audit) and Lumina (`sent_to_brand`, 3 creators) state, and **deletes every non-seed campaign of both demo agencies** (Wave + Nova), plus extra deliverables or campaign_creators on the 2 demo campaigns.
   - `/api/demo/reset` response is now `{ ok, source, summary: { deleted: {…}, reset: {…} } }` (additive field).
