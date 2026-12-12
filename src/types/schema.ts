@@ -13,6 +13,7 @@
  *    and for validating request bodies in route handlers.
  */
 import { z } from "zod";
+import type { AccountRole } from "@/lib/routes";
 
 /* ================================================================== */
 /* Enums & shared primitives                                          */
@@ -411,6 +412,19 @@ export type OfferDecisionRequest = z.infer<typeof OfferDecisionRequestSchema>;
 export type CreatorOffer = { campaign: Campaign; offer: CampaignCreator };
 export type OffersResponse = { offers: CreatorOffer[] };
 export type OfferResponse = { offer: CampaignCreator };
+
+// 10. GET /api/admin/accounts   (P2 → P5) — every demo account, for the super admin's /admin page
+export type AdminAccount = {
+  id: string;
+  email: string;
+  role: AccountRole;
+  agencyId: string | null;
+  agencyName: string | null;
+  creatorId: string | null;
+  creatorHandle: string | null;
+  lastSignInAt: string | null;
+};
+export type AdminAccountsResponse = { accounts: AdminAccount[] };
 
 /* ================================================================== */
 /* Realtime channel names (P2 lib/realtime.ts uses these)              */
