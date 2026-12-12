@@ -22,6 +22,9 @@ export const ROLE_ROUTES: Record<Role, string> = {
 
 export const QUERY_KEYS = { agency: "agency", campaign: "campaign" } as const;
 
+/** Last active agency (slug). Written by the topbar; read on the server to theme --brand without a flash. */
+export const AGENCY_COOKIE = "hs_agency";
+
 export function roleFromPath(pathname: string): Role | null {
   if (pathname.startsWith(ROUTES.agency)) return "agency";
   if (pathname.startsWith(ROUTES.creator)) return "creator";
