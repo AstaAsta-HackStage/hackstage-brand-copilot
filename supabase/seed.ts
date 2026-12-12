@@ -9,7 +9,7 @@
  *                                  rows on the 2 demo campaigns, then restores the seeded rows
  *   npm run db:seed -- --prune --dry-run   read-only: list what reset_demo() would delete / reset
  *
- * reset_demo() v2 lives in supabase/migrations/20261212140000_reset_demo_v2.sql, GENERATED from this
+ * reset_demo() v3 lives in supabase/migrations/20261212180000_reset_demo_v3.sql, GENERATED from this
  * seed data by ./seed/reset-sql.ts; the dry run fails if that file is out of date.
  *
  * Order: agencies → creators → creator_overlaps → campaigns → campaign_creators → deliverables,
@@ -204,7 +204,7 @@ async function findStaleEmbeddings(db: Db): Promise<Set<string>> {
 }
 
 /**
- * --prune: the ONE reset path — rpc('reset_demo') (v2, supabase/migrations/20261212140000_reset_demo_v2.sql).
+ * --prune: the ONE reset path — rpc('reset_demo') (v3, supabase/migrations/20261212180000_reset_demo_v3.sql).
  * Runs right after the campaigns upsert so a non-seed row on a seeded (campaign, creator) pair is gone
  * before campaign_creators are upserted. If the DB still runs v1 (returns void and wipes the demo
  * campaigns' rows + sets them to draft), the seeded campaigns are re-upserted and the rest of the seed

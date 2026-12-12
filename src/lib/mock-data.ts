@@ -52,9 +52,13 @@ export const AGENCY_IDS = {
 export const MOCK_CAMPAIGN_IDS = {
   voltz: "d0000000-0000-4000-8000-000000000001",
   lumina: "d0000000-0000-4000-8000-000000000002",
+  trotix: "d0000000-0000-4000-8000-000000000003",
 } as const;
 
-/** Creator ids c0000000-0000-4000-8000-0000000000NN (NN = 01..12, 2 per niche in NICHES order). */
+/**
+ * Creator ids c0000000-0000-4000-8000-0000000000NN: 01..12 (2 per niche in NICHES order) + Nova's three
+ * musicians 15..17 (the seed's c…13–40 are defined in supabase/seed/data.ts; ids never change).
+ */
 const C = {
   maraBeats: "c0000000-0000-4000-8000-000000000001", // music        · Wave
   vladNocturn: "c0000000-0000-4000-8000-000000000002", // music        · Wave
@@ -68,6 +72,9 @@ const C = {
   dariaSkin: "c0000000-0000-4000-8000-000000000010", // beauty       · Wave
   miciCovrigi: "c0000000-0000-4000-8000-000000000011", // food_street  · Wave
   iasiFood: "c0000000-0000-4000-8000-000000000012", // food_street  · Nova
+  nadiaVocals: "c0000000-0000-4000-8000-000000000015", // music        · Nova (Trotix headliner)
+  ediDrillro: "c0000000-0000-4000-8000-000000000016", // music        · Nova
+  tomaVinyl: "c0000000-0000-4000-8000-000000000017", // music        · Nova
 } as const;
 export const MOCK_CREATOR_IDS = C;
 
@@ -84,7 +91,7 @@ export const MOCK_AGENCIES: AgencyTenant[] = [
 ];
 
 /* ================================================================== */
-/* Creators — 12, 2 per niche; 9 Wave + 3 Nova                         */
+/* Creators — 15: 9 Wave (01–05, 07, 09–11) + 6 Nova (06, 08, 12, 15–17) */
 /* ================================================================== */
 export const MOCK_CREATORS: CreatorProfile[] = [
   {
@@ -279,6 +286,58 @@ export const MOCK_CREATORS: CreatorProfile[] = [
     bioSummary: "Hunting the best cheap eats in Iași, one plăcintă at a time.",
     avatarUrl: null,
   },
+  // ---- Nova's music roster (moved here from the seed for the Trotix campaign; identical in the DB) ----
+  {
+    id: C.nadiaVocals,
+    agencyId: AGENCY_IDS.nova,
+    handle: "@nadia.vocals",
+    fullName: "Nadia Crăciun",
+    niche: "music",
+    tone: "soulful, polished, heartfelt big-sister warmth",
+    followers: 486_200,
+    avgViews: 126_400,
+    engagementRate: 0.063,
+    rateEur: 3_900,
+    audienceClusters: ["pop_rnb_listeners", "bucharest_genz_music", "singing_hobbyists", "festival_goers"],
+    brandSafetyScore: 93,
+    bioSummary:
+      "Pop and R&B vocalist posting one-take covers, harmony stacks and songwriting diaries from her home studio. Her audience is mostly young women who sing along and send in song requests.",
+    avatarUrl: null,
+  },
+  {
+    id: C.ediDrillro,
+    agencyId: AGENCY_IDS.nova,
+    handle: "@edi.drillro",
+    fullName: "Eduard Manole",
+    niche: "music",
+    tone: "raw, confrontational, street-smart punchlines",
+    followers: 342_700,
+    avgViews: 82_300,
+    engagementRate: 0.057,
+    rateEur: 2_900,
+    audienceClusters: ["romanian_trap_fans", "drill_rap_fans", "constanta_18_24", "nightlife_18_24"],
+    brandSafetyScore: 68,
+    bioSummary:
+      "Drill rapper from Constanța known for Friday freestyles over viewer-picked beats and behind-the-scenes clips from video shoots. Edgy lyrics and a loyal 18–24 rap audience.",
+    avatarUrl: null,
+  },
+  {
+    id: C.tomaVinyl,
+    agencyId: AGENCY_IDS.nova,
+    handle: "@toma.vinyl",
+    fullName: "Toma Gheorghiu",
+    niche: "music",
+    tone: "laid-back, crate-digger geek, dry humour",
+    followers: 208_300,
+    avgViews: 49_900,
+    engagementRate: 0.069,
+    rateEur: 1_950,
+    audienceClusters: ["vinyl_collectors", "house_techno_fans", "timisoara_students"],
+    brandSafetyScore: 86,
+    bioSummary:
+      "Timișoara selector digging through flea-market vinyl and mixing forgotten Romanian disco into modern electronic sets. Attracts music nerds, students and after-hours club regulars.",
+    avatarUrl: null,
+  },
 ];
 
 /* ================================================================== */
@@ -343,10 +402,23 @@ export const MOCK_OVERLAPS: GraphEdge[] = [
   edge(C.elizaGlowup, C.dariaSkin, 0.45),
   edge(C.elizaGlowup, C.miciCovrigi, 0.09),
   edge(C.dariaSkin, C.miciCovrigi, 0.08),
-  // ---- Nova Records (3 creators → 3 pairs) ----
+  // ---- Nova Records (6 creators → 15 pairs) ----
   edge(C.biancaBytes, C.sorinSprint, 0.06),
   edge(C.biancaBytes, C.iasiFood, 0.1),
   edge(C.sorinSprint, C.iasiFood, 0.14),
+  // Nova musicians (c…15–17). Same values the seed's keyed PRNG draws for these pairs, so the DB does not change.
+  edge(C.nadiaVocals, C.ediDrillro, 0.51),
+  edge(C.nadiaVocals, C.tomaVinyl, 0.399),
+  edge(C.ediDrillro, C.tomaVinyl, 0.492),
+  edge(C.biancaBytes, C.nadiaVocals, 0.043),
+  edge(C.biancaBytes, C.ediDrillro, 0.087),
+  edge(C.biancaBytes, C.tomaVinyl, 0.095),
+  edge(C.sorinSprint, C.nadiaVocals, 0.058),
+  edge(C.sorinSprint, C.ediDrillro, 0.058),
+  edge(C.sorinSprint, C.tomaVinyl, 0.082),
+  edge(C.iasiFood, C.nadiaVocals, 0.105),
+  edge(C.iasiFood, C.ediDrillro, 0.133),
+  edge(C.iasiFood, C.tomaVinyl, 0.106),
 ];
 
 const CREATOR_INDEX = new Map(MOCK_CREATORS.map((c) => [c.id, c]));
@@ -524,6 +596,32 @@ export const MOCK_BRIEF_LUMINA: BriefExtracted = {
   brandUrl: "https://lumina-skin.example",
 };
 
+/** Trotix (fictional e-scooter sharing) — Nova Records' demo campaign. */
+export const MOCK_BRIEF_TROTIX: BriefExtracted = {
+  brandName: "Trotix",
+  industry: "Mobility — e-scooter sharing",
+  budgetEur: 10_000,
+  objective:
+    "Launch Trotix in Iași, Timișoara and Constanța before the spring semester: win first rides from students and make safe riding the default from day one.",
+  targetAudience: "18–26, students and young professionals in Iași, Timișoara and Constanța. No riders under 18.",
+  mandatoryMessages: [
+    "Cască pe cap în fiecare cadru pe trotinetă",
+    "Prima cursă gratuită cu codul CAMPUS",
+    "Parchezi doar în zonele marcate din aplicație",
+    "#TrotixRide",
+  ],
+  forbiddenTopics: [
+    "Riding on sidewalks or through pedestrian areas",
+    "Alcohol, or riding after drinking",
+    "Two people on one scooter",
+    "Using the phone while riding",
+    "Anyone who looks under 18 riding",
+  ],
+  competitorBrands: ["ScootRo", "Volta Go"],
+  deadline: "2027-03-01",
+  brandUrl: "https://trotix.example",
+};
+
 /* ================================================================== */
 /* Brand risk (Exa) reports                                           */
 /* ================================================================== */
@@ -609,6 +707,42 @@ export const MOCK_RISK_LUMINA: BrandRiskReport = {
   ],
 };
 
+export const MOCK_RISK_TROTIX: BrandRiskReport = {
+  score: 22,
+  riskLevel: "low",
+  summary:
+    "Low risk. Young Romanian scooter-sharing startup with a clean record. The exposure is category-level (rider safety, scooters parked on sidewalks); show helmets and marked parking zones in every video.",
+  redFlags: [
+    "Category scrutiny: Iași city council debated fines for shared scooters parked on sidewalks in November 2026.",
+    "A few app-store reviews mention slow battery swaps late at night.",
+  ],
+  positiveSignals: [
+    "No serious-accident reports, recalls or litigation found.",
+    "Helmet-rental pilot with a Timișoara university covered positively by student media.",
+    "4.5/5 app rating across 2,300+ reviews.",
+  ],
+  sources: [
+    {
+      title: "Trotinetele partajate și parcarea pe trotuar: ce propune consiliul local",
+      url: "https://www.iasi-oras.example/stiri/trotinete-parcare-trotuar",
+      publishedAt: "2026-11-21",
+      sentiment: "neutral",
+    },
+    {
+      title: "Trotix lansează căști la închiriere pentru studenți",
+      url: "https://www.campus-timisoara.example/trotix-casti-studenti",
+      publishedAt: "2026-10-08",
+      sentiment: "positive",
+    },
+    {
+      title: "Trotix — app reviews",
+      url: "https://www.reviewhub.example/ro/trotix",
+      publishedAt: "2026-12-01",
+      sentiment: "positive",
+    },
+  ],
+};
+
 /** Cached Safe Fallback for POST /api/brief { demoKey } (BriefRequestSchema). */
 export const MOCK_BRIEF_BY_DEMO_KEY: Record<NonNullable<BriefRequest["demoKey"]>, { brief: BriefExtracted; risk: BrandRiskReport }> = {
   energy_drink: { brief: MOCK_BRIEF_VOLTZ, risk: MOCK_RISK_VOLTZ },
@@ -637,6 +771,19 @@ export const MOCK_GRAPH_LUMINA: OverlapGraphData = buildOverlapGraph(
   [C.elizaGlowup, C.dariaSkin, C.tudorGlumeste, C.alexLifts, C.ioanaZice],
   LUMINA_NAIVE_IDS,
   LUMINA_OPTIMIZED_IDS,
+);
+
+/**
+ * Trotix (Nova): naive = the label's 3 biggest musicians (≈0.47 mean overlap, same pop/rap audience);
+ * optimized = keep the headliner @nadia.vocals + one creator each in gaming, fitness and street food (≈0.08).
+ */
+export const TROTIX_NAIVE_IDS = [C.nadiaVocals, C.ediDrillro, C.tomaVinyl] as const;
+export const TROTIX_OPTIMIZED_IDS = [C.nadiaVocals, C.biancaBytes, C.sorinSprint, C.iasiFood] as const;
+
+export const MOCK_GRAPH_TROTIX: OverlapGraphData = buildOverlapGraph(
+  [C.nadiaVocals, C.ediDrillro, C.tomaVinyl, C.biancaBytes, C.sorinSprint, C.iasiFood],
+  TROTIX_NAIVE_IDS,
+  TROTIX_OPTIMIZED_IDS,
 );
 
 /* ================================================================== */
@@ -761,6 +908,36 @@ export const MOCK_CONCEPTS_LUMINA: TikTokConcept[] = [
     { sec: "10-17", action: "Montaj „4 săptămâni mai târziu”: colega își fură pe ascuns serul.", voiceover: "Patru săptămâni mai târziu… cine folosește apa scumpă acum?" },
     { sec: "17-22", action: "Amândouă în cadru, flaconul la mijloc.", voiceover: "Lumina Glow Serum. Rezultate vizibile în patru săptămâni." },
   ], `Tag-uiește colega de cameră ${LUMINA_CTA_TAGS}`),
+];
+
+const TROTIX_CTA_TAGS = "#TrotixRide #ad #parteneriat";
+
+/** Trotix concepts — 1 per optimized creator (pitch preview). Helmet on, marked parking, no phone while riding. */
+export const MOCK_CONCEPTS_TROTIX: TikTokConcept[] = [
+  concept(16, C.nadiaVocals, "Repetiție la 10 minute distanță", "Repetiția începe în 10 minute și eu sunt la celălalt capăt al orașului.", [
+    { sec: "0-3", action: "Nadia iese din cămin cu husa de microfon, ceas pe ecran 18:50. Overlay „#ad #parteneriat”.", voiceover: "Repetiția începe în zece minute. Eu sunt la celălalt capăt al orașului." },
+    { sec: "3-9", action: "Deblochează o trotinetă Trotix în aplicație, își pune casca. Text: codul CAMPUS.", voiceover: "Prima cursă e gratuită cu codul CAMPUS. Casca, mereu." },
+    { sec: "9-16", action: "Cadre filmate de o prietenă: pistă de biciclete, Nadia cu ambele mâini pe ghidon.", voiceover: "Pe pistă, nu pe trotuar." },
+    { sec: "16-24", action: "Parchează în zona marcată, intră în sală și cântă primul vers.", voiceover: "Parcat în zona marcată. 18:59. Am ajuns." },
+  ], `Ce piesă cânt data viitoare? ${TROTIX_CTA_TAGS}`),
+  concept(17, C.biancaBytes, "De la cămin la LAN party în 9 minute", "Am un LAN party la 3 km și un rucsac cu laptop de gaming. Hai să vedem.", [
+    { sec: "0-3", action: "Bianca își face rucsacul cu laptopul și mouse-ul. Overlay „#ad #parteneriat”.", voiceover: "LAN party la trei kilometri, rucsac cu tot setup-ul." },
+    { sec: "3-9", action: "Pornește o trotinetă Trotix din aplicație; telefonul intră în buzunar. Casca pe cap.", voiceover: "Telefonul în buzunar, casca pe cap, prima cursă gratuită cu CAMPUS." },
+    { sec: "9-15", action: "Timelapse pe pista de biciclete, cronometru pe ecran.", voiceover: "Nouă minute. Fără autobuz, fără parcare." },
+    { sec: "15-21", action: "Parchează în zona marcată, intră și conectează laptopul.", voiceover: "Parcat corect, loguit la timp. GG." },
+  ], `Cât faci tu până la LAN? ${TROTIX_CTA_TAGS}`),
+  concept(18, C.sorinSprint, "Încălzire pe roți, nu în trafic", "Antrenorul zice: încălzirea începe de acasă. Am interpretat-o liber.", [
+    { sec: "0-3", action: "Sorin în echipament de alergare, lângă stație Trotix. Overlay „#ad #parteneriat”.", voiceover: "Antrenorul zice că încălzirea începe de acasă." },
+    { sec: "3-9", action: "Își pune casca, deblochează trotineta, pornește pe pista de pe faleză.", voiceover: "Cască, o singură persoană pe trotinetă, pista de pe faleză." },
+    { sec: "9-16", action: "Ajunge la stadion, parchează în zona marcată, începe alergarea.", voiceover: "Picioarele rămân odihnite pentru antrenament." },
+    { sec: "16-22", action: "Final de antrenament, codul CAMPUS pe ecran.", voiceover: "Prima cursă e gratuită cu CAMPUS. Ne vedem pe pistă." },
+  ], `Cu ce ajungi tu la antrenament? ${TROTIX_CTA_TAGS}`),
+  concept(19, C.iasiFood, "Turul plăcintelor cu prima cursă gratuită", "Trei plăcintării, un singur traseu, zero mers pe jos între ele.", [
+    { sec: "0-3", action: "Matei ține harta cu trei plăcintării marcate. Overlay „#ad #parteneriat”.", voiceover: "Trei plăcintării, un traseu, o seară." },
+    { sec: "3-8", action: "Deblochează Trotix cu codul CAMPUS, își pune casca.", voiceover: "Prima cursă e gratuită cu codul CAMPUS." },
+    { sec: "8-17", action: "Montaj: parchează în zona marcată la fiecare oprire, gustă, dă notă pe ecran.", voiceover: "Parcat în zona marcată, gustat, notat." },
+    { sec: "17-23", action: "Clasamentul final cu trotineta parcată în fundal.", voiceover: "Câștigătoarea e… vă las să ghiciți în comentarii." },
+  ], `Ce plăcintărie lipsește din tur? ${TROTIX_CTA_TAGS}`),
 ];
 
 /* ================================================================== */
@@ -953,6 +1130,26 @@ export const MOCK_CAMPAIGNS: CampaignDetail[] = [
     ],
     deliverables: [],
   },
+  {
+    id: MOCK_CAMPAIGN_IDS.trotix,
+    agencyId: AGENCY_IDS.nova,
+    brandName: "Trotix",
+    brandUrl: MOCK_BRIEF_TROTIX.brandUrl ?? null,
+    budgetEur: 10_000,
+    status: "sent_to_brand",
+    brief: MOCK_BRIEF_TROTIX,
+    risk: MOCK_RISK_TROTIX,
+    matchSummary: MOCK_GRAPH_TROTIX,
+    pitchSlug: "trotix-campus-ride",
+    createdAt: "2026-12-12T09:20:00.000Z",
+    creators: [
+      campaignCreator("f0000000-0000-4000-8000-000000000008", MOCK_CAMPAIGN_IDS.trotix, C.nadiaVocals, TROTIX_OPTIMIZED_IDS, MOCK_CONCEPTS_TROTIX, "pending"),
+      campaignCreator("f0000000-0000-4000-8000-000000000009", MOCK_CAMPAIGN_IDS.trotix, C.biancaBytes, TROTIX_OPTIMIZED_IDS, MOCK_CONCEPTS_TROTIX, "pending"),
+      campaignCreator("f0000000-0000-4000-8000-000000000010", MOCK_CAMPAIGN_IDS.trotix, C.sorinSprint, TROTIX_OPTIMIZED_IDS, MOCK_CONCEPTS_TROTIX, "pending"),
+      campaignCreator("f0000000-0000-4000-8000-000000000011", MOCK_CAMPAIGN_IDS.trotix, C.iasiFood, TROTIX_OPTIMIZED_IDS, MOCK_CONCEPTS_TROTIX, "pending"),
+    ],
+    deliverables: [],
+  },
 ];
 
 /* ================================================================== */
@@ -988,12 +1185,16 @@ export function assertMockData(): void {
   check("MOCK_OVERLAPS", z.array(GraphEdgeSchema), MOCK_OVERLAPS);
   check("MOCK_BRIEF_VOLTZ", BriefExtractedSchema, MOCK_BRIEF_VOLTZ);
   check("MOCK_BRIEF_LUMINA", BriefExtractedSchema, MOCK_BRIEF_LUMINA);
+  check("MOCK_BRIEF_TROTIX", BriefExtractedSchema, MOCK_BRIEF_TROTIX);
   check("MOCK_RISK_VOLTZ", BrandRiskReportSchema, MOCK_RISK_VOLTZ);
   check("MOCK_RISK_LUMINA", BrandRiskReportSchema, MOCK_RISK_LUMINA);
+  check("MOCK_RISK_TROTIX", BrandRiskReportSchema, MOCK_RISK_TROTIX);
   check("MOCK_GRAPH_VOLTZ", OverlapGraphDataSchema, MOCK_GRAPH_VOLTZ);
   check("MOCK_GRAPH_LUMINA", OverlapGraphDataSchema, MOCK_GRAPH_LUMINA);
+  check("MOCK_GRAPH_TROTIX", OverlapGraphDataSchema, MOCK_GRAPH_TROTIX);
   check("MOCK_CONCEPTS_VOLTZ", z.array(TikTokConceptSchema), MOCK_CONCEPTS_VOLTZ);
   check("MOCK_CONCEPTS_LUMINA", z.array(TikTokConceptSchema), MOCK_CONCEPTS_LUMINA);
+  check("MOCK_CONCEPTS_TROTIX", z.array(TikTokConceptSchema), MOCK_CONCEPTS_TROTIX);
   check("MOCK_AUDIT_FAIL", VideoAuditReportSchema, MOCK_AUDIT_FAIL);
   check("MOCK_AUDIT_PASS", VideoAuditReportSchema, MOCK_AUDIT_PASS);
   check("MOCK_CAMPAIGNS", z.array(CampaignDetailSchema), MOCK_CAMPAIGNS);
@@ -1008,7 +1209,7 @@ export function assertMockData(): void {
     invariant(a.agencyId === b.agencyId, `edge ${e.id} crosses agencies`);
     invariant(e.source < e.target && e.id === `${e.source}-${e.target}`, `edge ${e.id} is not ordered source < target`);
   }
-  for (const k of [...MOCK_CONCEPTS_VOLTZ, ...MOCK_CONCEPTS_LUMINA]) {
+  for (const k of [...MOCK_CONCEPTS_VOLTZ, ...MOCK_CONCEPTS_LUMINA, ...MOCK_CONCEPTS_TROTIX]) {
     invariant(CREATOR_INDEX.has(k.creatorId), `concept ${k.id} references an unknown creator`);
     invariant(k.cta.includes("#ad #parteneriat"), `concept ${k.id} CTA lacks #ad #parteneriat`);
   }
@@ -1025,4 +1226,5 @@ export function assertMockData(): void {
     }
   }
   invariant(getDeliverablesForCreator(DEMO_CREATOR_ID, DEMO_CAMPAIGN_ID).length > 0, "DEMO_CREATOR_ID has no deliverable");
+  invariant(MOCK_GRAPH_TROTIX.savingsPct >= 0.2, `Trotix unique-reach gain ${MOCK_GRAPH_TROTIX.savingsPct} < +20%`);
 }
