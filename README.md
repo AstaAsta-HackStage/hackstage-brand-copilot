@@ -1,36 +1,80 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# HackStage Brand Copilot — white-label pentru agenții de talente
 
-## Getting Started
+**HackStage AI 2026** · 12–13 Decembrie · HALO Events Center · Provocarea 03: *Brand Partnerships* · Ticket `HS-2PFGS5`
+**Demo live:** `<URL Vercel>` · **Repo:** https://github.com/AstaAsta-HackStage/hackstage-brand-copilot
 
-First, run the development server:
+Platformă white-label (model „Shopify”) pentru agenții de talente: brandul trimite un brief, agenția alege creatorii cu **suprapunere minimă de audiență**, creatorul primește concepte și își încarcă clipul, un **audit video AI** prinde încălcările ANPC / concurență, iar brandul aprobă doar livrabilele curate.
 
+## Flux demo (4 minute)
+1. **Agenție** (`/agency`): upload brief PDF/URL → scor Exa AI Brand Risk + graf de suprapunere (`42% → 8%`).
+2. **Creator** (`/creator`, mobil 390×844): 3 concepte TikTok + preview audio ElevenLabs → upload `.mp4` din galerie.
+3. **QA Gate** (`/agency/campaigns/[id]`): auditul Gemini marchează lipsa `#ad` și produsul concurent la `00:07`; Realtime mobil → desktop.
+4. **Pitch** (`/pitch/[slug]`, tab `01 · Proposal`) cu simulator de buget + QR → **Delivery Room** (tab `02 · Delivery Room`): Approve / Request Revision.
+
+## Arhitectură
+- **Next.js (App Router)** + Tailwind v4 + shadcn/ui, deploy pe Vercel.
+- **Supabase** (Postgres + `pgvector` + Realtime + Storage). **Multi-tenant** prin `agency_id`; tenant implicit rezolvat prin `resolveAgencyId()`.
+- **White-label:** culoarea agenției vine din `primaryColor` și setează `--brand` la runtime (Wave Talent Lab cobalt, Nova Records vermilion).
+- **Optimizator**: selecție submodulară greedy pe matricea `creator_overlaps` + similaritate vectorială (`src/lib/ai/optimizer.ts`).
+- **Demo Safe Mode:** cookie `hs_demo_safe=1` (în ghidul P3 apare și ca `?demoSafe=1`) → rutele AI returnează rezultate salvate (`meta.source = "cache"`).
+- **Upload video:** browser → Supabase Storage direct (≤ 30 MB), apoi `POST /api/deliverables`.
+- Rute API: `creators`, `campaigns`, `deliverables`, `brief`, `match`, `audit-video`, `voiceover`.
+
+## Cine scrie unde
+| Rol | Zonă |
+|---|---|
+| P1 | `supabase/`, `src/types/`, `src/lib/supabase/`, `src/lib/mock-data.ts`, shell, `globals.css` |
+| P2 | `src/app/api/{creators,campaigns,deliverables,brief}/`, `src/lib/realtime.ts` |
+| P3 | `src/app/api/{match,audit-video,voiceover}/`, `src/lib/ai/` |
+| P4 | `src/app/(agency)/`, `src/app/(creator)/`, `src/components/{agency,creator}/` |
+| P5 | `src/app/pitch/[slug]/`, `src/app/(brand)/`, `src/components/{pitch,brand}/` |
+| P6 | `DESIGN.md`, `README.md`, `docs/`, `public/assets/`, `public/demo-samples/` |
+
+Workflow: branch `feat/pN-<topic>` → PR către `main`; P1 face merge la 2 ore. Înainte de push: `npm run typecheck`.
+
+## Biblioteci open-source (Art. 5.2)
+| Pachet | Rol |
+|---|---|
+| `next`, `react`, `react-dom` | framework UI / rutare |
+| `tailwindcss` (v4), `tw-animate-css` | stilizare |
+| `shadcn/ui` (+ Radix UI) | componente UI |
+| `lucide-react` | iconuri |
+| `zod` | validare scheme (concepte, răspunsuri AI) |
+| `@supabase/supabase-js` | bază de date, Realtime, Storage |
+| `@xyflow/react` | graful de suprapunere a audienței |
+| `recharts` | grafice buget / reach |
+| `gsap`, `@gsap/react` | animații pitch microsite |
+| `nuqs` | stare în URL (`?budget=`) |
+| `qrcode.react` | cod QR live |
+
+Fonturi (licență OFL, `next/font/google`): Cormorant Garamond, Space Grotesk, Inter, Space Mono.
+
+## Modele și tool-uri AI folosite (Art. 5.2 / 9.2)
+| Tool / model | Folosire în produs |
+|---|---|
+| Google Gemini 2.5 Flash (`@google/genai`) | citire nativă brief PDF/URL; audit video multimodal (ANPC, concurenți); concepte TikTok |
+| Gemini `text-embedding-004` | embeddings creatori pentru `pgvector` |
+| Exa AI (`exa-js`) | Brand Reputation Risk (căutare știri) |
+| ElevenLabs (`@elevenlabs/elevenlabs-js`) | preview audio voiceover (cache în Supabase Storage) |
+| Nano Banana 3 / Ideogram 4.6 | doar pentru vizualele care îl menționează explicit (vezi `docs/asset-guide.md`) |
+| Claude (Anthropic) | asistare la dezvoltare, documentație, brief-uri fictive, scripturi de QA |
+
+**Transparență (Art. 9.2, EU AI Act):** tot conținutul generat de AI afișat în aplicație (concepte, audio, alerte de audit, imagini generate) poartă eticheta vizibilă `AI-Assisted · EU AI Act`. Auditul AI este un Pre-Check / Copilot — decizia finală aparține omului (QA Gate).
+
+## Date și conformitate
+- **Art. 9.5 (GDPR):** toate datele sunt **100% sintetice**: cei 40 de creatori, audiențele, tarifele, agențiile (*Wave Talent Lab*, *Nova Records*), brandurile (*VoltPulse Zero*, *Lumina Skin*) și brief-urile din `public/demo-samples/`. Fără scraping, fără persoane reale. Clipurile de test sunt filmate de echipă, cu acordul participanților.
+- **Art. 9.1:** asseturile din `public/assets/` sunt originale (SVG desenate de echipă), fără materiale cu copyright de la terți. Produsul concurent din clipul de test apare exclusiv ca scenariu de test.
+- **Art. 5.2:** cod de aplicație scris după Sâmbătă 10:00; dependențele și tool-urile AI sunt declarate mai sus.
+
+## Rulare locală
 ```bash
+npm install
+cp .env.example .env.local   # GEMINI_API_KEY, EXA_API_KEY, ELEVENLABS_API_KEY, SUPABASE_*
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
+`hs_demo_safe=1` pornește modul cu răspunsuri salvate; butonul discret `Reset Demo` readuce campania la starea inițială.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Resurse demo (`public/demo-samples/`)
+- `VoltPulse_Zero_Brief.pdf`, `Lumina_Skin_Brief.pdf` — brief-uri fictive.
+- `clip_a_fail_test.mp4` (lipsă `#ad` + concurent la `00:07`), `clip_b_pass_test.mp4` (curat).
+- Design: `DESIGN.md`. Valori de token pentru `globals.css`: `docs/theme-tokens.css`.
