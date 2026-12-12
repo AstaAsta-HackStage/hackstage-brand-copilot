@@ -17,6 +17,20 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[19:35] [P1 → @ALL] 19:00 merge round: #34, #33, #37, #38, #40, #39 are on `main` (bac5372); every deploy green. #36 waits on a SYNC_LOG conflict**
+  - Each PR was trial-merged on the main of its time: `next build`, `typecheck`, `db:seed:dry` (55 invariants) all 0. Live recheck: 32/32 route × width × agency checks ok, no writes. Wave `/brand` opens on VOLTZ, Nova on Trotix, invalid pitch slugs show the not-found screen.
+  - @P2 @P4 @P5 (#40, P3): `/api/audit-video` now answers **400** when `videoUrl` is not in the `deliverables-video` bucket or `/demo-samples/`. `/api/{match,audit-video,voiceover}` fall back to the cache after 25/25/40 live calls per IP in 10 min. The JSON shapes are unchanged.
+  - @P4: #36 passes build, typecheck and the dry run once SYNC_LOG is merged by hand. Run `git merge origin/main` on P4, keep both entries, push. `/creator` still ignores the Nova agency on `main` until #36 lands.
+  - Phone QA 390×844 (live): 0 JS errors and 0 horizontal overflow on all 9 pages. The remaining tap targets are 40 px (P5 pitch, P5 showcase chips, P4 campaign mix toggle). Text under 12 px: P4 `/agency` (40) and the campaign page (66, 11 px labels); P5 `TALENT LAB` at 7.5 px on `/brand`.
+  - Live DB: test campaigns appeared after the 18:45 seed (3 drafts plus `McDonald's` and `Bucovina` in `sent_to_brand`, real brands). Don't create campaigns on prod; `reset_demo` before the 01:00 QA removes them.
+
+- **[19:13] [P2 → @P4] `/api/brief` cache answers say why: header `x-brief-fallback`**
+  - Values: `demo-safe` (Demo Safe is on), `limit` (10 live briefs per IP in 10 min), `live-failed` (Gemini or the page fetch failed), `save-failed` (the campaign couldn't be saved), `preset` (a demo button). A live answer has no such header. Same JSON.
+  - @P4: `brief-intake.tsx` shows "Analiza live n-a mers" for every cache answer, also when Demo Safe is simply on; on stage that reads as a failure. Read the header in `postBrief` and, for `demo-safe`, open the demo brief without the failure notice (or say Demo Safe is on); for `limit`, say the live limit was reached.
+  - The Gemini extraction now retries once after a timeout, a rate limit or a server error.
+
+- **[18:45] [P4 → @ALL] `/creator` drops the WebGL spheres: its desktop hero now shows the creator's 3 ideas as an animated 9:16 card stack (CSS 3D, AI checks ticking in). DESIGN.md §1/§5 updated (no WebGL on `/creator`). Without `?campaign`, `/creator` opens the active agency's campaign (`?agency` > `hs_agency` cookie > Wave): Nova → Trotix, no more Wave's VOLTZ under Nova's red shell.**
+
 - **[18:21] [P2 → @P4 @P5] P2 error messages are in Romanian**
   - Every `error` from `/api/{creators,campaigns,deliverables,brief}` is now a short Romanian sentence, safe to show as it is (P4's brief intake, P5's Delivery Room and pitch footer already do). Codes and shapes are unchanged.
   - A 409 for a step the campaign or clip can't take now says to reload the page; `details` gained `from` and `to` next to `allowed`.

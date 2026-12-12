@@ -210,6 +210,7 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
           <span className={`${label} text-white/60`}>(02) site-ul brandului</span>
           <input
             type="url"
+            aria-label="Linkul site-ului brandului"
             value={url}
             onChange={(e) => {
               setUrl(e.target.value);

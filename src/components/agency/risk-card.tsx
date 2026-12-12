@@ -1,6 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { BrandRiskReport } from "@/types/schema";
+import { AiBadge } from "./ai-badge";
 import { RISK_LABEL, RISK_TONE, card, display, eyebrow } from "./labels";
 
 const host = (url: string) => {
@@ -36,6 +37,7 @@ export function RiskCard({ risk }: { risk: BrandRiskReport | null }) {
       </div>
 
       <p className="line-clamp-3 text-sm leading-relaxed text-white/70">{risk.summary}</p>
+      <AiBadge />
 
       {risk.redFlags.length > 0 && (
         <ul className="flex flex-col gap-2">

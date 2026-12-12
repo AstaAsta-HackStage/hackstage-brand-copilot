@@ -10,10 +10,9 @@ import { ArrowLeft, CheckCircle2, Film, Layers } from "lucide-react";
 import type { CampaignDetail, CampaignStatus } from "@/types/schema";
 import { ROUTES } from "@/lib/routes";
 import {
-  getAllFallbackCampaigns,
+  findCampaignClient,
   getExtendedCampaignCreators,
   resolveAgencyClient,
-  resolveCampaignClient,
   simulateBudgetMix,
 } from "./pitch-fallback-data";
 import { PitchHero } from "./pitch-hero";
@@ -34,7 +33,10 @@ interface PitchClientProps {
 const TABS = ["proposal", "deliverables"] as const;
 
 export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
-  const [campaign, setCampaign] = useState<CampaignDetail>(() => resolveCampaignClient(slug));
+  const [campaign, setCampaign] = useState<CampaignDetail | null>(() => findCampaignClient(slug));
+  const [loadState, setLoadState] = useState<"ready" | "loading" | "not_found">(() =>
+    findCampaignClient(slug) ? "ready" : "loading",
+  );
   const [statusOverride, setStatusOverride] = useState<CampaignStatus | null>(null);
   const [scrollPct, setScrollPct] = useState(0);
 
@@ -48,19 +50,27 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
 
   const [budget, setBudget] = useQueryState(
     "budget",
-    parseAsInteger.withDefault(campaign.budgetEur || 15000),
+    parseAsInteger.withDefault(campaign?.budgetEur || 15000),
   );
 
   const fetchLiveCampaign = useCallback(async () => {
     try {
       const res = await fetch(`/api/campaigns/${encodeURIComponent(slug)}?slug=${encodeURIComponent(slug)}`);
-      if (!res.ok) return;
+      if (!res.ok) {
+        if (!findCampaignClient(slug)) setLoadState("not_found");
+        return;
+      }
       const json = (await res.json()) as { campaign?: CampaignDetail };
       if (json.campaign) {
         setCampaign(json.campaign);
+        setLoadState("ready");
+      } else if (!findCampaignClient(slug)) {
+        setLoadState("not_found");
       }
     } catch {
-      // Silently retain typed fallback until /api/campaigns/[id] is wired
+      if (!findCampaignClient(slug)) {
+        setLoadState("not_found");
+      }
     }
   }, [slug]);
 
@@ -75,7 +85,7 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
     };
   }, [fetchLiveCampaign]);
 
-  const { live } = useCampaignRealtime(campaign.id, (change) => {
+  const { live } = useCampaignRealtime(campaign?.id ?? null, (change) => {
     if (change.type === "campaign" && change.event !== "DELETE") {
       setStatusOverride(change.data.status);
       void fetchLiveCampaign();
@@ -107,7 +117,7 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
 
   useGSAP(
     () => {
-      if (tab !== "proposal") return;
+      if (tab !== "proposal" || !campaign) return;
       gsap.registerPlugin(ScrollTrigger);
       const targets = gsap.utils.toArray<HTMLElement>("[data-reveal]", proposalRef.current);
       for (const el of targets) {
@@ -126,8 +136,43 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
         });
       }
     },
-    { scope: proposalRef, dependencies: [tab, campaign.id, isClientQrView], revertOnUpdate: true },
+    { scope: proposalRef, dependencies: [tab, campaign?.id ?? "", isClientQrView], revertOnUpdate: true },
   );
+
+  if (!campaign) {
+    if (loadState === "loading") {
+      return (
+        <div className="flex min-h-screen items-center justify-center bg-black font-mono text-xs text-white/60">
+          Se încarcă propunerea interactivă...
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-black px-4 text-white">
+        <div className="w-full max-w-md rounded-[28px] border border-white/[0.08] bg-[#0B0C10] p-8 text-center">
+          <div className="font-mono text-xs uppercase tracking-[0.06em] text-white/50">
+            Pitch 404 • QR Indisponibil
+          </div>
+          <h1 className="mt-3 text-3xl font-medium tracking-[-0.03em] text-white">
+            Link invalid
+          </h1>
+          <p className="mt-2.5 text-sm leading-relaxed text-white/65">
+            Această propunere nu există sau codul QR a expirat. Verifică link-ul primit de la agenție.
+          </p>
+          <div className="mt-7 flex justify-center">
+            <Link
+              href={ROUTES.brand}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-medium text-black transition-opacity hover:opacity-90"
+            >
+              <ArrowLeft className="size-4" />
+              <span>Înapoi la Portal Client</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const agency = resolveAgencyClient(campaign.agencyId);
   const accentColor = agency.primaryColor || "#2563EB";
@@ -135,9 +180,6 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
   const simulation = simulateBudgetMix(campaign, budget);
   const extendedCreators = getExtendedCampaignCreators(campaign);
   const baseCreatorIds = campaign.creators.map((c) => c.creatorId);
-  const demoCampaigns = getAllFallbackCampaigns().filter(
-    (c) => c.agencyId === campaign.agencyId,
-  );
 
   const visibleDeliverablesCount = campaign.deliverables.filter((d) =>
     ["agency_approved", "brand_approved", "revision_requested"].includes(d.status),
@@ -162,21 +204,21 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
       {/* Minimal Dual Floating Studio Noir Glass Pills */}
       <header className="pointer-events-none fixed inset-x-4 top-4 z-40 mx-auto flex max-w-6xl items-center justify-between gap-2 sm:inset-x-8 print:hidden">
         {/* Left Brand Pill */}
-        <div className="pointer-events-auto flex min-w-0 max-w-[175px] items-center gap-2 rounded-full border border-white/10 bg-[#0B0C10]/80 px-3 py-1.5 text-white backdrop-blur-xl sm:max-w-none sm:gap-2.5 sm:px-3.5">
+        <div className="pointer-events-auto flex min-w-0 max-w-[190px] items-center gap-1.5 rounded-full border border-white/10 bg-[#0B0C10]/80 px-2.5 py-1 text-white backdrop-blur-xl sm:max-w-none sm:gap-2 sm:px-3.5">
           {!isClientQrView && (
             <Link
               href={ROUTES.brand}
               aria-label="Înapoi la portal"
-              className="inline-flex shrink-0 items-center gap-1 rounded-full pr-0.5 font-mono text-[11px] text-white/60 hover:text-white sm:pr-1"
+              className="inline-flex min-h-[40px] min-w-[40px] -ml-1 shrink-0 items-center justify-center rounded-full font-mono text-xs text-white/65 transition-colors hover:bg-white/10 hover:text-white"
             >
-              <ArrowLeft className="size-3.5" />
+              <ArrowLeft className="size-4" />
             </Link>
           )}
           <span
             className="inline-block size-2 shrink-0 rounded-full"
             style={{ backgroundColor: accentColor }}
           />
-          <span className="truncate font-mono text-[11px] tracking-wide text-white">
+          <span className="truncate font-mono text-xs tracking-wide text-white">
             <span className="hidden sm:inline">{agency.name} × </span>
             <strong>{campaign.brandName}</strong>
           </span>
@@ -186,27 +228,6 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
               className="inline-block size-1.5 shrink-0 animate-pulse rounded-full bg-[#4ADE80]"
             />
           )}
-          {!isClientQrView && demoCampaigns.length > 1 && (
-            <div className="hidden items-center gap-1 border-l border-white/10 pl-2 md:flex">
-              {demoCampaigns.map((c) => {
-                const targetSlug = c.pitchSlug ?? c.id;
-                const active = targetSlug === slug || c.id === campaign.id;
-                return (
-                  <Link
-                    key={c.id}
-                    href={ROUTES.pitch(targetSlug)}
-                    className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] transition-colors ${
-                      active
-                        ? "bg-white font-medium text-black"
-                        : "text-white/55 hover:text-white"
-                    }`}
-                  >
-                    {c.brandName.split(" ")[0]}
-                  </Link>
-                );
-              })}
-            </div>
-          )}
         </div>
 
         {/* Right Controls Pill */}
@@ -214,30 +235,30 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
           <button
             type="button"
             onClick={() => setTab("proposal")}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 font-mono text-[11px] transition-colors ${
+            className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 font-mono text-xs transition-colors ${
               tab === "proposal"
                 ? "bg-white font-medium text-black"
                 : "text-white/60 hover:text-white"
             }`}
           >
-            <Layers className="size-3 shrink-0" />
+            <Layers className="size-3.5 shrink-0" />
             <span>Propunere</span>
           </button>
 
           <button
             type="button"
             onClick={() => setTab("deliverables")}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 font-mono text-[11px] transition-colors ${
+            className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 font-mono text-xs transition-colors ${
               tab === "deliverables"
                 ? "bg-white font-medium text-black"
                 : "text-white/60 hover:text-white"
             }`}
           >
-            <Film className="size-3 shrink-0" />
+            <Film className="size-3.5 shrink-0" />
             <span>Clipuri</span>
             {visibleDeliverablesCount > 0 && (
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-[#16A34A] px-1.5 py-0.2 text-[10px] font-semibold text-white">
-                <CheckCircle2 className="size-2.5" />
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-[#16A34A] px-2 py-0.5 text-xs font-semibold text-white">
+                <CheckCircle2 className="size-3" />
                 {visibleDeliverablesCount}
               </span>
             )}
@@ -289,6 +310,8 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
           />
           <ConceptsStudio
             campaignId={campaign.id}
+            brandName={campaign.brandName}
+            pitchSlug={campaign.pitchSlug}
             creators={campaign.creators}
             accentColor={accentColor}
           />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -16,6 +16,8 @@ import {
 import type { Campaign, CampaignDetail, CampaignStatus } from "@/types/schema";
 import { QUERY_KEYS, ROUTES } from "@/lib/routes";
 import { useCampaignRealtime } from "@/lib/realtime";
+import { HeroSpheres } from "@/components/agency/hero-spheres";
+import { LineReveal, Reveal } from "@/components/agency/lusion-fx";
 import {
   formatCampaignStatusRo,
   getCreatorPortraitSrc,
@@ -35,6 +37,12 @@ const PIPELINE_STEPS: { key: CampaignStatus; label: string }[] = [
   { key: "completed", label: "Livrat" },
 ];
 
+const BRAND_SPHERE_CAPTIONS = {
+  naive: "○ mix naiv — public dublat",
+  optimised: "● mix optimizat — public unic",
+  aria: "Vizualizare interactivă anti-overlap pentru campania ta",
+};
+
 function formatCompactCount(num: number): string {
   if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(2)}M`;
   if (num >= 1_000) return `${Math.round(num / 1_000)}K`;
@@ -46,6 +54,85 @@ function getCampaignBackdropSrc(campaign: CampaignDetail): string | null {
   if (key.includes("lumina")) return "/assets/lumina-hero.jpg";
   if (key.includes("voltz")) return "/assets/voltz-hero.jpg";
   return null;
+}
+
+function campaignClientPriority(c: Campaign): number {
+  let score = 0;
+  if (c.status !== "draft") score += 100;
+  if (c.budgetEur > 0) score += 50;
+  if (c.status === "sent_to_creators" || c.status === "completed") score += 20;
+  if (c.status === "approved_by_brand") score += 10;
+  return score;
+}
+
+/** Rolling campaign budget counter (matches CreatorHero & AgencyHero). */
+function RollingBudget({ to }: { to: number }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const id = requestAnimationFrame(() => setN(to));
+      return () => cancelAnimationFrame(id);
+    }
+    const start = performance.now() + 200;
+    let raf = 0;
+    const tick = (t: number) => {
+      const p = Math.max(0, Math.min(1, (t - start) / 1000));
+      setN(Math.round(to * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [to]);
+  return <>{new Intl.NumberFormat("ro-RO").format(n)}</>;
+}
+
+/** Phone / no-WebGL stand-in so smaller screens avoid loading three.js. */
+function BrandCssOrbs({ accentColor }: { accentColor: string }) {
+  const orbs = [
+    {
+      size: 120,
+      x: "18%",
+      y: "28%",
+      bg: `radial-gradient(circle at 32% 28%, color-mix(in oklab, ${accentColor}, white 55%), ${accentColor} 45%, color-mix(in oklab, ${accentColor}, black 70%))`,
+      d: 0,
+    },
+    {
+      size: 76,
+      x: "62%",
+      y: "18%",
+      bg: "radial-gradient(circle at 32% 28%, #ffffff, #c9ccd6 35%, #2a2c36)",
+      d: 1.2,
+    },
+    {
+      size: 58,
+      x: "66%",
+      y: "64%",
+      bg: "radial-gradient(circle at 32% 28%, #4a4c58, #15161c 55%, #050507)",
+      d: 2.1,
+    },
+  ];
+  return (
+    <div aria-hidden="true" className="relative h-[180px] w-full lg:h-[320px]">
+      {orbs.map((o, i) => (
+        <span
+          key={i}
+          className="absolute rounded-full motion-safe:animate-[hs-float_7s_ease-in-out_infinite] lg:scale-[1.5]"
+          style={{
+            width: o.size,
+            height: o.size,
+            left: o.x,
+            top: o.y,
+            background: o.bg,
+            animationDelay: `${o.d}s`,
+            boxShadow: "0 24px 60px -20px rgb(0 0 0 / 0.9)",
+          }}
+        />
+      ))}
+      <style>
+        {"@keyframes hs-float{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-10px,0)}}"}
+      </style>
+    </div>
+  );
 }
 
 async function fetchAgencyCampaigns(agencyId: string): Promise<Campaign[] | null> {
@@ -96,8 +183,23 @@ export function BrandPortalClient({
   const [expandedCreatorId, setExpandedCreatorId] = useState<string | null>(null);
 
   const fallbackForAgency = getFallbackCampaignsByAgency(agency.id);
-  const campaignList = campaignsByAgency[agency.id] ?? fallbackForAgency;
+  const rawList = campaignsByAgency[agency.id] ?? fallbackForAgency;
+  const nonDraftList = rawList.filter((c) => c.status !== "draft");
+  const baseList = nonDraftList.length > 0 ? nonDraftList : rawList;
+  const deliverableScore = (c: Campaign): number => {
+    const detail = detailById[c.id] ?? fallbackForAgency.find((f) => f.id === c.id);
+    return detail && detail.deliverables.length > 0 ? 40 : 0;
+  };
+  const campaignList = [...baseList].sort(
+    (a, b) =>
+      campaignClientPriority(b) + deliverableScore(b) - (campaignClientPriority(a) + deliverableScore(a)),
+  );
+  // If ?campaign= is specified in URL, inspect rawList too so deep-links still resolve even if draft
+  const deepLinkMatch = campaignParam
+    ? rawList.find((c) => c.id === campaignParam || c.pitchSlug === campaignParam)
+    : null;
   const selectedSummary =
+    deepLinkMatch ??
     campaignList.find((c) => c.id === selectedId || c.pitchSlug === selectedId) ??
     campaignList[0] ??
     null;
@@ -174,97 +276,157 @@ export function BrandPortalClient({
   const backdropSrc = activeDetail ? getCampaignBackdropSrc(activeDetail) : null;
 
   return (
-    <div className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-black text-white">
-      {/* Studio Noir Client Command Header & Bento */}
-      <section className="relative overflow-hidden border-b border-white/[0.08] bg-black pt-10 pb-12 sm:pt-14 sm:pb-14">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background: `radial-gradient(circle at 78% 18%, ${accentColor}1F, transparent 55%)`,
-          }}
-        />
+    <div
+      className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-black text-white"
+      style={{ "--brand": accentColor } as CSSProperties}
+    >
+      {/* Studio Noir Brand Hero (matches /agency & /creator with desktop HeroSpheres) */}
+      <section className="relative border-b border-white/[0.08] bg-black pt-6 pb-10 sm:pt-8 sm:pb-12">
+        <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
+          <div className="relative grid grid-cols-1 items-center gap-8 overflow-hidden rounded-[28px] border border-white/[0.07] bg-[#0B0C10] px-5 pt-7 pb-7 lg:grid-cols-[1.25fr_1fr] lg:gap-10 lg:px-12 lg:pt-11 lg:pb-10">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background: `radial-gradient(circle at 82% 20%, ${accentColor}22, transparent 58%)`,
+              }}
+            />
 
-        <div className="relative mx-auto max-w-6xl px-4 sm:px-8">
-          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-            <div>
-              <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.04em] text-white/55">
+            <div className="relative z-10 flex flex-col gap-5 lg:gap-6">
+              <div className="flex flex-wrap items-center gap-3 font-mono text-xs uppercase tracking-[0.06em] text-white/60">
                 <AgencyWordmark slug={agency.slug} name={agency.name} className="h-6 w-auto" />
-                <span>•</span>
+                <span>·</span>
                 <span>Portal Client</span>
                 {activeDetail && (
                   <>
-                    <span>•</span>
-                    <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/15 px-2.5 py-0.5 text-[10px] text-[#4ADE80]">
+                    <span>·</span>
+                    <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/15 px-3 py-1 text-xs text-[#4ADE80]">
                       {formatCampaignStatusRo(activeDetail.status)}
                     </span>
                   </>
                 )}
                 {live && (
-                  <span className="inline-flex items-center gap-1.5 text-[10px] text-[#4ADE80]">
+                  <span className="inline-flex items-center gap-1.5 text-xs text-[#4ADE80]">
                     <span className="size-1.5 animate-pulse rounded-full bg-[#4ADE80]" />
                     Live
                   </span>
                 )}
               </div>
-              <h1 className="mt-3 text-[clamp(32px,4.2vw,56px)] font-medium leading-[0.95] tracking-[-0.04em]">
-                {activeDetail ? (
-                  <>
-                    {activeDetail.brandName}{" "}
-                    <span className="text-white/35">Delivery Room</span>
-                  </>
-                ) : (
-                  <>
-                    {agency.name}{" "}
-                    <span className="text-white/35">Portal Client</span>
-                  </>
-                )}
-              </h1>
-              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-white/65">
+
+              {activeDetail ? (
+                <h1 className="text-[clamp(36px,9vw,48px)] font-medium leading-[0.95] tracking-[-0.045em] text-white lg:text-[clamp(50px,5vw,72px)]">
+                  <LineReveal
+                    key={activeDetail.id}
+                    afterIntro={false}
+                    lines={[
+                      activeDetail.brandName,
+                      <span key="sub" className="text-white/35">
+                        Delivery Room.
+                      </span>,
+                    ]}
+                  />
+                </h1>
+              ) : (
+                <h1 className="text-[clamp(36px,9vw,48px)] font-medium leading-[0.95] tracking-[-0.045em] text-white lg:text-[clamp(50px,5vw,72px)]">
+                  <LineReveal
+                    key={agency.id}
+                    afterIntro={false}
+                    lines={[
+                      agency.name,
+                      <span key="sub" className="text-white/35">
+                        Portal Client.
+                      </span>,
+                    ]}
+                  />
+                </h1>
+              )}
+
+              <p className="max-w-xl text-sm leading-relaxed text-white/65">
                 {activeDetail
-                  ? "Urmărești statusul campaniei, creatorii din mix și aprobi exclusiv clipurile verificate ANPC."
+                  ? "Urmărești statusul campaniei, mixul anti-overlap și aprobi exclusiv clipurile verificate ANPC."
                   : `Nu există încă o campanie activă pentru ${agency.name}. Încarcă un brief în Workspace Agenție sau deschide vitrina publică.`}
               </p>
+
+              {activeDetail && simulation && (
+                <div className="flex flex-wrap items-end gap-x-8 gap-y-3 border-t border-white/10 pt-5">
+                  <div className="flex flex-col">
+                    <span className="text-[clamp(36px,9vw,50px)] font-medium leading-none tracking-[-0.04em] tabular-nums lg:text-[58px]">
+                      <RollingBudget key={activeDetail.id} to={activeDetail.budgetEur} />{" "}
+                      <span className="text-white/40">€</span>
+                    </span>
+                    <span className="mt-1.5 font-mono text-xs uppercase tracking-[0.04em] text-white/55">
+                      buget campanie
+                    </span>
+                  </div>
+
+                  <div className="mb-1 flex flex-wrap items-center gap-2.5">
+                    <span className="rounded-full border border-white/12 bg-black/50 px-3.5 py-1.5 font-mono text-xs tabular-nums text-white/85">
+                      {formatCompactCount(simulation.optimizedUniqueReach)} reach unic
+                    </span>
+                    <span
+                      className="rounded-full border border-white/12 bg-black/50 px-3.5 py-1.5 font-mono text-xs font-medium tabular-nums"
+                      style={{ color: accentColor }}
+                    >
+                      {Math.round(simulation.naiveOverlapPct * 100)}% →{" "}
+                      {Math.round(simulation.optimizedOverlapPct * 100)}% overlap
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                {slug && activeDetail ? (
+                  <Link
+                    href={`${ROUTES.pitch(slug)}?budget=${activeDetail.budgetEur}`}
+                    className="group inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-medium text-black transition-opacity hover:opacity-90"
+                  >
+                    <QrCode className="size-4" />
+                    <span>Deschide Pitch + QR</span>
+                    <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:rotate-45" />
+                  </Link>
+                ) : (
+                  <Link
+                    href={ROUTES.agency}
+                    className="group inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-medium text-black transition-opacity hover:opacity-90"
+                  >
+                    <FolderKanban className="size-4" />
+                    <span>Workspace Agenție</span>
+                    <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:rotate-45" />
+                  </Link>
+                )}
+
+                <Link
+                  href="/brand/showcase"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/10 bg-[#15161C] px-5 py-2.5 font-mono text-xs text-white transition-colors hover:bg-white hover:text-black"
+                >
+                  <Globe className="size-3.5" style={{ color: accentColor }} />
+                  <span>Vitrină Publică</span>
+                </Link>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Link
-                href="/brand/showcase"
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#15161C] px-4 py-2 font-mono text-xs text-white transition-colors hover:bg-white hover:text-black"
-              >
-                <Globe className="size-3.5" style={{ color: accentColor }} />
-                Vitrină Publică
-              </Link>
-
-              {slug && activeDetail ? (
-                <Link
-                  href={`${ROUTES.pitch(slug)}?budget=${activeDetail.budgetEur}`}
-                  className="group inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-medium text-black transition-opacity hover:opacity-90"
-                >
-                  <QrCode className="size-4" />
-                  <span>Deschide Pitch + QR</span>
-                  <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:rotate-45" />
-                </Link>
+            <div className="relative z-10 hidden justify-center lg:flex">
+              {activeDetail && simulation ? (
+                <HeroSpheres
+                  naiveOverlap={Math.round(simulation.naiveOverlapPct * 100)}
+                  optimisedOverlap={Math.round(simulation.optimizedOverlapPct * 100)}
+                  captions={BRAND_SPHERE_CAPTIONS}
+                  minWidth={1024}
+                  fallback={<BrandCssOrbs accentColor={accentColor} />}
+                />
               ) : (
-                <Link
-                  href={ROUTES.agency}
-                  className="group inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-medium text-black transition-opacity hover:opacity-90"
-                >
-                  <FolderKanban className="size-4" />
-                  <span>Workspace Agenție</span>
-                  <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:rotate-45" />
-                </Link>
+                <BrandCssOrbs accentColor={accentColor} />
               )}
             </div>
           </div>
 
-          {/* Fluid Pill Campaign Switcher */}
-          {activeDetail && campaignList.length > 0 && (
-            <div className="mt-7 flex flex-wrap items-center gap-2">
-              <span className="mr-1 font-mono text-[10px] uppercase tracking-[0.06em] text-white/45">
+          {/* Fluid Pill Campaign Switcher (hidden when scoped to a single ?campaign= client link) */}
+          {!campaignParam && activeDetail && campaignList.length > 0 && (
+            <div className="mt-7 flex flex-wrap items-center gap-2.5">
+              <span className="mr-1 font-mono text-xs uppercase tracking-[0.06em] text-white/50">
                 Campanii {agency.name}:
               </span>
-              <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-white/[0.08] bg-[#0B0C10] p-1">
+              <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-white/[0.08] bg-[#0B0C10] p-1 sm:rounded-full">
                 {campaignList.map((c) => {
                   const isActive = c.id === activeDetail.id;
                   return (
@@ -275,7 +437,7 @@ export function BrandPortalClient({
                         setSelectedId(c.id);
                         setExpandedCreatorId(null);
                       }}
-                      className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 font-mono text-xs transition-colors ${
+                      className={`inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 py-2 font-mono text-xs transition-colors ${
                         isActive
                           ? "bg-white font-medium text-black"
                           : "text-white/70 hover:bg-white/10 hover:text-white"
@@ -283,10 +445,16 @@ export function BrandPortalClient({
                     >
                       <span
                         className="size-1.5 rounded-full"
-                        style={{ backgroundColor: isActive ? accentColor : "rgba(255,255,255,0.4)" }}
+                        style={{
+                          backgroundColor: isActive ? accentColor : "rgba(255,255,255,0.4)",
+                        }}
                       />
                       <span>{c.brandName}</span>
-                      <span className={isActive ? "text-black/60 tabular-nums" : "text-white/45 tabular-nums"}>
+                      <span
+                        className={
+                          isActive ? "text-black/60 tabular-nums" : "text-white/45 tabular-nums"
+                        }
+                      >
                         {Math.round(c.budgetEur / 1000)}K €
                       </span>
                     </button>
@@ -296,10 +464,10 @@ export function BrandPortalClient({
             </div>
           )}
 
-          {/* Campaign Command Bento (renders even when 0 clips are uploaded) */}
+          {/* Campaign Overview Grid */}
           {activeDetail && simulation && (
-            <div className="mt-8 grid gap-5 lg:grid-cols-12">
-              {/* Left: Studio Product Key Visual + Brief Summary */}
+            <Reveal className="mt-6 grid gap-5 lg:grid-cols-12">
+              {/* Left: Studio Product Key Visual + Approved Brief Summary */}
               <div className="relative flex min-h-[300px] flex-col justify-between overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#0B0C10] p-7 lg:col-span-5">
                 {backdropSrc ? (
                   <Image
@@ -324,7 +492,7 @@ export function BrandPortalClient({
                   className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/75 to-black/30"
                 />
 
-                <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.04em]">
+                <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 font-mono text-xs uppercase tracking-[0.04em]">
                   <span className="rounded-full border border-white/15 bg-black/70 px-3 py-1 text-white/80 backdrop-blur-md">
                     {activeDetail.brief?.industry || "Campanie Brand"}
                   </span>
@@ -336,7 +504,7 @@ export function BrandPortalClient({
                 </div>
 
                 <div className="relative z-10 mt-14">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-white/50">
+                  <div className="font-mono text-xs uppercase tracking-[0.06em] text-white/55">
                     Obiectiv brief aprobat
                   </div>
                   <p className="mt-2 line-clamp-3 text-base font-medium leading-snug tracking-[-0.01em] text-white sm:text-lg">
@@ -347,7 +515,7 @@ export function BrandPortalClient({
                     <div className="mt-5">
                       <Link
                         href={`${ROUTES.pitch(slug)}?budget=${activeDetail.budgetEur}`}
-                        className="group inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 font-mono text-xs font-medium text-black transition-opacity hover:opacity-90"
+                        className="group inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white px-4 py-2 font-mono text-xs font-medium text-black transition-opacity hover:opacity-90"
                       >
                         <Sparkles className="size-3.5" style={{ color: accentColor }} />
                         <span>Deschide Pitch 3D + QR</span>
@@ -358,15 +526,15 @@ export function BrandPortalClient({
                 </div>
               </div>
 
-              {/* Right: Live Pipeline + KPI Strip + Expandable Creator Lineup */}
+              {/* Right: Live Pipeline + Expandable Creator Lineup (no internal fees) */}
               <div className="flex flex-col gap-5 lg:col-span-7">
                 {/* 5-Step Pipeline Card */}
                 <div className="rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-6">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+                    <span className="font-mono text-xs uppercase tracking-[0.04em] text-white/55">
                       Status flux campanie ……… Live
                     </span>
-                    <span className="font-mono text-[11px] text-[#4ADE80]">
+                    <span className="font-mono text-xs text-[#4ADE80]">
                       Etapa {activeStepIdx + 1}/{PIPELINE_STEPS.length} •{" "}
                       {formatCampaignStatusRo(activeDetail.status)}
                     </span>
@@ -380,7 +548,7 @@ export function BrandPortalClient({
                         <div key={step.key} className="flex flex-col gap-2">
                           <div className="flex items-center gap-1.5">
                             <span
-                              className={`flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-[10px] ${
+                              className={`flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs ${
                                 isDone
                                   ? "border border-[#16A34A]/40 bg-[#16A34A]/20 text-[#4ADE80]"
                                   : isCurrent
@@ -400,12 +568,12 @@ export function BrandPortalClient({
                             )}
                           </div>
                           <span
-                            className={`truncate font-mono text-[10px] sm:text-[11px] ${
+                            className={`truncate font-mono text-xs ${
                               isCurrent
                                 ? "font-medium text-white"
                                 : isDone
                                   ? "text-white/75"
-                                  : "text-white/35"
+                                  : "text-white/40"
                             }`}
                           >
                             {step.label}
@@ -416,45 +584,13 @@ export function BrandPortalClient({
                   </div>
                 </div>
 
-                {/* 3-Column KPI Strip */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div className="rounded-[24px] border border-white/[0.07] bg-[#0B0C10] p-5">
-                    <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-white/45">
-                      Buget campanie
-                    </div>
-                    <div className="mt-1.5 text-2xl font-medium tabular-nums tracking-[-0.03em] text-white">
-                      {activeDetail.budgetEur.toLocaleString("ro-RO")} €
-                    </div>
-                  </div>
-                  <div className="rounded-[24px] border border-white/[0.07] bg-[#0B0C10] p-5">
-                    <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-white/45">
-                      Reach unic estimat
-                    </div>
-                    <div className="mt-1.5 text-2xl font-medium tabular-nums tracking-[-0.03em] text-white">
-                      {formatCompactCount(simulation.optimizedUniqueReach)}
-                    </div>
-                  </div>
-                  <div className="rounded-[24px] border border-white/[0.07] bg-[#0B0C10] p-5">
-                    <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-white/45">
-                      Overlap redus
-                    </div>
-                    <div
-                      className="mt-1.5 text-2xl font-medium tabular-nums tracking-[-0.03em]"
-                      style={{ color: accentColor }}
-                    >
-                      {Math.round(simulation.naiveOverlapPct * 100)}% →{" "}
-                      {Math.round(simulation.optimizedOverlapPct * 100)}%
-                    </div>
-                  </div>
-                </div>
-
                 {/* Expandable Campaign Creators Lineup (Strictly zero internal fees) */}
-                <div className="rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-6">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+                <div className="flex-1 rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-xs uppercase tracking-[0.04em] text-white/55">
                       Creatori în campanie ({activeDetail.creators.length})
                     </span>
-                    <span className="font-mono text-[10px] text-white/40">
+                    <span className="font-mono text-xs text-white/45">
                       Apasă pe card pentru detalii
                     </span>
                   </div>
@@ -482,7 +618,7 @@ export function BrandPortalClient({
                               setExpandedCreatorId(isExpanded ? null : cc.creatorId)
                             }
                             aria-expanded={isExpanded}
-                            className="flex flex-col rounded-[20px] border border-white/[0.08] bg-[#15161C]/75 p-3.5 text-left transition-colors hover:border-white/25 hover:bg-[#15161C]"
+                            className="flex min-h-[60px] flex-col rounded-[20px] border border-white/[0.08] bg-[#15161C]/75 p-3.5 text-left transition-colors hover:border-white/25 hover:bg-[#15161C]"
                           >
                             <div className="flex w-full items-center justify-between gap-2.5">
                               <div className="flex min-w-0 items-center gap-3">
@@ -499,14 +635,14 @@ export function BrandPortalClient({
                                   <div className="truncate text-sm font-medium text-white">
                                     {creator?.fullName ?? handle}
                                   </div>
-                                  <div className="truncate font-mono text-[11px] text-white/50">
+                                  <div className="truncate font-mono text-xs text-white/55">
                                     {handle}
                                   </div>
                                 </div>
                               </div>
 
                               <div className="flex shrink-0 items-center gap-2">
-                                <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/15 px-2 py-0.5 font-mono text-[10px] tabular-nums text-[#4ADE80]">
+                                <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/15 px-2.5 py-0.5 font-mono text-xs tabular-nums text-[#4ADE80]">
                                   {creator?.brandSafetyScore ?? 95}/100
                                 </span>
                                 <ChevronDown
@@ -520,18 +656,24 @@ export function BrandPortalClient({
                             {isExpanded && (
                               <div className="mt-3 w-full space-y-1.5 border-t border-white/[0.08] pt-2.5 text-xs text-white/70">
                                 {creator?.tone && (
-                                  <p className="line-clamp-2 text-[11px] leading-relaxed text-white/65">
+                                  <p className="line-clamp-2 text-xs leading-relaxed text-white/65">
                                     Ton: {creator.tone}
                                   </p>
                                 )}
-                                <div className="flex items-center justify-between font-mono text-[10px] text-white/55">
+                                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-white/55">
                                   <span>
                                     Reach unic:{" "}
                                     <strong className="text-white">
                                       {formatCompactCount(cc.uniqueReachEst || creator?.followers || 0)}
                                     </strong>
                                   </span>
-                                  <span>{cc.concepts.length} concepte video</span>
+                                  <span>
+                                    ER:{" "}
+                                    <strong className="text-white">
+                                      {((creator?.engagementRate ?? 0.06) * 100).toFixed(1)}%
+                                    </strong>
+                                  </span>
+                                  <span>{cc.concepts.length} concepte</span>
                                 </div>
                               </div>
                             )}
@@ -542,7 +684,7 @@ export function BrandPortalClient({
                   )}
                 </div>
               </div>
-            </div>
+            </Reveal>
           )}
         </div>
       </section>
@@ -557,9 +699,9 @@ export function BrandPortalClient({
           accentColor={accentColor}
         />
       ) : (
-        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-8">
+        <section className="mx-auto max-w-[1360px] px-4 py-16 sm:px-6 lg:px-10">
           <div className="rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-10 text-center">
-            <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+            <div className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
               {agency.name} • Delivery Room gol
             </div>
             <h2 className="mt-3 text-2xl font-medium tracking-[-0.03em] text-white sm:text-3xl">
