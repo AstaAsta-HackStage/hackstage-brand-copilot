@@ -58,21 +58,21 @@ export async function POST(request: NextRequest) {
     try {
       form = await request.formData();
     } catch {
-      return badRequest("Could not read the upload");
+      return badRequest("Nu am putut citi fișierul încărcat");
     }
     const parsed = CreateDeliverableFieldsSchema.safeParse({
       campaignId: form.get("campaignId"),
       creatorId: form.get("creatorId"),
     });
-    if (!parsed.success) return badRequest("Invalid deliverable", z.flattenError(parsed.error).fieldErrors);
+    if (!parsed.success) return badRequest("Datele clipului sunt invalide", z.flattenError(parsed.error).fieldErrors);
     const duration = DurationFieldSchema.safeParse(form.get("durationSec") || undefined);
-    if (!duration.success) return badRequest("durationSec must be a positive number");
+    if (!duration.success) return badRequest("durationSec trebuie să fie un număr pozitiv");
 
     const upload = form.get("file");
-    if (!(upload instanceof File) || upload.size === 0) return badRequest("Attach the video as `file`");
-    if (!VIDEO_EXTENSIONS[upload.type]) return badRequest("Only MP4 or MOV videos are accepted");
+    if (!(upload instanceof File) || upload.size === 0) return badRequest("Atașează clipul în câmpul `file`");
+    if (!VIDEO_EXTENSIONS[upload.type]) return badRequest("Sunt acceptate doar clipuri MP4 sau MOV");
     if (upload.size > MAX_VIDEO_BYTES) {
-      return badRequest(`The video is larger than ${MAX_VIDEO_BYTES / 1024 / 1024} MB`);
+      return badRequest(`Clipul depășește ${MAX_VIDEO_BYTES / 1024 / 1024} MB`);
     }
 
     fields = parsed.data;
@@ -83,15 +83,15 @@ export async function POST(request: NextRequest) {
     try {
       body = await request.json();
     } catch {
-      return badRequest("Body must be JSON or multipart/form-data");
+      return badRequest("Corpul cererii trebuie să fie JSON sau multipart/form-data");
     }
     const parsed = CreateFromUrlSchema.safeParse(body);
-    if (!parsed.success) return badRequest("Invalid deliverable", z.flattenError(parsed.error).fieldErrors);
+    if (!parsed.success) return badRequest("Datele clipului sunt invalide", z.flattenError(parsed.error).fieldErrors);
     ({ videoUrl, durationSec, ...fields } = parsed.data);
     // The AI audit downloads this link on the server, so only clips uploaded to our bucket are accepted.
     const bucketUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${BUCKETS.deliverables}/`;
     if (!URL.parse(videoUrl)?.href.startsWith(bucketUrl)) {
-      return badRequest(`videoUrl must be a file uploaded to the ${BUCKETS.deliverables} bucket`);
+      return badRequest(`videoUrl trebuie să fie un fișier încărcat în bucket-ul ${BUCKETS.deliverables}`);
     }
   }
 
@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
     if (memberError) throw memberError;
     if (!member) {
-      return NextResponse.json<ApiError>({ error: "This creator is not part of the campaign" }, { status: 404 });
+      return NextResponse.json<ApiError>({ error: "Creatorul nu face parte din campanie" }, { status: 404 });
     }
 
     if (file) {
@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
       const { error: removeError } = await supabase.storage.from(BUCKETS.deliverables).remove([uploadedPath]);
       if (removeError) console.error("[api/deliverables] orphaned upload", { uploadedPath, removeError });
     }
-    return NextResponse.json<ApiError>({ error: "Could not save the video" }, { status: 502 });
+    return NextResponse.json<ApiError>({ error: "Nu am putut salva clipul" }, { status: 502 });
   }
 }
 
@@ -154,13 +154,13 @@ export async function PATCH(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return badRequest("Body must be JSON");
+    return badRequest("Corpul cererii trebuie să fie JSON");
   }
   const parsed = UpdateDeliverableRequestSchema.safeParse(body);
-  if (!parsed.success) return badRequest("Invalid update", z.flattenError(parsed.error).fieldErrors);
+  if (!parsed.success) return badRequest("Actualizare invalidă", z.flattenError(parsed.error).fieldErrors);
   const req = parsed.data;
   if (req.status === undefined && req.audit === undefined && req.brandFeedback === undefined) {
-    return badRequest("Nothing to update: send status, audit or brandFeedback");
+    return badRequest("Nimic de actualizat: trimite status, audit sau brandFeedback");
   }
 
   try {
@@ -172,14 +172,17 @@ export async function PATCH(request: NextRequest) {
       .abortSignal(dbDeadline())
       .maybeSingle();
     if (readError) throw readError;
-    if (!current) return NextResponse.json<ApiError>({ error: "Deliverable not found" }, { status: 404 });
+    if (!current) return NextResponse.json<ApiError>({ error: "Clipul nu există" }, { status: 404 });
 
     // deliverables.status has a CHECK constraint on the same values, so the cast is safe.
     const from = current.status as DeliverableStatus;
     // Same status is not a move: it lets a re-run audit or new feedback be saved without a transition.
     if (req.status && req.status !== from && !DELIVERABLE_TRANSITIONS[from].includes(req.status)) {
       return NextResponse.json<ApiError>(
-        { error: `Cannot move from ${from} to ${req.status}`, details: { allowed: DELIVERABLE_TRANSITIONS[from] } },
+        {
+          error: `Clipul nu poate face pasul ăsta acum. Reîncarcă pagina ca să vezi statusul actual.`,
+          details: { from, to: req.status, allowed: DELIVERABLE_TRANSITIONS[from] },
+        },
         { status: 409 },
       );
     }
@@ -196,7 +199,7 @@ export async function PATCH(request: NextRequest) {
     if (updateError) throw updateError;
     if (!updated) {
       return NextResponse.json<ApiError>(
-        { error: "The video changed meanwhile, reload and try again" },
+        { error: "Clipul s-a schimbat între timp. Reîncarcă pagina și încearcă din nou." },
         { status: 409 },
       );
     }
@@ -204,6 +207,6 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json<DeliverableResponse>({ deliverable: toDeliverableItem(updated as DeliverableRow) });
   } catch (err) {
     console.error("[api/deliverables] failed to update deliverable", { id: req.id, status: req.status, err });
-    return NextResponse.json<ApiError>({ error: "Could not update the video" }, { status: 502 });
+    return NextResponse.json<ApiError>({ error: "Nu am putut actualiza clipul" }, { status: 502 });
   }
 }

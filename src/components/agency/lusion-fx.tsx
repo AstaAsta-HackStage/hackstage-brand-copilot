@@ -501,6 +501,11 @@ export function LineReveal({
   const [on, setOn] = useState(false);
   useEffect(() => {
     // wait for the intro curtain on first visit
+    if (reduced()) {
+      // prefers-reduced-motion: lines are shown in place, no rise
+      const id = requestAnimationFrame(() => setOn(true));
+      return () => cancelAnimationFrame(id);
+    }
     const wait = !afterIntro || sessionStorage.getItem("hs:lusion-intro-done") ? 0 : 1900;
     if (afterIntro) sessionStorage.setItem("hs:lusion-intro-done", "1");
     const t = setTimeout(() => setOn(true), wait + delay);
@@ -511,7 +516,7 @@ export function LineReveal({
       {lines.map((l, i) => (
         <span key={i} className="block overflow-hidden pb-[0.06em]">
           <span
-            className="block"
+            className="block motion-reduce:transform-none! motion-reduce:transition-none!"
             style={{
               transform: on ? "none" : "translateY(110%) rotate(3deg)",
               transformOrigin: "0 100%",
@@ -551,7 +556,7 @@ export function Reveal({ children, delay = 0, className }: { children: React.Rea
   return (
     <div
       ref={ref}
-      className={className}
+      className={`${className ?? ""} motion-reduce:transform-none! motion-reduce:transition-none!`}
       style={{
         opacity: on ? 1 : 0,
         transform: on ? "none" : "translateY(48px) scale(0.98)",
@@ -566,6 +571,10 @@ export function Reveal({ children, delay = 0, className }: { children: React.Rea
 export function RollingCounter({ to, label }: { to: number; label: string }) {
   const [n, setN] = useState(0);
   useEffect(() => {
+    if (reduced()) {
+      const id = requestAnimationFrame(() => setN(to));
+      return () => cancelAnimationFrame(id);
+    }
     const start = performance.now() + 1800;
     let raf = 0;
     const tick = (t: number) => {

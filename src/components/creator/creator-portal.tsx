@@ -43,6 +43,8 @@ export function CreatorPortal({ campaign, offer, previous }: { campaign: Campaig
           brandName={campaign.brandName}
           feeEur={offer.allocatedFeeEur}
           ready={canFilm(campaign)}
+          naiveOverlap={campaign.matchSummary ? campaign.matchSummary.naiveMix.avgOverlapPct * 100 : undefined}
+          optimisedOverlap={campaign.matchSummary ? campaign.matchSummary.optimizedMix.avgOverlapPct * 100 : undefined}
         />
       </div>
       {/* Desktop: left rail (switch creator · tabs), content on the right. Mobile: one column. */}

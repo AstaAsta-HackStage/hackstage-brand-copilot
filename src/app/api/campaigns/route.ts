@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   });
   if (!parsed.success) {
     return NextResponse.json<ApiError>(
-      { error: "Invalid query", details: z.flattenError(parsed.error).fieldErrors },
+      { error: "Parametri invalizi", details: z.flattenError(parsed.error).fieldErrors },
       { status: 400 },
     );
   }
@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json<CampaignsResponse>({ campaigns });
   } catch (err) {
     console.error("[api/campaigns] failed to list campaigns", { agencyId, err });
-    return NextResponse.json<ApiError>({ error: "Could not load campaigns" }, { status: 502 });
+    return NextResponse.json<ApiError>({ error: "Nu am putut încărca campaniile" }, { status: 502 });
   }
 }
 
@@ -53,12 +53,12 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json<ApiError>({ error: "Body must be JSON" }, { status: 400 });
+    return NextResponse.json<ApiError>({ error: "Corpul cererii trebuie să fie JSON" }, { status: 400 });
   }
   const parsed = CreateCampaignRequestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json<ApiError>(
-      { error: "Invalid campaign", details: z.flattenError(parsed.error).fieldErrors },
+      { error: "Datele campaniei sunt invalide", details: z.flattenError(parsed.error).fieldErrors },
       { status: 400 },
     );
   }
@@ -69,9 +69,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json<CampaignResponse>({ campaign }, { status: 201 });
   } catch (err) {
     if (err instanceof UnknownAgencyError) {
-      return NextResponse.json<ApiError>({ error: "Unknown agency" }, { status: 400 });
+      return NextResponse.json<ApiError>({ error: "Agenția nu există" }, { status: 400 });
     }
     console.error("[api/campaigns] failed to create campaign", { agencyId: req.agencyId, err });
-    return NextResponse.json<ApiError>({ error: "Could not create campaign" }, { status: 502 });
+    return NextResponse.json<ApiError>({ error: "Nu am putut crea campania" }, { status: 502 });
   }
 }
