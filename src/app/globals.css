@@ -20,26 +20,40 @@
   --font-geist-sans: var(--font-inter);
   --font-geist-mono: var(--font-space-mono);
 
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --success: oklch(0.627 0.17 149);
-  --warning: oklch(0.769 0.165 70);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --background: #f8f7f4;
+  --foreground: #09090b;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --popover: #ffffff;
+  --popover-foreground: #09090b;
+  --primary: #09090b;
+  --primary-foreground: #f8f7f4;
+  --secondary: #f1efea;
+  --secondary-foreground: #09090b;
+  --muted: #f1efea;
+  --muted-foreground: #52525b;
+  --accent: #f1efea;
+  --accent-foreground: #09090b;
+  --destructive: #dc2626;
+  --success: #16a34a;
+  --warning: #d97706;
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --ring: #2563eb;
+
+  /* DESIGN.md §2 (P6): Pitch register + semantic soft backgrounds. Additive — no existing name changed. */
+  --obsidian: #070b14;
+  --ivory: #f4efe6;
+  --gold: #c6a87d;
+  --amber: #d4a36a;
+  --on-obsidian-muted: #9ba3b4;
+  --hairline-ivory: rgb(244 239 230 / 0.14);
+  --success-soft: #f0fdf4;
+  --success-line: #bbf7d0;
+  --destructive-soft: #fef2f2;
+  --destructive-line: #fecaca;
+  --warning-soft: #fffbeb;
+  --warning-line: #fde68a;
 }
 
 .dark {
@@ -94,6 +108,17 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --spacing-topbar: var(--topbar-h);
+  --color-obsidian: var(--obsidian);
+  --color-ivory: var(--ivory);
+  --color-gold: var(--gold);
+  --color-amber: var(--amber);
+  --color-on-obsidian-muted: var(--on-obsidian-muted);
+  --color-success-soft: var(--success-soft);
+  --color-success-line: var(--success-line);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-line: var(--destructive-line);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-line: var(--warning-line);
 }
 
 @layer base {
