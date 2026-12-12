@@ -11,6 +11,7 @@ import {
   type DeliverableRow,
 } from "@/lib/supabase/mappers";
 import type { ApiError, CampaignDetailResponse } from "@/types/schema";
+import { dbDeadline } from "../db-deadline";
 
 const UuidSchema = z.string().uuid();
 
@@ -27,7 +28,10 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/campaign
   try {
     const supabase = createAdminSupabase();
     const campaignQuery = supabase.from("campaigns").select("*");
-    const { data: campaignRow, error } = await campaignQuery.eq(byId ? "id" : "pitch_slug", key).maybeSingle();
+    const { data: campaignRow, error } = await campaignQuery
+      .eq(byId ? "id" : "pitch_slug", key)
+      .abortSignal(dbDeadline())
+      .maybeSingle();
     if (error) throw error;
     if (!campaignRow) {
       return NextResponse.json<ApiError>({ error: "Campaign not found" }, { status: 404 });
@@ -39,13 +43,15 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/campaign
         .from("campaign_creators")
         .select(`*, creators(${CREATOR_SELECT})`)
         .eq("campaign_id", campaign.id)
-        .order("created_at", { ascending: true }),
+        .order("created_at", { ascending: true })
+        .abortSignal(dbDeadline()),
       supabase
         .from("deliverables")
         .select("*")
         .eq("campaign_id", campaign.id)
         .order("created_at", { ascending: false })
-        .limit(100),
+        .limit(100)
+        .abortSignal(dbDeadline()),
     ]);
     if (creatorsRes.error) throw creatorsRes.error;
     if (deliverablesRes.error) throw deliverablesRes.error;
