@@ -102,8 +102,9 @@ export async function POST(request: NextRequest) {
   if (req.demoKey && !file && !req.url) return cachedBrief(demoKey, started, "preset");
   if (isDemoSafe(request)) return cachedBrief(demoKey, started, "demo-safe");
 
-  if (!allowLiveBrief(access.user.id)) {
-    console.warn("[api/brief] live brief limit reached, answering from the cache", { agencyId: req.agencyId });
+  const limited = liveBriefLimit(access.user.id);
+  if (limited) {
+    console.warn("[api/brief] live brief limit reached, answering from the cache", { limited, agencyId: req.agencyId });
     return cachedBrief(demoKey, started, "limit");
   }
 
@@ -178,21 +179,32 @@ function cachedBrief(demoKey: DemoKey, started: number, reason: FallbackReason) 
   );
 }
 
-// Every live brief pays for Gemini and Exa calls, so each account gets a few per window and then the cached
-// answer. Counting per account, not per IP, keeps one person from using up a whole venue's Wi-Fi.
-// The count lives in this instance's memory: Fluid Compute reuses instances, which stops a client stuck in a
+// Every live brief pays for Gemini and Exa calls, so past these limits the route answers from the cache:
+//   - per account: one start every 10 s (a double click runs once) and 10 per 10 minutes;
+//   - for the whole app: 30 per 10 minutes and 60 per hour, so the bill has a ceiling whoever signs in.
+// The counts live in this instance's memory: Fluid Compute reuses instances, which stops a client stuck in a
 // loop, not a determined user (that needs a shared store).
-const LIVE_BRIEFS_PER_WINDOW = 10;
-const LIVE_BRIEF_WINDOW_MS = 10 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const BRIEF_COOLDOWN_MS = 10 * 1000;
+const BRIEF_LIMITS = { account10m: 10, all10m: 30, allHour: 60 };
 const liveBriefsByUser = new Map<string, number[]>();
+let allLiveBriefs: number[] = [];
 
-/** Counts the run when this account may start a live brief now. */
-function allowLiveBrief(userId: string): boolean {
+/** Which limit stops this account's live brief now, or null when it may run (the run is then counted). */
+function liveBriefLimit(userId: string): "cooldown" | "account" | "global" | null {
   const now = Date.now();
-  const recent = (liveBriefsByUser.get(userId) ?? []).filter((t) => now - t < LIVE_BRIEF_WINDOW_MS);
-  const allowed = recent.length < LIVE_BRIEFS_PER_WINDOW;
-  liveBriefsByUser.set(userId, allowed ? [...recent, now] : recent);
-  return allowed;
+  const mine = (liveBriefsByUser.get(userId) ?? []).filter((t) => now - t < 10 * MINUTE_MS);
+  allLiveBriefs = allLiveBriefs.filter((t) => now - t < 60 * MINUTE_MS);
+  const last = mine.at(-1);
+
+  if (last !== undefined && now - last < BRIEF_COOLDOWN_MS) return "cooldown";
+  if (mine.length >= BRIEF_LIMITS.account10m) return "account";
+  const all10m = allLiveBriefs.filter((t) => now - t < 10 * MINUTE_MS).length;
+  if (all10m >= BRIEF_LIMITS.all10m || allLiveBriefs.length >= BRIEF_LIMITS.allHour) return "global";
+
+  liveBriefsByUser.set(userId, [...mine, now]);
+  allLiveBriefs.push(now);
+  return null;
 }
 
 /** In Demo Safe Mode an uploaded Lumina brief should still show Lumina, not the energy drink. */
