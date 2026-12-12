@@ -1,14 +1,17 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ThinkingLevel, type ThinkingConfig } from "@google/genai";
 import { z } from "zod";
 import { getAuditModelChain, getGeminiClient } from "@/lib/ai/client";
+import { SimpleLruCache } from "@/lib/ai/optimizer";
 import {
   RawAuditModelOutputSchema,
   withTimeout,
   type RawAuditModelOutput,
 } from "@/lib/ai/schemas";
 import {
+  BUCKETS,
   MAX_VIDEO_BYTES,
   VideoAuditReportSchema,
   type AuditSeverity,
@@ -18,6 +21,10 @@ import {
 } from "@/types/schema";
 
 const INLINE_VIDEO_LIMIT_BYTES = 18 * 1024 * 1024;
+const auditResultCache = new SimpleLruCache<
+  string,
+  { report: VideoAuditReport; model: string }
+>(32, 15 * 60 * 1000);
 
 export class PayloadTooLargeError extends Error {
   constructor(message: string) {
@@ -25,6 +32,17 @@ export class PayloadTooLargeError extends Error {
     this.name = "PayloadTooLargeError";
   }
 }
+
+export class InvalidVideoUrlError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidVideoUrlError";
+  }
+}
+
+export type ValidatedVideoSource =
+  | { kind: "demo"; demoFileName: string }
+  | { kind: "storage"; normalizedUrl: string };
 
 export function parseTimestampSec(value: number | string, durationSec?: number): number {
   let seconds = 0;
@@ -176,24 +194,183 @@ export function enforceAuditRules(
   });
 }
 
+export function isAllowedVideoFile(
+  mimeType: string | null | undefined,
+  fileName: string,
+): boolean {
+  const normalizedType = (mimeType ?? "").toLowerCase().split(";")[0].trim();
+  const normalizedName = fileName.toLowerCase().split("?")[0].trim();
+  if (normalizedType === "video/mp4" || normalizedType === "video/quicktime") {
+    return true;
+  }
+  if (
+    (!normalizedType || normalizedType === "application/octet-stream") &&
+    (normalizedName.endsWith(".mp4") || normalizedName.endsWith(".mov"))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function validateAllowedVideoUrl(rawUrl: string): ValidatedVideoSource | null {
+  const trimmed = rawUrl.trim();
+  if (
+    !trimmed ||
+    trimmed.length > 2048 ||
+    /[\x00-\x1f\x7f]/.test(trimmed) ||
+    trimmed.includes("\\") ||
+    trimmed.includes("..") ||
+    /%2e|%5c|%00/i.test(trimmed)
+  ) {
+    return null;
+  }
+
+  if (trimmed.startsWith("/")) {
+    if (!trimmed.startsWith("/demo-samples/") || trimmed.startsWith("//")) {
+      return null;
+    }
+    if (trimmed.includes("?") || trimmed.includes("#")) {
+      return null;
+    }
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(trimmed);
+    } catch {
+      return null;
+    }
+    if (decoded.includes("..") || decoded.includes("\\") || decoded.includes("\0")) {
+      return null;
+    }
+    if (!/\.(mp4|mov)$/i.test(decoded)) {
+      return null;
+    }
+    const demoRoot = path.resolve(process.cwd(), "public", "demo-samples");
+    const relative = decoded.replace(/^\/demo-samples\//, "");
+    if (!relative) {
+      return null;
+    }
+    const resolvedPath = path.resolve(demoRoot, relative);
+    if (!resolvedPath.startsWith(`${demoRoot}${path.sep}`)) {
+      return null;
+    }
+    const demoFileName = path.relative(demoRoot, resolvedPath);
+    if (!demoFileName || demoFileName.startsWith("..") || path.isAbsolute(demoFileName)) {
+      return null;
+    }
+    return { kind: "demo", demoFileName };
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  if (!supabaseUrl) {
+    return null;
+  }
+
+  let base: URL;
+  let target: URL;
+  try {
+    base = new URL(supabaseUrl);
+    target = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  const allowedProtocol =
+    target.protocol === "https:" ||
+    (target.protocol === "http:" && target.protocol === base.protocol);
+  if (!allowedProtocol) {
+    return null;
+  }
+  if (target.origin !== base.origin) {
+    return null;
+  }
+  if (target.username !== "" || target.password !== "") {
+    return null;
+  }
+
+  const requiredPrefix = `/storage/v1/object/public/${BUCKETS.deliverables}/`;
+  if (
+    !target.pathname.startsWith(requiredPrefix) ||
+    target.pathname.length <= requiredPrefix.length
+  ) {
+    return null;
+  }
+
+  let decodedPathname: string;
+  try {
+    decodedPathname = decodeURIComponent(target.pathname);
+  } catch {
+    return null;
+  }
+  if (
+    decodedPathname.includes("..") ||
+    decodedPathname.includes("\\") ||
+    decodedPathname.includes("\0")
+  ) {
+    return null;
+  }
+
+  return { kind: "storage", normalizedUrl: target.href };
+}
+
+async function readResponseWithLimit(
+  response: Response,
+  maxBytes: number,
+): Promise<Buffer> {
+  if (!response.body) {
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.byteLength > maxBytes) {
+      throw new PayloadTooLargeError("Video exceeds 30 MB limit");
+    }
+    return buffer;
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    totalBytes += value.byteLength;
+    if (totalBytes > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw new PayloadTooLargeError("Video exceeds 30 MB limit");
+    }
+    chunks.push(Buffer.from(value));
+  }
+
+  return Buffer.concat(chunks, totalBytes);
+}
+
 export async function loadVideoBuffer(
   videoUrl: string,
 ): Promise<{ buffer: Buffer; mimeType: "video/mp4" | "video/quicktime" } | null> {
-  if (videoUrl.startsWith("/")) {
-    const publicRoot = path.resolve(process.cwd(), "public");
-    const relativePath = videoUrl.replace(/^\/+/, "");
-    const resolved = path.resolve(publicRoot, relativePath);
-    if (!resolved.startsWith(`${publicRoot}${path.sep}`)) {
-      return null;
-    }
+  const validated = validateAllowedVideoUrl(videoUrl);
+  if (!validated) {
+    throw new InvalidVideoUrlError(
+      `videoUrl must be a file uploaded to the ${BUCKETS.deliverables} bucket or /demo-samples/`,
+    );
+  }
+
+  if (validated.kind === "demo") {
     try {
-      const buffer = await readFile(resolved);
+      const demoFilePath = path.join(
+        process.cwd(),
+        "public",
+        "demo-samples",
+        validated.demoFileName,
+      );
+      const buffer = await readFile(demoFilePath);
+      if (buffer.byteLength === 0) {
+        return null;
+      }
       if (buffer.byteLength > MAX_VIDEO_BYTES) {
         throw new PayloadTooLargeError("Video exceeds 30 MB limit");
       }
       return {
         buffer,
-        mimeType: detectVideoMimeType(undefined, videoUrl),
+        mimeType: detectVideoMimeType(undefined, validated.demoFileName),
       };
     } catch (err) {
       if (err instanceof PayloadTooLargeError) throw err;
@@ -201,13 +378,10 @@ export async function loadVideoBuffer(
     }
   }
 
-  if (!/^https?:\/\//i.test(videoUrl)) {
-    return null;
-  }
-
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const response = await fetch(videoUrl, {
+      const response = await fetch(validated.normalizedUrl, {
+        redirect: "error",
         signal: AbortSignal.timeout(12_000),
       });
       if (!response.ok) {
@@ -218,13 +392,25 @@ export async function loadVideoBuffer(
         return null;
       }
 
+      const responseType = (response.headers.get("content-type") ?? "")
+        .toLowerCase()
+        .split(";")[0]
+        .trim();
+      if (
+        responseType &&
+        responseType !== "video/mp4" &&
+        responseType !== "video/quicktime" &&
+        responseType !== "application/octet-stream"
+      ) {
+        return null;
+      }
+
       const contentLength = Number(response.headers.get("content-length") ?? "0");
       if (Number.isFinite(contentLength) && contentLength > MAX_VIDEO_BYTES) {
         throw new PayloadTooLargeError("Video exceeds 30 MB limit");
       }
 
-      const arrayBuffer = await response.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
+      const buffer = await readResponseWithLimit(response, MAX_VIDEO_BYTES);
       if (buffer.byteLength === 0) {
         if (attempt === 0) {
           await new Promise((resolve) => setTimeout(resolve, 400));
@@ -232,13 +418,10 @@ export async function loadVideoBuffer(
         }
         return null;
       }
-      if (buffer.byteLength > MAX_VIDEO_BYTES) {
-        throw new PayloadTooLargeError("Video exceeds 30 MB limit");
-      }
 
       return {
         buffer,
-        mimeType: detectVideoMimeType(response.headers.get("content-type"), videoUrl),
+        mimeType: detectVideoMimeType(response.headers.get("content-type"), validated.normalizedUrl),
       };
     } catch (err) {
       if (err instanceof PayloadTooLargeError) throw err;
@@ -295,6 +478,15 @@ export async function runGeminiVideoAudit(params: {
   if (!gemini) return null;
 
   const { buffer, mimeType, brief, durationSec } = params;
+  const cacheKey = createHash("sha256")
+    .update(buffer)
+    .update(`|${brief.brandName}|${brief.competitorBrands.join(",")}|${String(durationSec ?? "")}`)
+    .digest("hex");
+  const cachedAudit = auditResultCache.get(cacheKey);
+  if (cachedAudit) {
+    return cachedAudit;
+  }
+
   const prompt = buildAuditPrompt(brief);
   const responseJsonSchema = z.toJSONSchema(RawAuditModelOutputSchema);
   const models = getAuditModelChain();
@@ -328,10 +520,12 @@ export async function runGeminiVideoAudit(params: {
         if (!response.text) continue;
         const parsed = RawAuditModelOutputSchema.safeParse(JSON.parse(response.text));
         if (parsed.success) {
-          return {
+          const result = {
             report: enforceAuditRules(parsed.data, durationSec, brief.brandName),
             model,
           };
+          auditResultCache.set(cacheKey, result);
+          return result;
         }
       } catch {
       }
@@ -382,10 +576,12 @@ export async function runGeminiVideoAudit(params: {
         if (!response.text) continue;
         const parsed = RawAuditModelOutputSchema.safeParse(JSON.parse(response.text));
         if (parsed.success) {
-          return {
+          const result = {
             report: enforceAuditRules(parsed.data, durationSec, brief.brandName),
             model,
           };
+          auditResultCache.set(cacheKey, result);
+          return result;
         }
       } catch {
       }
