@@ -24,7 +24,7 @@ import { BrandSafetyProof } from "./brand-safety-proof";
 import { ConceptsStudio } from "./concepts-studio";
 import { PitchQrFooter } from "./pitch-qr-footer";
 import { DeliveryRoom } from "../brand/delivery-room";
-import { useCampaignRealtimeSafe } from "./use-campaign-realtime-safe";
+import { useCampaignRealtime } from "@/lib/realtime";
 
 interface PitchClientProps {
   slug: string;
@@ -87,7 +87,16 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
     };
   }, [fetchLiveCampaign]);
 
-  useCampaignRealtimeSafe(campaign.id, fetchLiveCampaign);
+  const { live } = useCampaignRealtime(campaign.id, (change) => {
+    if (change.type === "campaign" && change.event !== "DELETE") {
+      setStatusOverride(change.data.status);
+      void fetchLiveCampaign();
+      return;
+    }
+    if (change.type === "deliverable") {
+      void fetchLiveCampaign();
+    }
+  });
 
   useEffect(() => {
     const updateProgress = () => {
@@ -202,6 +211,12 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
               <span className="font-mono text-xs tracking-wide text-[#F4EFE6]">
                 {agency.name} × <strong>{campaign.brandName}</strong>
               </span>
+              {live && (
+                <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[#86EFAC]">
+                  <span className="size-1.5 animate-pulse rounded-full bg-[#16A34A]" />
+                  Live
+                </span>
+              )}
             </div>
             {!isClientQrView && (
               <div className="hidden items-center gap-1 md:flex">
