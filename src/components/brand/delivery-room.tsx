@@ -37,7 +37,17 @@ export function DeliveryRoom({
   const [revisionNote, setRevisionNote] = useState("");
   const [revisionTimestamp, setRevisionTimestamp] = useState("00:00");
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [brokenVideos, setBrokenVideos] = useState<Record<string, boolean>>({});
+  const [activeMarkerByItem, setActiveMarkerByItem] = useState<Record<string, number>>({});
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
+
+  const seekAndSelectMarker = (itemId: string, markerIdx: number, timestampSec: number) => {
+    setActiveMarkerByItem((prev) => ({ ...prev, [itemId]: markerIdx }));
+    const el = videoRefs.current[itemId];
+    if (el) {
+      el.currentTime = timestampSec;
+    }
+  };
 
   const visibleItems = items.filter((d) => CLIENT_VISIBLE_STATUSES.includes(d.status));
   const hiddenCount = items.length - visibleItems.length;
@@ -127,7 +137,14 @@ export function DeliveryRoom({
               const isApproved = item.status === "brand_approved";
               const isRevision = item.status === "revision_requested";
               const hasRealPlayableUrl =
-                item.videoUrl.startsWith("http") || item.videoUrl.startsWith("blob:");
+                !brokenVideos[item.id] &&
+                (item.videoUrl.startsWith("http") ||
+                  item.videoUrl.startsWith("blob:") ||
+                  item.videoUrl.startsWith("/"));
+              const markers = item.audit?.markers ?? [];
+              const duration = Math.max(10, item.durationSec ?? 25);
+              const activeMarkerIdx = activeMarkerByItem[item.id] ?? 0;
+              const activeMarker = markers[activeMarkerIdx] ?? markers[0];
 
               return (
                 <article
@@ -171,8 +188,12 @@ export function DeliveryRoom({
                             videoRefs.current[item.id] = el;
                           }}
                           src={item.videoUrl}
+                          poster={studioPoster}
                           controls
                           playsInline
+                          onError={() =>
+                            setBrokenVideos((prev) => ({ ...prev, [item.id]: true }))
+                          }
                           className="aspect-[16/10] w-full object-contain"
                         />
                       ) : (
@@ -218,17 +239,74 @@ export function DeliveryRoom({
                       </span>
                     </div>
 
-                    {/* Audit highlight markers */}
-                    {item.audit?.markers && item.audit.markers.length > 0 && (
-                      <div className="mt-3 space-y-1.5 text-xs text-[#52525B]">
-                        {item.audit.markers.map((m, idx) => (
-                          <div key={idx} className="flex items-start gap-3">
-                            <span className="font-mono font-medium tabular-nums text-[#09090B]">
-                              {formatTime(m.timestampSec)}
-                            </span>
-                            <span>{m.label}</span>
+                    {/* Interactive AI Audit Timeline & markers */}
+                    {markers.length > 0 && (
+                      <div className="mt-4 space-y-3">
+                        <div>
+                          <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.06em] text-[#71717A]">
+                            <span>00:00 · Timeline Audit AI</span>
+                            <span>{formatTime(duration)}</span>
                           </div>
-                        ))}
+                          <div className="relative h-5 flex items-center">
+                            <div className="h-[2px] w-full bg-[#E4E4E7]" />
+                            {markers.map((m, idx) => {
+                              const pct = Math.min(96, Math.max(4, (m.timestampSec / duration) * 100));
+                              const isSelected = idx === activeMarkerIdx;
+                              const dotColor =
+                                m.severity === "fail"
+                                  ? "#DC2626"
+                                  : m.severity === "warning"
+                                    ? "#D97706"
+                                    : "#16A34A";
+                              return (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  title={`${formatTime(m.timestampSec)} — ${m.label}`}
+                                  aria-label={`Salt la ${formatTime(m.timestampSec)}: ${m.label}`}
+                                  onClick={() => seekAndSelectMarker(item.id, idx, m.timestampSec)}
+                                  style={{ left: `${pct}%`, backgroundColor: dotColor }}
+                                  className={`absolute -translate-x-1/2 rounded-full transition-transform ${
+                                    isSelected
+                                      ? "size-3.5 ring-2 ring-[#09090B] ring-offset-2"
+                                      : "size-2.5 opacity-80 hover:scale-125 hover:opacity-100"
+                                  }`}
+                                />
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1 text-xs text-[#52525B]">
+                          {markers.map((m, idx) => {
+                            const isSelected = idx === activeMarkerIdx;
+                            return (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={() => seekAndSelectMarker(item.id, idx, m.timestampSec)}
+                                style={isSelected ? { borderLeftColor: accentColor, borderLeftWidth: "2px" } : undefined}
+                                className={`flex w-full items-start gap-3 px-2 py-1 text-left transition-colors ${
+                                  isSelected ? "bg-[#F8F7F4] text-[#09090B]" : "hover:bg-[#F8F7F4]/60"
+                                }`}
+                              >
+                                <span className="font-mono font-medium tabular-nums text-[#09090B]">
+                                  {formatTime(m.timestampSec)}
+                                </span>
+                                <span>{m.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {activeMarker?.fixSuggestion && (
+                          <div className="border-t border-[#E4E4E7] pt-2 text-xs text-[#52525B]">
+                            <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#71717A]">
+                              Detaliu verificare ({formatTime(activeMarker.timestampSec)}):{" "}
+                            </span>
+                            <span className="text-[#09090B]">{activeMarker.fixSuggestion}</span>
+                          </div>
+                        )}
                       </div>
                     )}
 

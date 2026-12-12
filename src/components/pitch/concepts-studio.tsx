@@ -127,7 +127,11 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
   const activeBeat = concept.scriptBeats[activeBeatIdx] ?? concept.scriptBeats[0];
 
   return (
-    <section className="border-b border-[#E4E4E7] bg-[#F8F7F4] py-14 text-[#09090B]">
+    <section
+      id="concepts-studio"
+      data-reveal
+      className="border-b border-[#E4E4E7] bg-[#F8F7F4] py-14 text-[#09090B] print:break-inside-avoid print:!opacity-100 print:!transform-none"
+    >
       <div className="mx-auto max-w-6xl px-4 sm:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E4E4E7] pb-6">
           <div>
@@ -215,7 +219,7 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
                 type="button"
                 onClick={() => handlePlayVoiceover(concept)}
                 style={isPlaying ? { backgroundColor: accentColor, color: "#FFFFFF" } : undefined}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-[2px] px-5 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.08em] transition-colors ${
+                className={`inline-flex min-h-11 items-center gap-2 rounded-[2px] px-5 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.08em] transition-colors print:hidden ${
                   isPlaying
                     ? "text-white"
                     : "bg-[#070B14] text-[#F4EFE6] hover:opacity-90"

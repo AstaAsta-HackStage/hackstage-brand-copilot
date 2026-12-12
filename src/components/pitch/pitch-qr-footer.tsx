@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { Check, CheckCircle2, Copy } from "lucide-react";
+import { Check, CheckCircle2, Copy, Printer } from "lucide-react";
 import type { CampaignDetail, CampaignStatus } from "@/types/schema";
 
 interface PitchQrFooterProps {
@@ -66,7 +66,11 @@ export function PitchQrFooter({
   };
 
   return (
-    <footer className="relative overflow-hidden bg-[#070B14] py-16 text-[#F4EFE6]">
+    <footer
+      id="pitch-approval"
+      data-reveal
+      className="relative overflow-hidden bg-[#070B14] py-16 text-[#F4EFE6] print:break-inside-avoid print:!opacity-100 print:!transform-none"
+    >
       {/* Giant subtle background watermark */}
       <div
         aria-hidden="true"
@@ -97,14 +101,24 @@ export function PitchQrFooter({
             <p className="mt-1.5 text-sm leading-relaxed text-[#9BA3B4]">
               Linkul păstrează bugetul simulat ({budget.toLocaleString("ro-RO")} €) și ascunde panoul intern al agenției.
             </p>
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="mt-3 inline-flex items-center gap-2 rounded-[2px] border border-[#F4EFE6]/20 px-3 py-1.5 font-mono text-xs text-[#F4EFE6] hover:bg-[#F4EFE6]/10"
-            >
-              {copied ? <Check className="size-3.5 text-[#16A34A]" /> : <Copy className="size-3.5" />}
-              {copied ? "Link copiat!" : "Copiază link privat"}
-            </button>
+            <div className="mt-3 flex flex-wrap items-center gap-2.5 print:hidden">
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex items-center gap-2 rounded-[2px] border border-[#F4EFE6]/20 px-3 py-1.5 font-mono text-xs text-[#F4EFE6] hover:bg-[#F4EFE6]/10"
+              >
+                {copied ? <Check className="size-3.5 text-[#16A34A]" /> : <Copy className="size-3.5" />}
+                {copied ? "Link copiat!" : "Copiază link privat"}
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-2 rounded-[2px] border border-[#F4EFE6]/20 px-3 py-1.5 font-mono text-xs text-[#C6A87D] hover:bg-[#F4EFE6]/10"
+              >
+                <Printer className="size-3.5" />
+                Export PDF
+              </button>
+            </div>
           </div>
         </div>
 
