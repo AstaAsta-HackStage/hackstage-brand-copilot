@@ -57,14 +57,14 @@ Fonturi (licență OFL, `next/font/google`): Manrope, IBM Plex Mono (DESIGN.md v
 | Gemini `text-embedding-004` | embeddings creatori pentru `pgvector` |
 | Exa AI (`exa-js`) | Brand Reputation Risk (căutare știri) |
 | ElevenLabs (`@elevenlabs/elevenlabs-js`) | preview audio voiceover (cache în Supabase Storage) |
-| Google Gemini (Veo) | generarea celor 2 clipuri de test din `public/demo-samples/` (marcate `AI-Assisted · EU AI Act` direct în video) |
+| Google Gemini (Veo) | generarea clipurilor de test din `public/demo-samples/` (persoane inexistente, branduri fictive) |
 | Nano Banana 3 / Ideogram 4.6 | doar pentru vizualele care îl menționează explicit (vezi `docs/asset-guide.md`) |
 | Claude (Anthropic) | asistare la dezvoltare, documentație, brief-uri fictive, scripturi de QA |
 
 **Transparență (Art. 9.2, EU AI Act):** tot conținutul generat de AI afișat în aplicație (concepte, audio, alerte de audit, imagini generate) poartă eticheta vizibilă `AI-Assisted · EU AI Act`. Auditul AI este un Pre-Check / Copilot — decizia finală aparține omului (QA Gate).
 
 ## Date și conformitate
-- **Art. 9.5 (GDPR):** toate datele sunt **100% sintetice**: cei 40 de creatori, audiențele, tarifele, agențiile (*Wave Talent Lab*, *Nova Records*), brandurile (*VOLTZ Zero*, *Lumina Skin*) și brief-urile din `public/demo-samples/`. Fără scraping, fără persoane reale. Clipurile de test sunt **generate integral cu AI** (persoana din ele nu există) și poartă eticheta EU AI Act.
+- **Art. 9.5 (GDPR):** toate datele sunt **100% sintetice**: creatorii, audiențele, tarifele, agențiile (*Wave Talent Lab*, *Nova Records*), brandurile (*VOLTZ Zero*, *Lumina Skin*) și brief-urile din `public/demo-samples/`. Fără scraping, fără persoane reale. Clipurile de test sunt **generate integral cu AI** (persoanele din ele nu există).
 - **Art. 9.1:** asseturile din `public/assets/` sunt originale (SVG desenate de echipă), fără materiale cu copyright de la terți. Concurentul din clipul de test este brandul **fictiv** *RedPeak*; nu apar mărci reale.
 - **Art. 5.2:** cod de aplicație scris după Sâmbătă 10:00; dependențele și tool-urile AI sunt declarate mai sus.
 
