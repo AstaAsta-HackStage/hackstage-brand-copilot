@@ -2,6 +2,7 @@ import { ApiError as GeminiApiError, GoogleGenAI, ThinkingLevel, type Part } fro
 import Exa from "exa-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { requireAgencyAccess } from "@/lib/auth";
 import { isDemoSafe } from "@/lib/demo";
 import { MOCK_BRIEF_BY_DEMO_KEY, MOCK_CAMPAIGN_IDS } from "@/lib/mock-data";
 import {
@@ -93,6 +94,9 @@ export async function POST(request: NextRequest) {
   if (req.url && !["http:", "https:"].includes(URL.parse(req.url)?.protocol ?? "")) {
     return badRequest("Linkul trebuie să înceapă cu http:// sau https://");
   }
+
+  const denied = await requireAgencyAccess(req.agencyId);
+  if (denied) return denied;
 
   const demoKey = req.demoKey ?? guessDemoKey(file?.name ?? req.url);
   if (req.demoKey && !file && !req.url) return cachedBrief(demoKey, started, "preset");
