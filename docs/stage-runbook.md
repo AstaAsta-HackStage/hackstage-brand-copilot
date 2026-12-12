@@ -31,7 +31,7 @@
 | Portal Brand (Approve) | `BASE/brand?campaign=d0000000-0000-4000-8000-000000000001`: **folosiți link-ul cu `?campaign=`**; fără el, `/brand` poate deschide altă campanie (Lumina sau una de test) |
 | Agenția 2 (dacă arăți white-label) | `BASE/agency?agency=nova-records` (roșu `#E11D48`) |
 
-Fișiere demo: `BASE/demo-samples/VOLTZ_Energy_Brief.pdf`, `voltz-fail.mp4` (fără #ad, RedPeak la 00:07), `voltz-pass.mp4` (curat). Clipuri din roster: `voltz-pass-alexandra.mp4` (@alex.lifts.cluj), `lumina-pass-eliza.mp4` (@eliza.glowup). Copii locale pe Laptop 1 (Desktop) și pe telefon.
+Fișiere demo: `BASE/demo-samples/VOLTZ_Energy_Brief.pdf`, `voltz-fail.mp4` (fără #ad, RedPeak la 00:07), `voltz-pass.mp4` (curat). Clipuri din roster: `voltz-pass-alexandra.mp4` (@alex.lifts.cluj), `lumina-pass-eliza.mp4` (@eliza.glowup, campania **Lumina Skin**, apare în QA Gate / Delivery Room Lumina după ce P1 îl leagă în mock-data + DB; pe 12 dec, 20:40 încă nu era legat). Copii locale pe Laptop 1 (Desktop) și pe telefon.
 
 ## 3. Click cu click (cronometrat)
 
@@ -53,7 +53,7 @@ Dacă trece de 3:50 → taie din 2:25–3:15, dar păstrează QR-ul.
 > Pe scurt: **Reset demo → verifică `/brand` = VOLTZ → verifică QA Gate: `@alex.lifts.cluj` „De verificat” → abia apoi start.**
 
 - [ ] **Reset doar după ce P1 confirmă că migrarea `reset_demo v4` e aplicată pe Supabase.** Cu v3, reset-ul readuce seed-ul vechi (texte în engleză, clipuri vechi).
-- [ ] Laptop 1: în topbar apasă punctul de **Reset demo** (dreapta) → apare „Reset demo? ✓ ✕” → **✓**. Pagina se reîncarcă curată.
+- [ ] Laptop 1: în topbar apasă punctul de **Reset demo** (dreapta) → apare „Resetezi demo-ul? ✓ ✕” → **✓**. Pagina se reîncarcă curată.
 - [ ] **Nicio campanie de test:** pe `/brand` campania selectată e **VOLTZ Energy** (nu „HACKSTAGE” sau alt brief urcat de probă). Dacă apare alta, Reset demo din nou. Nu urcați brief-uri de test pe Vercel după reset.
 - [ ] **Duminică (ziua finalei): zero brief-uri / campanii de test pe Vercel.** Testele se fac doar pe `localhost`. Campaniile noi ies primele în liste (ex. „AuditZeroCreator”, „Shard1 ProbeBrand” din 12 dec).
 - [ ] **Demo Safe** (butonul din topbar) **ON** pe Laptop 1, Laptop 2 și telefon — e cookie per browser (`hs_demo_safe=1`), trebuie pornit pe fiecare dispozitiv.
