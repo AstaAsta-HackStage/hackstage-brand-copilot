@@ -104,6 +104,33 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
           {/* ---------- Left: KPI + graph + budget ---------- */}
           <section className={cn(card, "flex flex-col gap-4 p-5")}>
             <KpiStrip mix={mix} naive={graph.naiveMix} />
+            {/* Budget simulator sits right under the KPIs it drives, so it stays above the fold at 1440×900 */}
+            <div className="flex items-center gap-4 rounded-lg bg-[#FAFAF9] px-3 py-2">
+              <label htmlFor="budget" className={cn(eyebrow, "shrink-0")}>
+                Simulare buget live
+              </label>
+              <span className="w-16 shrink-0 text-right font-mono text-[11px] tabular-nums text-[#9BA3B4]">{formatEur(minBudget)}</span>
+              <input
+                id="budget"
+                type="range"
+                min={minBudget}
+                max={maxBudget}
+                step={500}
+                value={budget}
+                onChange={(e) => {
+                  setBudget(Number(e.target.value));
+                  setView("optimized");
+                }}
+                className="h-8 min-w-0 flex-1 accent-[var(--brand)]"
+              />
+              <span className="w-16 shrink-0 font-mono text-[11px] tabular-nums text-[#9BA3B4]">{formatEur(maxBudget)}</span>
+              <span className="w-24 shrink-0 text-right font-mono text-sm font-medium tabular-nums">{formatEur(budget)}</span>
+              {budget !== campaign.budgetEur && (
+                <button type="button" onClick={() => setBudget(campaign.budgetEur)} className="shrink-0 text-xs text-brand hover:underline">
+                  resetează
+                </button>
+              )}
+            </div>
 
             <div className="flex items-center justify-between">
               <p className={eyebrow}>Suprapunere audiență între creatori</p>
@@ -124,38 +151,6 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
 
             <OverlapGraph graph={graph} brandName={campaign.brandName} activeIds={shownIds} />
 
-            <div className="flex flex-col gap-2 border-t border-[#E4E4E7] pt-4">
-              <div className="flex items-baseline justify-between">
-                <label htmlFor="budget" className={eyebrow}>
-                  Simulare buget live
-                </label>
-                <span className="font-mono text-sm tabular-nums">
-                  {formatEur(budget)}
-                  {budget !== campaign.budgetEur && (
-                    <button type="button" onClick={() => setBudget(campaign.budgetEur)} className="ml-3 text-xs text-brand hover:underline">
-                      resetează la {formatEur(campaign.budgetEur)}
-                    </button>
-                  )}
-                </span>
-              </div>
-              <input
-                id="budget"
-                type="range"
-                min={minBudget}
-                max={maxBudget}
-                step={500}
-                value={budget}
-                onChange={(e) => {
-                  setBudget(Number(e.target.value));
-                  setView("optimized");
-                }}
-                className="w-full accent-[var(--brand)]"
-              />
-              <div className="flex justify-between font-mono text-[11px] tabular-nums text-[#9BA3B4]">
-                <span>{formatEur(minBudget)}</span>
-                <span>{formatEur(maxBudget)}</span>
-              </div>
-            </div>
           </section>
 
           {/* ---------- Right: risk + creators + CTA ---------- */}
@@ -195,7 +190,9 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
               </ul>
             </section>
 
-            {status === "draft" ? (
+            {/* Sticky so the single CTA stays on screen on 800px-tall laptops */}
+            <div className="sticky bottom-4 z-10 rounded-xl bg-[#F8F7F4] shadow-[0_-12px_16px_-8px_#F8F7F4]">
+              {status === "draft" ? (
               <div className="flex flex-col gap-2">
                 <button
                   type="button"
@@ -219,6 +216,7 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
                 </Link>
               )
             )}
+            </div>
           </aside>
         </div>
       )}
