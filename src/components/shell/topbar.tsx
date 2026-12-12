@@ -65,6 +65,8 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
   const activeRole = roleFromPath(pathname);
   const agency = urlAgency ?? findAgency(cookieAgencySlug) ?? MOCK_AGENCIES[0];
   const campaign = getCampaign(params.get(QUERY_KEYS.campaign) ?? "");
+  // Never label the bar with another tenant's campaign (Wave + ?campaign=<Trotix> renders Wave's own room).
+  const contextCampaign = campaign && campaign.agencyId === agency.id ? campaign : null;
 
   const withParams = (path: string, patch?: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
@@ -102,7 +104,9 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
       {/* Agency switcher — native select overlaid for a11y + native mobile picker */}
       <div className="relative inline-flex h-11 min-w-11 max-w-full items-center gap-2 justify-self-start rounded-full px-1.5 transition-colors hover:bg-white/[0.06] focus-within:ring-2 focus-within:ring-brand/40 sm:px-2">
         <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: "var(--agency-accent)" }} />
-        <span className="truncate text-[13px] font-medium tracking-[-0.02em] sm:text-sm">{agency.name}</span>
+        {/* 390 px: first word only ("Wave", "Nova") so the name never ends in "…" next to the role pills. */}
+        <span className="truncate text-[13px] font-medium tracking-[-0.02em] sm:hidden">{agency.name.split(" ")[0]}</span>
+        <span className="hidden truncate text-sm font-medium tracking-[-0.02em] sm:inline">{agency.name}</span>
         <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-white/50" />
         <select
           aria-label="Agenție activă"
@@ -150,17 +154,17 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
 
       {/* Context + demo controls. -mr-2.5: the 44px reset hit area eats into the bar padding so the dot keeps its old spot. */}
       <div className="-mr-2.5 flex shrink-0 items-center gap-0 justify-self-end sm:min-w-0 sm:gap-3">
-        {campaign && (
+        {contextCampaign && (
           <span className="hidden max-w-[12rem] truncate font-mono text-xs tracking-[0.04em] text-white/50 uppercase tabular-nums lg:inline">
-            {campaign.brandName}
+            {contextCampaign.brandName}
           </span>
         )}
         <button
           type="button"
           role="switch"
           aria-checked={demoSafe}
-          aria-label="Demo Safe Mode"
-          title="Demo Safe Mode — AI routes answer from cache"
+          aria-label="Mod demo sigur"
+          title="Mod demo sigur: rutele AI răspund din cache"
           onClick={toggleDemoSafe}
           className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-full px-1 font-mono text-xs tracking-[0.04em] text-white/55 uppercase transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
         >
@@ -182,12 +186,12 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
         </button>
         {/* Hidden-in-plain-sight reset: 8px dot (44px hit area) → inline "Reset demo? ✓ ✕" (44px each, 24px visual circle) */}
         {confirmReset ? (
-          <span role="group" aria-label="Confirm demo reset" className="inline-flex items-center text-xs">
-            <span className="hidden pr-1 text-white/55 min-[400px]:inline">Reset demo?</span>
+          <span role="group" aria-label="Confirmă resetarea demo-ului" className="inline-flex items-center text-xs">
+            <span className="hidden pr-1 text-white/55 min-[400px]:inline">Resetezi demo-ul?</span>
             <button
               type="button"
-              aria-label="Confirm reset"
-              title="Reset demo"
+              aria-label="Confirmă resetarea"
+              title="Resetează demo-ul"
               onClick={resetDemo}
               className="group inline-flex size-11 shrink-0 items-center justify-center rounded-full text-white focus-visible:outline-none"
             >
@@ -197,8 +201,8 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
             </button>
             <button
               type="button"
-              aria-label="Cancel reset"
-              title="Cancel"
+              aria-label="Anulează resetarea"
+              title="Anulează"
               autoFocus
               onClick={() => setConfirmReset(false)}
               className="group inline-flex size-11 shrink-0 items-center justify-center rounded-full text-white/55 focus-visible:outline-none"
@@ -211,8 +215,8 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
         ) : (
           <button
             type="button"
-            aria-label="Reset demo"
-            title="Reset demo"
+            aria-label="Resetează demo-ul"
+            title="Resetează demo-ul"
             onClick={() => setConfirmReset(true)}
             className="group inline-flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-none"
           >
