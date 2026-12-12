@@ -592,3 +592,69 @@ export function RollingCounter({ to, label }: { to: number; label: string }) {
     </div>
   );
 }
+
+/**
+ * Thin brand-coloured thread behind the agency pages that draws itself as you scroll (hero → brief → graph → QA),
+ * with a small glowing dot riding its tip. Plain JS on scroll (rAF-throttled), so it works in every browser
+ * (CSS scroll timelines don't in Firefox / older Safari). `prefers-reduced-motion`: fully drawn, no dot.
+ * The parent must be `isolate` so the `-z-10` layer sits above its black background and below the content.
+ */
+export function ScrollLine() {
+  const path = useRef<SVGPathElement>(null);
+  const dot = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const p = path.current;
+    const d = dot.current;
+    if (!p || !d) return;
+    const len = p.getTotalLength();
+    if (reduced()) {
+      p.style.strokeDashoffset = "0";
+      d.style.display = "none";
+      return;
+    }
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const t = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 1;
+      p.style.strokeDashoffset = `${1 - t}`; // pathLength=1, so dash units are 0..1 at any viewport size
+      const pt = p.getPointAtLength(len * t);
+      d.style.left = `${pt.x}%`; // viewBox is 0..100 on both axes
+      d.style.top = `${pt.y}%`;
+      d.style.opacity = t > 0.005 && t < 0.995 ? "1" : "0";
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">
+      <svg className="h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" fill="none">
+        <path
+          ref={path}
+          pathLength={1}
+          d="M70 0 C 20 20, 90 45, 40 60 S 30 90, 60 100"
+          stroke="var(--brand)"
+          strokeOpacity={0.35}
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+          strokeDasharray="1"
+          strokeDashoffset="1"
+        />
+      </svg>
+      <span
+        ref={dot}
+        className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand opacity-0 shadow-[0_0_14px_4px_var(--brand)] transition-opacity duration-300"
+      />
+    </div>
+  );
+}
