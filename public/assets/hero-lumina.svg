@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="Lumina Skin — vizual editorial fictiv">
+  <rect width="1600" height="900" fill="#070B14"/>
+  <g stroke="#F4EFE6" stroke-opacity=".08"><path d="M320 0V900M640 0V900M960 0V900M1280 0V900"/></g>
+  <circle cx="1130" cy="450" r="330" fill="#F4EFE6"/>
+  <circle cx="1130" cy="450" r="330" fill="none" stroke="#C6A87D" stroke-width="1.5" transform="scale(1)" opacity="0"/>
+  <circle cx="1130" cy="450" r="360" fill="none" stroke="#C6A87D" stroke-opacity=".5" stroke-width="1.5"/>
+  <g transform="translate(1030 480)">
+    <ellipse cx="0" cy="170" rx="95" ry="12" fill="#09090B" opacity=".18"/>
+    <rect x="-62" y="-190" width="124" height="355" rx="24" fill="#FFFFFF" stroke="#D9D2C3" stroke-width="3"/>
+    <rect x="-34" y="-236" width="68" height="50" rx="11" fill="#09090B"/>
+    <rect x="-62" y="-52" width="124" height="96" fill="#F8F7F4"/>
+    <text x="0" y="-4" text-anchor="middle" font-family="'Cormorant Garamond', Georgia, serif" font-size="26" font-style="italic" fill="#09090B">Lumina</text>
+    <text x="0" y="22" text-anchor="middle" font-family="'Space Mono', 'Courier New', monospace" font-size="10" fill="#71717A" letter-spacing="4">GLOW SERUM</text>
+  </g>
+  <g transform="translate(1250 560)">
+    <ellipse cx="0" cy="68" rx="85" ry="10" fill="#09090B" opacity=".18"/>
+    <rect x="-72" y="-66" width="144" height="128" rx="20" fill="#FFFFFF" stroke="#D9D2C3" stroke-width="3"/>
+    <rect x="-72" y="-98" width="144" height="42" rx="12" fill="#09090B"/>
+    <text x="0" y="6" text-anchor="middle" font-family="'Cormorant Garamond', Georgia, serif" font-size="22" font-style="italic" fill="#09090B">Lumina</text>
+  </g>
+  <text x="90" y="116" font-family="'Space Mono', 'Courier New', monospace" font-size="15" fill="#C6A87D" letter-spacing="4.5">LUMINA GLOW SERUM · 9.000 €</text>
+  <text x="90" y="400" font-family="'Cormorant Garamond', Georgia, 'Times New Roman', serif" font-size="118" fill="#F4EFE6" letter-spacing="-3">Glow onest,</text>
+  <text x="90" y="540" font-family="'Cormorant Garamond', Georgia, 'Times New Roman', serif" font-size="118" font-style="italic" fill="#C6A87D" letter-spacing="-3">fără filtre.</text>
+  <path d="M90 800H1510" stroke="#F4EFE6" stroke-opacity=".14"/>
+  <text x="90" y="845" font-family="'Space Mono', 'Courier New', monospace" font-size="13" fill="#9BA3B4" letter-spacing="3">BRAND FICTIV · DEMO HACKSTAGE AI 2026</text>
+</svg>
