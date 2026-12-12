@@ -32,7 +32,7 @@ function CreatorCard({ data }: NodeProps<CreatorNode>) {
     <div
       className={cn(
         "relative flex w-[212px] items-center gap-2.5 rounded-[20px] border bg-[#0B0C10] px-3 py-2 transition-all duration-300",
-        data.active ? "border-brand" : "border-white/[0.08] opacity-45",
+        data.active ? "border-brand" : "border-white/[0.08] opacity-70",
       )}
     >
       {data.active && (
