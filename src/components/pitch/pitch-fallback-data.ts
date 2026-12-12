@@ -6,6 +6,7 @@ import {
   type CreatorProfile,
   type OverlapGraphData,
 } from "@/types/schema";
+import { AGENCY_COOKIE } from "@/lib/routes";
 import {
   MOCK_AGENCIES,
   MOCK_CAMPAIGNS,
@@ -528,6 +529,16 @@ export function resolveCampaignClient(slugOrId?: string | null): CampaignDetail 
       lower.includes(c.brandName.toLowerCase().split(" ")[0] ?? ""),
   );
   return fuzzy ?? pool[0];
+}
+
+export function readAgencyCookieClient(): string | null {
+  if (typeof document === "undefined") return null;
+  const prefix = `${AGENCY_COOKIE}=`;
+  const entry = document.cookie
+    .split(";")
+    .map((p) => p.trim())
+    .find((p) => p.startsWith(prefix));
+  return entry ? decodeURIComponent(entry.slice(prefix.length)) : null;
 }
 
 export function resolveAgencyClient(agencyIdOrSlug?: string | null): AgencyTenant {

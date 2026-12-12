@@ -1,0 +1,70 @@
+import { ExternalLink } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { BrandRiskReport } from "@/types/schema";
+import { RISK_LABEL, RISK_TONE, card, display, eyebrow } from "./labels";
+
+const host = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+};
+
+/** A2 · Exa Brand Risk Score (0 = safe, 100 = very risky). */
+export function RiskCard({ risk }: { risk: BrandRiskReport | null }) {
+  if (!risk) {
+    return (
+      <section className={cn(card, "p-4")}>
+        <p className={eyebrow}>Brand Risk · Exa</p>
+        <p className="mt-2 text-sm text-[#71717A]">Verificarea reputației rulează…</p>
+      </section>
+    );
+  }
+  const tone = RISK_TONE[risk.riskLevel];
+  return (
+    <section className={cn(card, "flex flex-col gap-4 p-4")}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <p className={eyebrow}>Brand Risk · Exa</p>
+          <p className="flex items-baseline gap-1">
+            <span className={cn(display, "text-4xl font-semibold tabular-nums", tone.text)}>{risk.score}</span>
+            <span className="font-mono text-sm text-[#71717A]">/100</span>
+          </p>
+        </div>
+        <span className={cn("rounded-full border px-2.5 py-0.5 text-xs font-medium", tone.pill)}>{RISK_LABEL[risk.riskLevel]}</span>
+      </div>
+
+      <p className="line-clamp-3 text-sm leading-relaxed text-[#52525B]">{risk.summary}</p>
+
+      {risk.redFlags.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {risk.redFlags.slice(0, 3).map((flag) => (
+            <li key={flag} className="flex gap-2 text-[13px] leading-snug">
+              <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[#DC2626]" />
+              <span className="line-clamp-2">{flag}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {risk.sources.length > 0 && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-[#E4E4E7] pt-3">
+          {risk.sources.slice(0, 3).map((s) => (
+            <a
+              key={s.url}
+              href={s.url}
+              target="_blank"
+              rel="noreferrer"
+              title={s.title}
+              className="inline-flex items-center gap-1 font-mono text-[11px] text-[#71717A] hover:text-brand"
+            >
+              {host(s.url)}
+              <ExternalLink className="size-3" />
+            </a>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

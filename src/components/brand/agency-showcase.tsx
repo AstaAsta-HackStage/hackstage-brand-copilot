@@ -8,6 +8,7 @@ import { QUERY_KEYS, ROUTES } from "@/lib/routes";
 import {
   getAllFallbackCampaigns,
   getPublicCreators,
+  readAgencyCookieClient,
   resolveAgencyClient,
   simulateBudgetMix,
 } from "@/components/pitch/pitch-fallback-data";
@@ -22,9 +23,15 @@ const NICHE_LABELS: Record<Niche, string> = {
   beauty_lifestyle: "Beauty & Lifestyle",
 };
 
-export function AgencyShowcase() {
+export function AgencyShowcase({
+  initialAgencySlug,
+}: {
+  initialAgencySlug?: string;
+} = {}) {
   const params = useSearchParams();
-  const agency = resolveAgencyClient(params.get(QUERY_KEYS.agency));
+  const agency = resolveAgencyClient(
+    params.get(QUERY_KEYS.agency) ?? initialAgencySlug ?? readAgencyCookieClient(),
+  );
   const accentColor = agency.primaryColor || "#2563EB";
   const publicRoster = getPublicCreators(agency.id);
 

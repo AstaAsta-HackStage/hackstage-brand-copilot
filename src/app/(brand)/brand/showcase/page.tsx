@@ -1,6 +1,13 @@
 import { Suspense } from "react";
+import { cookies } from "next/headers";
+import { AGENCY_COOKIE } from "@/lib/routes";
 import { AgencyShowcase } from "@/components/brand/agency-showcase";
 import { PitchFontScope } from "@/components/pitch/pitch-fonts";
+
+async function ShowcaseRouteLoader() {
+  const cookieAgency = (await cookies()).get(AGENCY_COOKIE)?.value;
+  return <AgencyShowcase initialAgencySlug={cookieAgency} />;
+}
 
 export default function ShowcasePage() {
   return (
@@ -12,7 +19,7 @@ export default function ShowcasePage() {
           </div>
         }
       >
-        <AgencyShowcase />
+        <ShowcaseRouteLoader />
       </Suspense>
     </PitchFontScope>
   );
