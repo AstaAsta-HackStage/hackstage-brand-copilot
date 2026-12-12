@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 96" role="img" aria-label="Nova Records (logo fictiv, variantă pentru fundal închis)">
+  <circle cx="52" cy="48" r="27" fill="none" stroke="#FFFFFF" stroke-width="4"/>
+  <circle cx="52" cy="48" r="16" fill="none" stroke="#FFFFFF" stroke-width="1.5" opacity=".35"/>
+  <circle cx="52" cy="48" r="7" fill="#F43F5E"/>
+  <path d="M52 17 L58 48 L52 79 L46 48 Z" fill="#F43F5E"/>
+  <text x="98" y="50" font-family="Manrope, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="31" font-weight="700" fill="#FFFFFF" letter-spacing="-0.9">Nova</text>
+  <text x="99" y="75" font-family="'IBM Plex Mono', 'Courier New', monospace" font-size="14" font-weight="500" fill="#FFFFFF" fill-opacity=".62" letter-spacing="3.8">RECORDS</text>
+</svg>
