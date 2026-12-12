@@ -26,7 +26,8 @@ import {
 import {
   GeneratedCreatorConceptsSchema,
   MatchRouteInputSchema,
-  allowLiveAiCall,
+  acquireLiveAiSlot,
+  checkLiveAiLimit,
   isP3DemoSafe,
   isValidUuid,
   logP3,
@@ -34,6 +35,7 @@ import {
   withTimeout,
 } from "@/lib/ai/schemas";
 import { buildConceptVoiceoverText } from "@/lib/ai/speech";
+import { getSessionUser, requireAgencyAccess } from "@/lib/auth";
 import { MOCK_CREATORS, MOCK_OVERLAPS } from "@/lib/mock-data";
 import {
   CREATOR_SELECT,
@@ -416,11 +418,9 @@ async function persistMatchData(params: {
         const existingAudio =
           (c.audioUrl && c.audioUrl.trim().length > 0 ? c.audioUrl : undefined) ??
           prevMedia?.audioUrl;
-        const rawImage = (c as { imageUrl?: unknown }).imageUrl;
         const existingImage =
-          (typeof rawImage === "string" && rawImage.trim().length > 0
-            ? rawImage
-            : undefined) ?? prevMedia?.imageUrl;
+          (c.imageUrl && c.imageUrl.trim().length > 0 ? c.imageUrl : undefined) ??
+          prevMedia?.imageUrl;
         return {
           ...c,
           ...(existingAudio ? { audioUrl: existingAudio } : {}),
@@ -483,6 +483,14 @@ async function runWithConcurrency<T>(
 
 export async function POST(req: Request) {
   const startedAt = Date.now();
+  const sessionUser = await getSessionUser();
+  if (!sessionUser) {
+    return NextResponse.json(
+      { error: "Intră în cont ca să faci asta." },
+      { status: 401 },
+    );
+  }
+
   let rawBody: unknown;
   try {
     rawBody = await req.json();
@@ -500,9 +508,36 @@ export async function POST(req: Request) {
 
   const input = parsed.data;
   const effectiveBudgetEur = input.budgetEur > 0 ? input.budgetEur : 10_000;
-  const agencyId = resolveAgencyId(
-    input.agencyId ?? readCookieFromRequest(req, "hs_agency"),
-  );
+  const agencyId = input.agencyId
+    ? resolveAgencyId(input.agencyId)
+    : (sessionUser.agencyId ??
+      resolveAgencyId(readCookieFromRequest(req, "hs_agency")));
+  const denied = await requireAgencyAccess(agencyId);
+  if (denied) return denied;
+
+  if (isValidUuid(input.campaignId)) {
+    const db = getSupabaseReadClient();
+    if (db) {
+      const { data: campRow, error: campError } = await db
+        .from("campaigns")
+        .select("agency_id")
+        .eq("id", input.campaignId)
+        .maybeSingle();
+      if (campError || !campRow) {
+        return NextResponse.json(
+          { error: "Campania nu există." },
+          { status: 404 },
+        );
+      }
+      if (campRow.agency_id !== agencyId) {
+        return NextResponse.json(
+          { error: "Contul tău nu are acces aici." },
+          { status: 403 },
+        );
+      }
+    }
+  }
+
   const demoSafe = isP3DemoSafe(req);
 
   const pool = await loadAgencyPool(agencyId);
@@ -537,27 +572,42 @@ export async function POST(req: Request) {
         concepts = cachedConcepts;
         source = "cache";
         usedModel = "lru";
-      } else if (!getGeminiClient() || !allowLiveAiCall(req, "match", 25)) {
+      } else if (
+        !getGeminiClient() ||
+        !checkLiveAiLimit(req, "match", sessionUser.id)
+      ) {
         concepts = getFallbackConcepts(optimizedCreators, input.brief);
         source = "cache";
         usedModel = "fallback";
       } else {
-        try {
-          const aiResult = await generateConceptsWithGemini(optimizedCreators, input.brief);
-          if (aiResult && aiResult.concepts.length > 0) {
-            concepts = aiResult.concepts;
-            usedModel = aiResult.model;
-            conceptsLruCache.set(cacheKey, concepts);
-            source = pool.fromDb ? "live" : "mock";
-          } else {
-            concepts = getFallbackConcepts(optimizedCreators, input.brief);
-            source = "cache";
-            usedModel = "fallback";
-          }
-        } catch {
+        const releaseSlot = acquireLiveAiSlot("match");
+        if (!releaseSlot) {
           concepts = getFallbackConcepts(optimizedCreators, input.brief);
           source = "cache";
           usedModel = "fallback";
+        } else {
+          try {
+            const aiResult = await generateConceptsWithGemini(
+              optimizedCreators,
+              input.brief,
+            );
+            if (aiResult && aiResult.concepts.length > 0) {
+              concepts = aiResult.concepts;
+              usedModel = aiResult.model;
+              conceptsLruCache.set(cacheKey, concepts);
+              source = pool.fromDb ? "live" : "mock";
+            } else {
+              concepts = getFallbackConcepts(optimizedCreators, input.brief);
+              source = "cache";
+              usedModel = "fallback";
+            }
+          } catch {
+            concepts = getFallbackConcepts(optimizedCreators, input.brief);
+            source = "cache";
+            usedModel = "fallback";
+          } finally {
+            releaseSlot();
+          }
         }
       }
     }
@@ -598,10 +648,9 @@ export async function POST(req: Request) {
       );
 
     if (primaryConcepts.length > 0) {
-      const canPrewarmVoice =
-        Boolean(getElevenLabsClient()) && allowLiveAiCall(req, "voiceover", 40);
-      const canPrewarmImage =
-        Boolean(getGeminiClient()) && allowLiveAiCall(req, "concept-image", 20);
+      const canPrewarmVoice = Boolean(getElevenLabsClient());
+      const canPrewarmImage = Boolean(getGeminiClient());
+      const limitReq = new Request(req.url, { headers: new Headers(req.headers) });
 
       if (canPrewarmVoice || canPrewarmImage) {
         try {
@@ -609,43 +658,67 @@ export async function POST(req: Request) {
             const voiceTasks = canPrewarmVoice
               ? primaryConcepts.map(
                   ({ creator, concept }) =>
-                    () =>
-                      synthesizeAndCacheVoiceover({
-                        conceptId: concept.id,
-                        text: buildConceptVoiceoverText(concept),
-                        campaignId,
-                        creatorId: creator.id,
-                        creatorName: creator.fullName,
-                        niche: creator.niche,
-                        industry: input.brief.industry,
-                        allowLive: true,
-                      }),
+                    async () => {
+                      const releaseVoice = acquireLiveAiSlot("voiceover");
+                      if (!releaseVoice) return null;
+                      try {
+                        const allowLive = checkLiveAiLimit(
+                          limitReq,
+                          "voiceover",
+                          sessionUser.id,
+                        );
+                        return await synthesizeAndCacheVoiceover({
+                          conceptId: concept.id,
+                          text: buildConceptVoiceoverText(concept),
+                          campaignId,
+                          creatorId: creator.id,
+                          creatorName: creator.fullName,
+                          niche: creator.niche,
+                          industry: input.brief.industry,
+                          allowLive,
+                        });
+                      } finally {
+                        releaseVoice();
+                      }
+                    },
                 )
               : [];
 
             const imageTasks = canPrewarmImage
               ? primaryConcepts.map(
                   ({ creator, concept }) =>
-                    () =>
-                      generateAndCacheConceptImage({
-                        campaignId,
-                        creatorId: creator.id,
-                        conceptId: concept.id,
-                        brief: input.brief,
-                        concept: {
-                          title: concept.title,
-                          hook0to3s: concept.hook0to3s,
-                          scriptBeats: concept.scriptBeats,
-                        },
-                        creator: {
-                          id: creator.id,
-                          fullName: creator.fullName,
-                          handle: creator.handle,
-                          niche: creator.niche,
-                          tone: creator.tone,
-                        },
-                        allowLive: true,
-                      }),
+                    async () => {
+                      const releaseImage = acquireLiveAiSlot("concept-image");
+                      if (!releaseImage) return null;
+                      try {
+                        const allowLive = checkLiveAiLimit(
+                          limitReq,
+                          "concept-image",
+                          sessionUser.id,
+                        );
+                        return await generateAndCacheConceptImage({
+                          campaignId,
+                          creatorId: creator.id,
+                          conceptId: concept.id,
+                          brief: input.brief,
+                          concept: {
+                            title: concept.title,
+                            hook0to3s: concept.hook0to3s,
+                            scriptBeats: concept.scriptBeats,
+                          },
+                          creator: {
+                            id: creator.id,
+                            fullName: creator.fullName,
+                            handle: creator.handle,
+                            niche: creator.niche,
+                            tone: creator.tone,
+                          },
+                          allowLive,
+                        });
+                      } finally {
+                        releaseImage();
+                      }
+                    },
                 )
               : [];
 

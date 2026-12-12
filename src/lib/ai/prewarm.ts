@@ -48,19 +48,6 @@ async function runWithConcurrency<T>(
   return results;
 }
 
-function selectFirstConceptPerCreator(
-  concepts: readonly TikTokConcept[],
-): TikTokConcept[] {
-  const seenCreators = new Set<string>();
-  const primary: TikTokConcept[] = [];
-  for (const c of concepts) {
-    if (seenCreators.has(c.creatorId)) continue;
-    seenCreators.add(c.creatorId);
-    primary.push(c);
-  }
-  return primary;
-}
-
 async function main() {
   const elevenLabs = getElevenLabsClient();
   const gemini = getGeminiClient();
@@ -183,17 +170,17 @@ async function main() {
     {
       campaignId: MOCK_CAMPAIGN_IDS.voltz,
       brief: MOCK_BRIEF_VOLTZ,
-      concepts: selectFirstConceptPerCreator(MOCK_CONCEPTS_VOLTZ),
+      concepts: MOCK_CONCEPTS_VOLTZ,
     },
     {
       campaignId: MOCK_CAMPAIGN_IDS.lumina,
       brief: MOCK_BRIEF_LUMINA,
-      concepts: selectFirstConceptPerCreator(MOCK_CONCEPTS_LUMINA),
+      concepts: MOCK_CONCEPTS_LUMINA,
     },
     {
       campaignId: MOCK_CAMPAIGN_IDS.trotix,
       brief: MOCK_BRIEF_TROTIX,
-      concepts: selectFirstConceptPerCreator(MOCK_CONCEPTS_TROTIX),
+      concepts: MOCK_CONCEPTS_TROTIX,
     },
   ];
 

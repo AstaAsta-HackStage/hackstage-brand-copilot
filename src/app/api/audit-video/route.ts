@@ -16,11 +16,18 @@ import {
 import { getFallbackAudit, getFallbackBrief } from "@/lib/ai/fallback";
 import {
   AuditVideoRouteInputSchema,
-  allowLiveAiCall,
+  acquireLiveAiSlot,
+  checkLiveAiLimit,
   isP3DemoSafe,
   isValidUuid,
   logP3,
 } from "@/lib/ai/schemas";
+import {
+  denyUnless,
+  getSessionUser,
+  requireAgencyAccess,
+  requireCreatorOrAgency,
+} from "@/lib/auth";
 import {
   BriefExtractedSchema,
   MAX_VIDEO_BYTES,
@@ -108,6 +115,14 @@ async function persistAuditResult(
 
 export async function POST(req: Request) {
   const startedAt = Date.now();
+  const sessionUser = await getSessionUser();
+  if (!sessionUser) {
+    return NextResponse.json(
+      { error: "Intră în cont ca să faci asta." },
+      { status: 401 },
+    );
+  }
+
   const contentType = (req.headers.get("content-type") ?? "").toLowerCase();
 
   let deliverableId: string | undefined;
@@ -218,56 +233,186 @@ export async function POST(req: Request) {
     }
   }
 
+  if (isValidUuid(deliverableId)) {
+    const db = getSupabaseReadClient();
+    if (!db) {
+      return NextResponse.json(
+        { error: "Baza de date nu este configurată." },
+        { status: 503 },
+      );
+    }
+    const { data: delivRow, error: delivError } = await db
+      .from("deliverables")
+      .select("creator_id, campaign_id")
+      .eq("id", deliverableId)
+      .maybeSingle();
+    if (delivError || !delivRow) {
+      return NextResponse.json(
+        { error: "Clipul nu există." },
+        { status: 404 },
+      );
+    }
+    if (isValidUuid(campaignId) && campaignId !== delivRow.campaign_id) {
+      return NextResponse.json(
+        { error: "Contul tău nu are acces aici." },
+        { status: 403 },
+      );
+    }
+    const { data: campRow, error: campError } = await db
+      .from("campaigns")
+      .select("agency_id")
+      .eq("id", delivRow.campaign_id)
+      .maybeSingle();
+    if (campError || !campRow) {
+      return NextResponse.json(
+        { error: "Campania nu există." },
+        { status: 404 },
+      );
+    }
+    const denied = await requireCreatorOrAgency(
+      delivRow.creator_id,
+      campRow.agency_id,
+    );
+    if (denied) return denied;
+  } else if (isValidUuid(campaignId)) {
+    const db = getSupabaseReadClient();
+    if (!db) {
+      return NextResponse.json(
+        { error: "Baza de date nu este configurată." },
+        { status: 503 },
+      );
+    }
+    const { data: campRow, error: campError } = await db
+      .from("campaigns")
+      .select("agency_id")
+      .eq("id", campaignId)
+      .maybeSingle();
+    if (campError || !campRow) {
+      return NextResponse.json(
+        { error: "Campania nu există." },
+        { status: 404 },
+      );
+    }
+    if (sessionUser.role === "creator") {
+      if (!sessionUser.creatorId) {
+        return NextResponse.json(
+          { error: "Contul tău nu are acces aici." },
+          { status: 403 },
+        );
+      }
+      const { data: ccRow, error: ccError } = await db
+        .from("campaign_creators")
+        .select("id")
+        .eq("campaign_id", campaignId)
+        .eq("creator_id", sessionUser.creatorId)
+        .maybeSingle();
+      if (ccError || !ccRow) {
+        return NextResponse.json(
+          { error: "Contul tău nu are acces aici." },
+          { status: 403 },
+        );
+      }
+      const denied = await requireCreatorOrAgency(
+        sessionUser.creatorId,
+        campRow.agency_id,
+      );
+      if (denied) return denied;
+    } else {
+      const denied = await requireAgencyAccess(campRow.agency_id);
+      if (denied) return denied;
+    }
+  } else {
+    const validatedSource = validateAllowedVideoUrl(videoUrl);
+    if (validatedSource?.kind === "storage") {
+      const db = getSupabaseReadClient();
+      if (db) {
+        const { data: matchedDeliv } = await db
+          .from("deliverables")
+          .select("creator_id, campaign_id")
+          .eq("video_url", validatedSource.normalizedUrl)
+          .maybeSingle();
+        if (matchedDeliv) {
+          const { data: campRow } = await db
+            .from("campaigns")
+            .select("agency_id")
+            .eq("id", matchedDeliv.campaign_id)
+            .maybeSingle();
+          if (campRow) {
+            const denied = await requireCreatorOrAgency(
+              matchedDeliv.creator_id,
+              campRow.agency_id,
+            );
+            if (denied) return denied;
+          }
+        }
+      }
+    }
+    const denied = await denyUnless(() => true);
+    if (denied) return denied;
+  }
+
   const demoSafe = isP3DemoSafe(req);
   const videoHint = `${videoUrl} ${deliverableId ?? ""}`;
   let audit: VideoAuditReport;
   let source: ResponseMeta["source"];
   let usedModel = "fallback";
 
-  if (demoSafe || !getGeminiClient() || !allowLiveAiCall(req, "audit-video", 25)) {
+  if (
+    demoSafe ||
+    !getGeminiClient() ||
+    !checkLiveAiLimit(req, "audit-video", sessionUser.id)
+  ) {
     audit = getFallbackAudit(videoHint);
     source = "cache";
   } else {
-    try {
-      const brief = await resolveBrief({
-        providedBrief,
-        campaignId,
-        deliverableId,
-        hint: videoHint,
-      });
-
-      const media = inlineFileBuffer
-        ? { buffer: inlineFileBuffer, mimeType: inlineFileMime }
-        : await loadVideoBuffer(videoUrl);
-
-      if (media) {
-        const aiResult = await runGeminiVideoAudit({
-          buffer: media.buffer,
-          mimeType: media.mimeType,
-          brief,
-          durationSec,
+    const releaseSlot = acquireLiveAiSlot("audit-video");
+    if (!releaseSlot) {
+      audit = getFallbackAudit(videoHint);
+      source = "cache";
+    } else {
+      try {
+        const brief = await resolveBrief({
+          providedBrief,
+          campaignId,
+          deliverableId,
+          hint: videoHint,
         });
-        if (aiResult) {
-          audit = aiResult.report;
-          usedModel = aiResult.model;
-          source = "live";
+
+        const media = inlineFileBuffer
+          ? { buffer: inlineFileBuffer, mimeType: inlineFileMime }
+          : await loadVideoBuffer(videoUrl);
+
+        if (media) {
+          const aiResult = await runGeminiVideoAudit({
+            buffer: media.buffer,
+            mimeType: media.mimeType,
+            brief,
+            durationSec,
+          });
+          if (aiResult) {
+            audit = aiResult.report;
+            usedModel = aiResult.model;
+            source = "live";
+          } else {
+            audit = getFallbackAudit(videoHint);
+            source = "cache";
+          }
         } else {
           audit = getFallbackAudit(videoHint);
           source = "cache";
         }
-      } else {
+      } catch (err) {
+        if (err instanceof InvalidVideoUrlError) {
+          return NextResponse.json({ error: err.message }, { status: 400 });
+        }
+        if (err instanceof PayloadTooLargeError) {
+          return NextResponse.json({ error: err.message }, { status: 413 });
+        }
         audit = getFallbackAudit(videoHint);
         source = "cache";
+      } finally {
+        releaseSlot();
       }
-    } catch (err) {
-      if (err instanceof InvalidVideoUrlError) {
-        return NextResponse.json({ error: err.message }, { status: 400 });
-      }
-      if (err instanceof PayloadTooLargeError) {
-        return NextResponse.json({ error: err.message }, { status: 413 });
-      }
-      audit = getFallbackAudit(videoHint);
-      source = "cache";
     }
   }
 
