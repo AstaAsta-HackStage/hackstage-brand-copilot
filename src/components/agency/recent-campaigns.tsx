@@ -25,7 +25,7 @@ export function RecentCampaigns({ campaigns, agencySlug }: { campaigns: Campaign
             <li key={c.id}>
               <Link
                 href={withAgency(`/agency/campaigns/${c.id}`, agencySlug)}
-                className="group flex min-h-[200px] flex-col justify-between gap-6 rounded-[28px] border border-white/[0.07] bg-white/95 p-7 transition-colors duration-300 hover:bg-white hover:text-black"
+                className="group flex min-h-[200px] flex-col justify-between gap-6 rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-7 transition-colors duration-300 hover:bg-white hover:text-black"
               >
                 <span className="flex items-center justify-between">
                   <span className={`${label} opacity-50 tabular-nums`}>({String(i + 1).padStart(2, "0")})</span>
