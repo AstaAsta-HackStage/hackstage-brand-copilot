@@ -1,10 +1,10 @@
 import type { CampaignStatus, Niche, RiskLevel } from "@/types/schema";
 
-/** Shared P4 workspace styling (DESIGN.md · Register 1). */
+/** Shared P4 workspace styling (DESIGN.md v2 · Studio Noir). */
 export const card =
-  "rounded-xl border border-[#E4E4E7] bg-white shadow-[0_2px_4px_rgba(43,38,32,0.06),0_14px_24px_-10px_rgba(43,38,32,0.14)]";
+  "rounded-[28px] border border-white/[0.07] bg-[#0B0C10]";
 export const display = "font-[family-name:var(--font-display)] tracking-[-0.02em]";
-export const eyebrow = "font-mono text-[11px] uppercase tracking-[0.08em] text-[#71717A]";
+export const eyebrow = "font-[family-name:var(--font-ls-mono)] text-[11px] uppercase tracking-[0.04em] text-white/50";
 
 export const STATUS_LABEL: Record<CampaignStatus, string> = {
   draft: "Ciornă",
@@ -15,11 +15,11 @@ export const STATUS_LABEL: Record<CampaignStatus, string> = {
 };
 
 export const STATUS_TONE: Record<CampaignStatus, string> = {
-  draft: "bg-[#F4F4F5] text-[#52525B]",
-  sent_to_brand: "bg-brand/10 text-brand",
-  approved_by_brand: "bg-[#F0FDF4] text-[#16A34A]",
-  sent_to_creators: "bg-brand/10 text-brand",
-  completed: "bg-[#F0FDF4] text-[#16A34A]",
+  draft: "bg-white/[0.08] text-white/70",
+  sent_to_brand: "bg-brand/25 text-white",
+  approved_by_brand: "bg-[#16A34A]/15 text-[#4ADE80]",
+  sent_to_creators: "bg-brand/25 text-white",
+  completed: "bg-[#16A34A]/15 text-[#4ADE80]",
 };
 
 export const NICHE_LABEL: Record<Niche, string> = {
@@ -34,16 +34,16 @@ export const NICHE_LABEL: Record<Niche, string> = {
 export const RISK_LABEL: Record<RiskLevel, string> = { low: "Risc scăzut", medium: "Risc mediu", high: "Risc ridicat" };
 
 export const RISK_TONE: Record<RiskLevel, { text: string; pill: string }> = {
-  low: { text: "text-[#16A34A]", pill: "border-[#BBF7D0] bg-[#F0FDF4] text-[#16A34A]" },
-  medium: { text: "text-[#D97706]", pill: "border-[#FDE68A] bg-[#FFFBEB] text-[#D97706]" },
-  high: { text: "text-[#DC2626]", pill: "border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]" },
+  low: { text: "text-[#4ADE80]", pill: "border-[#16A34A]/30 bg-[#16A34A]/15 text-[#4ADE80]" },
+  medium: { text: "text-[#FBBF24]", pill: "border-[#D97706]/30 bg-[#D97706]/15 text-[#FBBF24]" },
+  high: { text: "text-[#F87171]", pill: "border-[#DC2626]/30 bg-[#DC2626]/15 text-[#F87171]" },
 };
 
 /** Overlap edge color: green < 10%, amber < 25%, red ≥ 25%. */
 export function overlapColor(pct: number) {
-  if (pct >= 0.25) return "#DC2626";
-  if (pct >= 0.1) return "#D97706";
-  return "#16A34A";
+  if (pct >= 0.25) return "#F87171";
+  if (pct >= 0.1) return "#FBBF24";
+  return "#4ADE80";
 }
 
 export const initials = (handle: string) =>

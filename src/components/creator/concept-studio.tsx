@@ -13,7 +13,7 @@ import type { TikTokConcept, VoiceoverRequest, VoiceoverResponse } from "@/types
 const voiceText = (c: TikTokConcept) => [c.hook0to3s, ...c.scriptBeats.map((b) => b.voiceover)].join(" ").slice(0, 1200);
 
 function AiBadge({ label }: { label: string }) {
-  return <span className="rounded-full border border-[#E4E4E7] bg-white px-2 py-0.5 font-mono text-[11px] text-[#71717A]">{label}</span>;
+  return <span className="rounded-full border border-white/[0.08] bg-[#0B0C10] px-2 py-0.5 font-[family-name:var(--font-ls-mono)] text-[11px] text-white/55">{label}</span>;
 }
 
 function VoiceButton({ concept, campaignId }: { concept: TikTokConcept; campaignId: string }) {
@@ -98,12 +98,12 @@ function VoiceButton({ concept, campaignId }: { concept: TikTokConcept; campaign
       <button
         type="button"
         onClick={toggle}
-        className="flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-brand bg-brand/5 px-4 text-sm font-medium text-brand"
+        className="flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-brand bg-brand/5 px-4 text-sm font-medium text-[color-mix(in_oklab,var(--brand),white_45%)]"
       >
         {state === "loading" ? <Loader2 className="size-4 animate-spin" /> : state === "playing" ? <Pause className="size-4" /> : <Play className="size-4" />}
         {state === "playing" ? "Oprește" : "Ascultă voiceover-ul"}
       </button>
-      {note && <p className="text-[11px] text-[#71717A]">{note}</p>}
+      {note && <p className="text-[11px] text-white/55">{note}</p>}
     </div>
   );
 }
@@ -112,7 +112,7 @@ export function ConceptStudio({ concepts, campaignId }: { concepts: TikTokConcep
   const [open, setOpen] = useState<string | null>(concepts[0]?.id ?? null);
 
   if (concepts.length === 0) {
-    return <p className="py-6 text-center text-sm text-[#71717A]">Ideile pentru tine sunt în pregătire.</p>;
+    return <p className="py-6 text-center text-sm text-white/55">Ideile pentru tine sunt în pregătire.</p>;
   }
 
   return (
@@ -127,12 +127,12 @@ export function ConceptStudio({ concepts, campaignId }: { concepts: TikTokConcep
               onClick={() => setOpen(isOpen ? null : c.id)}
               className="flex min-h-[56px] w-full items-center gap-3 p-4 text-left"
             >
-              <span className="font-mono text-xs text-[#9BA3B4] tabular-nums">0{i + 1}</span>
+              <span className="font-[family-name:var(--font-ls-mono)] text-xs text-white/40 tabular-nums">0{i + 1}</span>
               <span className={cn(display, "flex-1 text-[15px] font-semibold")}>{c.title}</span>
-              <ChevronDown className={cn("size-4 shrink-0 text-[#71717A] transition-transform", isOpen && "rotate-180")} />
+              <ChevronDown className={cn("size-4 shrink-0 text-white/55 transition-transform", isOpen && "rotate-180")} />
             </button>
             {isOpen && (
-              <div className="flex flex-col gap-4 border-t border-[#F4F4F5] p-4">
+              <div className="flex flex-col gap-4 border-t border-white/[0.06] p-4">
                 <div className="flex flex-col gap-1">
                   <span className={eyebrow}>Hook · 0–3s</span>
                   <p className={cn(display, "text-lg leading-snug font-medium")}>„{c.hook0to3s}”</p>
@@ -140,10 +140,10 @@ export function ConceptStudio({ concepts, campaignId }: { concepts: TikTokConcep
                 <ol className="flex flex-col gap-3">
                   {c.scriptBeats.map((b) => (
                     <li key={b.sec} className="grid grid-cols-[48px_1fr] gap-3">
-                      <span className="font-mono text-xs text-brand tabular-nums">{b.sec}s</span>
+                      <span className="font-[family-name:var(--font-ls-mono)] text-xs text-[color-mix(in_oklab,var(--brand),white_45%)] tabular-nums">{b.sec}s</span>
                       <div className="flex flex-col gap-0.5">
                         <span className="text-sm leading-snug">{b.action}</span>
-                        <span className="text-[13px] leading-snug text-[#71717A] italic">„{b.voiceover}”</span>
+                        <span className="text-[13px] leading-snug text-white/55 italic">„{b.voiceover}”</span>
                       </div>
                     </li>
                   ))}

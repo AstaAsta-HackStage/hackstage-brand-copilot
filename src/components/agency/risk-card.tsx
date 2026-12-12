@@ -17,7 +17,7 @@ export function RiskCard({ risk }: { risk: BrandRiskReport | null }) {
     return (
       <section className={cn(card, "p-4")}>
         <p className={eyebrow}>Brand Risk · Exa</p>
-        <p className="mt-2 text-sm text-[#71717A]">Verificarea reputației rulează…</p>
+        <p className="mt-2 text-sm text-white/55">Verificarea reputației rulează…</p>
       </section>
     );
   }
@@ -29,13 +29,13 @@ export function RiskCard({ risk }: { risk: BrandRiskReport | null }) {
           <p className={eyebrow}>Brand Risk · Exa</p>
           <p className="flex items-baseline gap-1">
             <span className={cn(display, "text-4xl font-semibold tabular-nums", tone.text)}>{risk.score}</span>
-            <span className="font-mono text-sm text-[#71717A]">/100</span>
+            <span className="font-[family-name:var(--font-ls-mono)] text-sm text-white/55">/100</span>
           </p>
         </div>
         <span className={cn("rounded-full border px-2.5 py-0.5 text-xs font-medium", tone.pill)}>{RISK_LABEL[risk.riskLevel]}</span>
       </div>
 
-      <p className="line-clamp-3 text-sm leading-relaxed text-[#52525B]">{risk.summary}</p>
+      <p className="line-clamp-3 text-sm leading-relaxed text-white/70">{risk.summary}</p>
 
       {risk.redFlags.length > 0 && (
         <ul className="flex flex-col gap-2">
@@ -49,7 +49,7 @@ export function RiskCard({ risk }: { risk: BrandRiskReport | null }) {
       )}
 
       {risk.sources.length > 0 && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-[#E4E4E7] pt-3">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-white/[0.08] pt-3">
           {risk.sources.slice(0, 3).map((s) => (
             <a
               key={s.url}
@@ -57,7 +57,7 @@ export function RiskCard({ risk }: { risk: BrandRiskReport | null }) {
               target="_blank"
               rel="noreferrer"
               title={s.title}
-              className="inline-flex items-center gap-1 font-mono text-[11px] text-[#71717A] hover:text-brand"
+              className="inline-flex items-center gap-1 font-[family-name:var(--font-ls-mono)] text-[11px] text-white/55 hover:text-[color-mix(in_oklab,var(--brand),white_45%)]"
             >
               {host(s.url)}
               <ExternalLink className="size-3" />
