@@ -41,7 +41,7 @@ export async function loadCampaigns(agencyId: string): Promise<{ campaigns: Camp
     } catch (err) {
       // let Next's own control-flow errors through (e.g. "fetch() rejects when the prerender is complete")
       unstable_rethrow(err);
-      console.error("[p4/live-data] campaigns fell back to mock", err);
+      console.warn("[p4/live-data] campaigns fell back to mock:", err instanceof Error ? err.message : JSON.stringify(err));
     }
   }
   return { campaigns: [...getCampaignsByAgency(agencyId)].sort(byNewest), source: "mock" };
@@ -77,7 +77,7 @@ export async function loadCampaignDetail(id: string): Promise<{ campaign: Campai
       }
     } catch (err) {
       unstable_rethrow(err);
-      console.error("[p4/live-data] campaign detail fell back to mock", err);
+      console.warn("[p4/live-data] campaign detail fell back to mock:", err instanceof Error ? err.message : JSON.stringify(err));
     }
   }
   return { campaign: getCampaign(id) ?? null, source: "mock" };

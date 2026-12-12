@@ -4,7 +4,7 @@
  * the AI audit badges (ANPC #ad · competitors · brief score) and two clear actions.
  */
 import { Check, Loader2, Undo2, VideoOff } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getCreator } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import type { AuditSeverity, CampaignCreator, DeliverableItem, DeliverableStatus } from "@/types/schema";
@@ -58,6 +58,9 @@ function ClipRow({
   const [busy, setBusy] = useState<DeliverableStatus | null>(null);
   const audit = item.audit;
   const pending = TO_REVIEW.includes(item.status);
+  // The creator's phone runs the audit right after upload (~10–30 s). Spin only inside that window, so a clip
+  // that never got a report (e.g. seed data) reads "Fără raport AI încă" instead of looking stuck on stage.
+  const auditing = useAuditWindow(item.createdAt, pending && !audit);
   const issues = audit?.markers.filter((m) => m.severity !== "pass").sort((a, b) => a.timestampSec - b.timestampSec) ?? [];
 
   const decide = async (status: DeliverableStatus) => {
@@ -134,12 +137,12 @@ function ClipRow({
               <p className="text-[13px] text-[#4ADE80]">Nicio problemă găsită de AI.</p>
             )}
           </>
-        ) : pending ? (
+        ) : auditing ? (
           <p className="flex items-center gap-2 text-[13px] text-white/55">
             <Loader2 className="size-3.5 animate-spin text-[color-mix(in_oklab,var(--brand),white_45%)]" /> AI-ul verifică clipul (ANPC, concurenți, brief)…
           </p>
         ) : (
-          <p className="text-[13px] text-white/55">Fără raport AI pentru acest clip.</p>
+          <p className="text-[13px] text-white/55">{pending ? "Fără raport AI încă." : "Fără raport AI pentru acest clip."}</p>
         )}
 
         {item.brandFeedback && <p className="text-[13px] text-white/70 italic">„{item.brandFeedback}”</p>}
@@ -229,4 +232,24 @@ export function QaGate({
       {section("Istoric", history, "Încă nu ai decis pe niciun clip.")}
     </div>
   );
+}
+
+const AUDIT_WINDOW_MS = 3 * 60_000;
+
+/** true while a clip without a report is younger than AUDIT_WINDOW_MS; flips to false when the window closes. */
+function useAuditWindow(createdAt: string | undefined, waiting: boolean) {
+  const until = createdAt ? Date.parse(createdAt) + AUDIT_WINDOW_MS : 0;
+  const [open, setOpen] = useState(() => waiting && Date.now() < until);
+  useEffect(() => {
+    if (!waiting) return;
+    const left = until - Date.now();
+    const id = requestAnimationFrame(() => setOpen(left > 0));
+    if (left <= 0) return () => cancelAnimationFrame(id);
+    const t = setTimeout(() => setOpen(false), left);
+    return () => {
+      cancelAnimationFrame(id);
+      clearTimeout(t);
+    };
+  }, [until, waiting]);
+  return waiting && open;
 }

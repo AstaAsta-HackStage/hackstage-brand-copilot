@@ -63,6 +63,7 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null); // shown on the busy panel before a fallback redirect
   const [slow, setSlow] = useState(false); // live PDF/URL extraction takes 20–35 s, demo presets a few ms
 
   useEffect(() => {
@@ -77,6 +78,7 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
 
   async function run(input: { file?: File; url?: string; demoKey?: DemoKey }, fallbackId?: string) {
     setError(null);
+    setNotice(null);
     setStep(0);
     setSlow(!input.demoKey);
     setBusy(true);
@@ -94,6 +96,13 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
         dropCache("brief", key);
       }
       const data = await postBrief(agency.id, input);
+      // P2 answers 200 + the demo brief when live analysis fails (AI down, per-IP limit): say so, open the
+      // demo campaign under its owner, and do not remember it as this PDF / URL's result.
+      if (!input.demoKey && data.meta?.source !== "live" && data.campaignId) {
+        setNotice("Analiza live n-a mers, am deschis brief-ul demo.");
+        await Promise.all([minDelay, new Promise((r) => setTimeout(r, 1800))]);
+        return goDemo(data.campaignId);
+      }
       // Remember only real analyses: when P2 falls back to a cached demo answer (Gemini / Exa down) the next
       // try with the same PDF / URL must call the live route again, not reopen the demo campaign.
       if (key && data.campaignId && data.meta?.source === "live") writeCache("brief", key, data.campaignId);
@@ -131,6 +140,7 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
     return (
       <section className="flex flex-col gap-6 rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-8 text-white md:p-12" aria-live="polite">
         <p className={`${label} text-white/50`}>analiză în curs{slow ? " · ~30 s" : ""}</p>
+        {notice && <p className="rounded-full border border-[#D97706]/30 bg-[#D97706]/15 px-4 py-2 text-sm text-[#FBBF24] self-start">{notice}</p>}
         <ul className="flex flex-col gap-1">
           {STEPS.map((l, i) => (
             <li
