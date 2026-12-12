@@ -66,6 +66,8 @@ export function CreatorHero({
   brandName,
   feeEur,
   ready,
+  naiveOverlap = 42,
+  optimisedOverlap = 8,
 }: {
   firstName: string;
   handle: string;
@@ -73,6 +75,9 @@ export function CreatorHero({
   brandName: string;
   feeEur: number;
   ready: boolean;
+  /** campaign mix overlap in %, from matchSummary (defaults: the VOLTZ demo) */
+  naiveOverlap?: number;
+  optimisedOverlap?: number;
 }) {
   const [shown, setShown] = useState(false);
   useEffect(() => {
@@ -113,7 +118,7 @@ export function CreatorHero({
         </div>
       </div>
       <div className="hidden justify-center lg:flex">
-        <HeroSpheres naiveOverlap={42} optimisedOverlap={8} captions={CREATOR_CAPTIONS} minWidth={1024} fallback={<CssOrbs />} />
+        <HeroSpheres naiveOverlap={naiveOverlap} optimisedOverlap={optimisedOverlap} captions={CREATOR_CAPTIONS} minWidth={1024} fallback={<CssOrbs />} />
       </div>
     </section>
   );
