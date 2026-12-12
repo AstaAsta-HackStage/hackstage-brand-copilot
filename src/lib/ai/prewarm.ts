@@ -4,14 +4,15 @@ loadEnv({ path: ".env.local", quiet: true });
 
 import {
   PRESET_VOICES,
+  VOICEOVER_EDITORIAL_SETTINGS,
   VOICEOVER_FALLBACK_MODEL_ID,
   VOICEOVER_LANGUAGE_CODE,
   VOICEOVER_MODEL_ID,
   VOICEOVER_OUTPUT_FORMAT,
-  VOICEOVER_VOICE_SETTINGS,
   buildVoiceoverStoragePath,
   checkVoiceoverCache,
   resolveVoiceForCreator,
+  resolveVoiceSettingsForConcept,
   streamToBuffer,
   syncConceptAudioUrl,
   truncateVoiceoverText,
@@ -124,6 +125,7 @@ async function main() {
         : [voiceId, PRESET_VOICES.energetic];
 
     let done = false;
+    const voiceSettings = resolveVoiceSettingsForConcept(conceptId);
     const modelCandidates = [VOICEOVER_MODEL_ID, VOICEOVER_FALLBACK_MODEL_ID];
     outer: for (const activeModelId of modelCandidates) {
       for (const activeVoiceId of candidates) {
@@ -134,7 +136,10 @@ async function main() {
               modelId: activeModelId,
               languageCode: VOICEOVER_LANGUAGE_CODE,
               outputFormat: VOICEOVER_OUTPUT_FORMAT,
-              voiceSettings: VOICEOVER_VOICE_SETTINGS,
+              voiceSettings:
+                activeModelId === VOICEOVER_MODEL_ID
+                  ? voiceSettings
+                  : VOICEOVER_EDITORIAL_SETTINGS,
             }),
             14_000,
             `prewarm-${conceptId}-${activeModelId}`,
