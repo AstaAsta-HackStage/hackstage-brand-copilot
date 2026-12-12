@@ -19,8 +19,9 @@ import { createCampaign, UnknownAgencyError } from "../campaigns/create-campaign
 
 type DemoKey = NonNullable<BriefRequest["demoKey"]>;
 
-/** Same limit as the `briefs` bucket. */
-const MAX_BRIEF_BYTES = 20 * 1024 * 1024;
+// Vercel refuses request bodies over 4.5 MB before this route runs, so the agency UI has to check the size
+// first; this limit gives the files that do arrive a clear message.
+const MAX_BRIEF_BYTES = 4 * 1024 * 1024;
 
 /** Seeded campaigns behind each demo preset, so the agency UI can open the campaign right away. */
 const DEMO_CAMPAIGN_IDS: Record<DemoKey, string> = {
@@ -85,6 +86,10 @@ export async function POST(request: NextRequest) {
 
   if (!file && !req.url && !req.demoKey) {
     return badRequest("Send a PDF brief, a brand URL or a demoKey");
+  }
+  // The schema accepts any URL, javascript: and file: included; this one is fetched and saved as the brand's site.
+  if (req.url && !["http:", "https:"].includes(URL.parse(req.url)?.protocol ?? "")) {
+    return badRequest("The link must start with http:// or https://");
   }
 
   const demoSafe = isDemoSafe(request);
