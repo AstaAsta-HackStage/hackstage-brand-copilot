@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { requireAgencyAccess } from "@/lib/auth";
 import { AGENCY_COOKIE } from "@/lib/routes";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { toCampaign, type CampaignRow } from "@/lib/supabase/mappers";
@@ -63,6 +64,8 @@ export async function POST(request: NextRequest) {
     );
   }
   const req = parsed.data;
+  const denied = await requireAgencyAccess(req.agencyId);
+  if (denied) return denied;
 
   try {
     const campaign = await createCampaign(req);

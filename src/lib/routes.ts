@@ -1,5 +1,5 @@
 /**
- * Route map (owner: P1 shell). The Role Switcher links here.
+ * Route map (owner: P2 since Dec 13, ex-P1). The Role Switcher links here.
  * P4 creates:  src/app/(agency)/agency/page.tsx   src/app/(creator)/creator/page.tsx
  * P5 creates:  src/app/(brand)/brand/page.tsx      src/app/pitch/[slug]/page.tsx
  * Shared query params (read with nuqs): ?agency=<slug>&campaign=<uuid>
@@ -11,8 +11,28 @@ export const ROUTES = {
   agency: "/agency",
   creator: "/creator",
   brand: "/brand",
+  admin: "/admin",
+  login: "/login",
   pitch: (slug: string) => `/pitch/${slug}`,
 } as const;
+
+/** Signed-in account roles (Supabase `app_metadata.role`). Client-safe: the login page and the topbar use them. */
+export const ACCOUNT_ROLES = ["creator", "agency_admin", "super_admin"] as const;
+export type AccountRole = (typeof ACCOUNT_ROLES)[number];
+
+/** Where each role lands after login, and where the proxy sends an account that opened another role's page. */
+export const ROLE_HOME: Record<AccountRole, string> = {
+  creator: "/creator",
+  agency_admin: "/agency",
+  super_admin: "/admin",
+};
+
+/** Pages that need an account, and the roles allowed on each (the agency can preview the creator page). */
+export const PROTECTED_PAGES: { prefix: string; roles: AccountRole[] }[] = [
+  { prefix: "/agency", roles: ["agency_admin", "super_admin"] },
+  { prefix: "/creator", roles: ["creator", "agency_admin", "super_admin"] },
+  { prefix: "/admin", roles: ["super_admin"] },
+];
 
 export const ROLE_ROUTES: Record<Role, string> = {
   agency: ROUTES.agency,
