@@ -127,5 +127,44 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* DESIGN.md §2/§4 (P6): faint 5-column architectural grid on the workspace canvas.
+       Fixed to the viewport; dark pitch sections paint over it. */
+    background-image: linear-gradient(to right, rgb(0 0 0 / 0.04) 1px, transparent 1px);
+    background-size: 20% 100%;
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  /* The workspace layouts (P4) paint their own #F8F7F4 canvas over <body>; carry the grid onto it.
+     Only adds background-image — their background-color is untouched. */
+  :where(.bg-\[\#F8F7F4\]) {
+    background-image: linear-gradient(to right, rgb(0 0 0 / 0.04) 1px, transparent 1px);
+    background-size: 20% 100%;
+    background-attachment: fixed;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  /* DESIGN.md §3: numbers never jitter (sliders, KPIs, timestamps). */
+  .font-mono,
+  code,
+  kbd,
+  time {
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--brand) 22%, transparent);
+    color: var(--foreground);
+  }
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
   }
 }
