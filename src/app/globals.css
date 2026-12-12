@@ -2,44 +2,79 @@
 @import "tw-animate-css";
 
 /* ------------------------------------------------------------------
-   Shell theme (owner: P1). Neutral shadcn base.
-   P6 replaces the token VALUES from DESIGN.md / tweakcn — keep the names.
+   Shell theme (owner: P1) · DESIGN.md v2 "Studio Noir" (dark only).
+   Values from docs/theme-tokens.css (P6). Token NAMES are unchanged, so
+   bg-background / text-foreground / bg-card / text-muted-foreground… keep
+   working; they now resolve to the black stage.
    --brand is set at runtime from the active agency's primaryColor
    (white-label). Use `bg-brand`, `text-brand`, `ring-brand`.
+   --radius stays 10px on purpose: v2 cards use rounded-[28px] explicitly,
+   and a global 28px would turn every rounded-md/lg control into a pill.
 ------------------------------------------------------------------- */
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  color-scheme: dark;
   --radius: 0.625rem;
   --brand: #2563eb; /* Wave default; the topbar overrides per agency */
   --brand-foreground: #ffffff;
   --topbar-h: 56px;
 
-  /* Fonts (DESIGN.md §3). Legacy --font-geist-* names kept as aliases so nothing breaks. */
-  --font-geist-sans: var(--font-inter);
-  --font-geist-mono: var(--font-space-mono);
+  /* Fonts (DESIGN.md v2 §3), loaded in src/app/layout.tsx:
+     Manrope → --font-ls, IBM Plex Mono → --font-ls-mono.
+     Legacy --font-geist-* names kept as aliases so nothing breaks. */
+  --font-geist-sans: var(--font-ls);
+  --font-geist-mono: var(--font-ls-mono);
 
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --success: oklch(0.627 0.17 149);
-  --warning: oklch(0.769 0.165 70);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  /* Stage & surfaces */
+  --stage: #000000;
+  --surface: #0b0c10;
+  --surface-2: #15161c;
+  --hairline: rgb(255 255 255 / 0.08);
+  --hairline-strong: rgb(255 255 255 / 0.15);
+  --ink: #ffffff;
+  --ink-2: rgb(255 255 255 / 0.7);
+  --ink-3: rgb(255 255 255 / 0.5);
+  --ink-4: rgb(255 255 255 / 0.35);
+
+  /* shadcn names → v2 values */
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #0b0c10;
+  --card-foreground: #ffffff;
+  --popover: #15161c;
+  --popover-foreground: #ffffff;
+  --primary: #ffffff;
+  --primary-foreground: #000000;
+  --secondary: #15161c;
+  --secondary-foreground: #ffffff;
+  --muted: #15161c;
+  --muted-foreground: rgb(255 255 255 / 0.55);
+  --accent: #15161c;
+  --accent-foreground: #ffffff;
+  --destructive: #f87171;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --border: rgb(255 255 255 / 0.08);
+  --input: rgb(255 255 255 / 0.15);
+  --ring: #2563eb;
+
+  /* Status fills/lines (real states only) */
+  --success-soft: rgb(22 163 74 / 0.15);
+  --success-line: rgb(22 163 74 / 0.3);
+  --destructive-soft: rgb(220 38 38 / 0.15);
+  --destructive-line: rgb(220 38 38 / 0.3);
+  --warning-soft: rgb(217 119 6 / 0.15);
+  --warning-line: rgb(217 119 6 / 0.3);
+
+  /* v1 pitch names, kept as aliases for P5 until /pitch migrates */
+  --obsidian: #000000;
+  --ivory: #ffffff;
+  --gold: #c6a87d;
+  --amber: #d4a36a;
+  --on-obsidian-muted: rgb(255 255 255 / 0.55);
+  --hairline-ivory: rgb(255 255 255 / 0.08);
 }
 
 .dark {
@@ -64,9 +99,9 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-space-grotesk), var(--font-inter), ui-sans-serif, sans-serif;
-  --font-mono: var(--font-space-mono), ui-monospace, monospace;
+  --font-sans: var(--font-ls), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-ls), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-ls-mono), ui-monospace, monospace;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -91,6 +126,26 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-border: var(--border);
+  --color-stage: var(--stage);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-hairline: var(--hairline);
+  --color-hairline-strong: var(--hairline-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-4: var(--ink-4);
+  --color-success-soft: var(--success-soft);
+  --color-success-line: var(--success-line);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-line: var(--destructive-line);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-line: var(--warning-line);
+  --color-obsidian: var(--obsidian);
+  --color-ivory: var(--ivory);
+  --color-gold: var(--gold);
+  --color-amber: var(--amber);
+  --color-on-obsidian-muted: var(--on-obsidian-muted);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --spacing-topbar: var(--topbar-h);
