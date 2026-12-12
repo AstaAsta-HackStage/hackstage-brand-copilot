@@ -175,9 +175,10 @@ function exaClient(): Exa {
 
 const GEMINI_MODEL = "gemini-4-neon";
 const EXTRACT_TIMEOUT_MS = 20_000;
-// Measured on gemini-4-neon (medium thinking) for this summary: 16-29 s, once 67 s. The level itself
-// barely changes it (LOW was not faster), so the budget is wider here and the tail falls back to neutral.
-const RISK_TIMEOUT_MS = 30_000;
+// Measured on gemini-4-neon (medium thinking) for this summary: 16-29 s, sometimes over 30 s, once 67 s.
+// The level itself barely changes it (LOW was not faster), so the budget is wider here and only the rare
+// tail falls back to neutral.
+const RISK_TIMEOUT_MS = 45_000;
 const EXA_TIMEOUT_MS = 8_000;
 const PAGE_TEXT_MAX_CHARS = 12_000;
 // The official site mostly praises itself; two pages say what the brand does, the news carries the signal.
