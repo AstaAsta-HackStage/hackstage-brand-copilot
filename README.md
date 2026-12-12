@@ -9,7 +9,7 @@ Platformă white-label (model „Shopify”) pentru agenții de talente: brandul
 1. **Agenție** (`/agency`): upload brief PDF/URL → scor Exa AI Brand Risk + graf de suprapunere (`42% → 8%`).
 2. **Creator** (`/creator`, mobil 390×844): 3 concepte TikTok + preview audio ElevenLabs → upload `.mp4` din galerie.
 3. **QA Gate** (`/agency/campaigns/[id]`): auditul Gemini marchează lipsa `#ad` și produsul concurent la `00:07`; Realtime mobil → desktop.
-4. **Pitch** (`/pitch/[slug]`, tab `01 · Proposal`) cu simulator de buget + QR → **Delivery Room** (tab `02 · Delivery Room`): Approve / Request Revision.
+4. **Pitch** (`/pitch/[slug]`, tab `Propunere`) cu simulator de buget + QR → tab `Clipuri` (doar clipurile verificate) → **Portal Brand** (`/brand`): „Aprobă clip” sau „Cere revizie”.
 
 ## Arhitectură
 - **Next.js (App Router)** + Tailwind v4 + shadcn/ui, deploy pe Vercel.
