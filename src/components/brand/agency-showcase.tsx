@@ -7,9 +7,11 @@ import { ArrowUpRight, CheckCircle2, Send, ShieldCheck, Sparkles, X } from "luci
 import { QUERY_KEYS, ROUTES } from "@/lib/routes";
 import {
   getAllFallbackCampaigns,
+  getPublicCreators,
   resolveAgencyClient,
+  simulateBudgetMix,
 } from "@/components/pitch/pitch-fallback-data";
-import type { CreatorProfile, Niche } from "@/types/schema";
+import type { Niche } from "@/types/schema";
 
 const NICHE_LABELS: Record<Niche, string> = {
   music: "Muzică & Festival",
@@ -20,23 +22,21 @@ const NICHE_LABELS: Record<Niche, string> = {
   beauty_lifestyle: "Beauty & Lifestyle",
 };
 
-function uniquePublicCreators(): CreatorProfile[] {
-  const seen = new Map<string, CreatorProfile>();
-  for (const camp of getAllFallbackCampaigns()) {
-    for (const cc of camp.creators) {
-      if (cc.creator && !seen.has(cc.creator.id)) {
-        seen.set(cc.creator.id, cc.creator);
-      }
-    }
-  }
-  return Array.from(seen.values());
-}
-
 export function AgencyShowcase() {
   const params = useSearchParams();
   const agency = resolveAgencyClient(params.get(QUERY_KEYS.agency));
   const accentColor = agency.primaryColor || "#2563EB";
-  const publicRoster = uniquePublicCreators();
+  const publicRoster = getPublicCreators(agency.id);
+
+  const allCampaigns = getAllFallbackCampaigns();
+  const agencyCampaigns = allCampaigns.filter((c) => c.agencyId === agency.id);
+  const showcaseCampaigns = agencyCampaigns.length > 0 ? agencyCampaigns : allCampaigns;
+  const primaryCampaign = showcaseCampaigns[0];
+  const secondaryCampaign = showcaseCampaigns[1] ?? showcaseCampaigns[0];
+  const primarySim = simulateBudgetMix(primaryCampaign, primaryCampaign.budgetEur);
+  const secondarySim = simulateBudgetMix(secondaryCampaign, secondaryCampaign.budgetEur);
+  const primaryPitchUrl = `${ROUTES.pitch(primaryCampaign.pitchSlug ?? primaryCampaign.id)}?budget=${primaryCampaign.budgetEur}`;
+  const secondaryPitchUrl = `${ROUTES.pitch(secondaryCampaign.pitchSlug ?? secondaryCampaign.id)}?budget=${secondaryCampaign.budgetEur}`;
 
   const [nicheFilter, setNicheFilter] = useState<"all" | Niche>("all");
   const [modalOpen, setModalOpen] = useState(false);
@@ -114,7 +114,7 @@ export function AgencyShowcase() {
                 </button>
 
                 <Link
-                  href={`${ROUTES.pitch("voltz-energy")}?budget=15000`}
+                  href={primaryPitchUrl}
                   className="inline-flex min-h-12 items-center gap-2 rounded-[2px] border border-[#F4EFE6]/25 px-5 py-3 font-mono text-xs uppercase tracking-[0.08em] text-[#F4EFE6] hover:bg-[#F4EFE6]/10"
                 >
                   Exemplu Pitch Live
@@ -126,32 +126,36 @@ export function AgencyShowcase() {
             {/* Right: Editorial Campaign Diptych showcasing real studio productions */}
             <div className="grid grid-cols-2 gap-3 lg:col-span-5">
               <Link
-                href={`${ROUTES.pitch("voltz-energy")}?budget=15000`}
+                href={primaryPitchUrl}
                 className="group relative aspect-[3/4] overflow-hidden rounded-[2px] border border-[#F4EFE6]/15 bg-[#0D1322]"
               >
                 <img
                   src="/assets/voltz-hero.jpg"
-                  alt="VOLTZ Energy Zero pitch preview"
+                  alt={`${primaryCampaign.brandName} pitch preview`}
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#070B14] via-[#070B14]/70 to-transparent p-3.5">
-                  <div className="font-mono text-[10px] text-[#C6A87D]">15.000 € · +35% REACH</div>
-                  <div className="font-serif text-lg font-medium">VOLTZ Zero</div>
+                  <div className="font-mono text-[10px] text-[#C6A87D]">
+                    {primaryCampaign.budgetEur.toLocaleString("ro-RO")} € · +{primarySim.efficiencyGainPct}% REACH
+                  </div>
+                  <div className="font-serif text-lg font-medium">{primaryCampaign.brandName}</div>
                 </div>
               </Link>
 
               <Link
-                href={`${ROUTES.pitch("lumina-skin")}?budget=10000`}
+                href={secondaryPitchUrl}
                 className="group relative mt-6 aspect-[3/4] overflow-hidden rounded-[2px] border border-[#F4EFE6]/15 bg-[#0D1322]"
               >
                 <img
                   src="/assets/lumina-hero.jpg"
-                  alt="Lumina Skin pitch preview"
+                  alt={`${secondaryCampaign.brandName} pitch preview`}
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#070B14] via-[#070B14]/70 to-transparent p-3.5">
-                  <div className="font-mono text-[10px] text-[#C6A87D]">10.000 € · 9% OVERLAP</div>
-                  <div className="font-serif text-lg font-medium">Lumina Skin</div>
+                  <div className="font-mono text-[10px] text-[#C6A87D]">
+                    {secondaryCampaign.budgetEur.toLocaleString("ro-RO")} € · {Math.round(secondarySim.optimizedOverlapPct * 100)}% OVERLAP
+                  </div>
+                  <div className="font-serif text-lg font-medium">{secondaryCampaign.brandName}</div>
                 </div>
               </Link>
             </div>
@@ -294,7 +298,7 @@ export function AgencyShowcase() {
                 </p>
                 <div className="mt-5 flex justify-center">
                   <Link
-                    href={`${ROUTES.pitch("voltz-energy")}?budget=15000`}
+                    href={primaryPitchUrl}
                     className="inline-flex items-center gap-1.5 rounded-[2px] bg-[#070B14] px-5 py-2.5 font-mono text-xs font-medium text-[#F4EFE6]"
                   >
                     <Sparkles className="size-3.5 text-[#C6A87D]" />

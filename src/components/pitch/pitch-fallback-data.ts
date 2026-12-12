@@ -5,7 +5,12 @@ import {
   type CreatorProfile,
   type OverlapGraphData,
 } from "@/types/schema";
-import { MOCK_AGENCIES, MOCK_CAMPAIGNS } from "@/lib/mock-data";
+import {
+  MOCK_AGENCIES,
+  MOCK_CAMPAIGNS,
+  MOCK_CREATORS,
+  MOCK_OVERLAPS,
+} from "@/lib/mock-data";
 
 /**
  * Local typed fallback fixtures for P5 while P1 completes src/lib/mock-data.ts
@@ -488,17 +493,39 @@ export const FALLBACK_CAMPAIGNS: CampaignDetail[] = [
   },
 ];
 
+export function getPublicCreators(agencyId?: string | null): CreatorProfile[] {
+  const source = MOCK_CREATORS.length > 0 ? MOCK_CREATORS : VOLTZ_CREATORS;
+  if (!agencyId) return source;
+  const scoped = source.filter((c) => c.agencyId === agencyId);
+  return scoped.length > 0 ? scoped : source;
+}
+
 export function getAllFallbackCampaigns(): CampaignDetail[] {
-  return MOCK_CAMPAIGNS.length > 0 ? MOCK_CAMPAIGNS : FALLBACK_CAMPAIGNS;
+  const base = MOCK_CAMPAIGNS.length > 0 ? MOCK_CAMPAIGNS : FALLBACK_CAMPAIGNS;
+  if (MOCK_CREATORS.length === 0) return base;
+  const byId = new Map(MOCK_CREATORS.map((c) => [c.id, c]));
+  return base.map((camp) => ({
+    ...camp,
+    creators: camp.creators.map((cc) => ({
+      ...cc,
+      creator: cc.creator ?? byId.get(cc.creatorId),
+    })),
+  }));
 }
 
 export function resolveCampaignClient(slugOrId?: string | null): CampaignDetail {
   const pool = getAllFallbackCampaigns();
   if (!slugOrId) return pool[0];
-  return (
-    pool.find((c) => c.pitchSlug === slugOrId || c.id === slugOrId) ??
-    pool[0]
+  const exact = pool.find((c) => c.pitchSlug === slugOrId || c.id === slugOrId);
+  if (exact) return exact;
+
+  const lower = slugOrId.toLowerCase();
+  const fuzzy = pool.find(
+    (c) =>
+      c.pitchSlug?.toLowerCase().includes(lower) ||
+      lower.includes(c.brandName.toLowerCase().split(" ")[0] ?? ""),
   );
+  return fuzzy ?? pool[0];
 }
 
 export function resolveAgencyClient(agencyIdOrSlug?: string | null): AgencyTenant {
@@ -554,7 +581,10 @@ export function simulateBudgetMix(campaign: CampaignDetail, budgetEur: number): 
     }))
     .filter((item) => item.creator);
 
-  const edges = campaign.matchSummary?.edges ?? [];
+  const edges = [
+    ...(campaign.matchSummary?.edges ?? []),
+    ...MOCK_OVERLAPS,
+  ];
   const getPairOverlap = (idA: string, idB: string, defaultPct: number) => {
     const found = edges.find(
       (e) => (e.source === idA && e.target === idB) || (e.source === idB && e.target === idA),
