@@ -17,6 +17,10 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[18:21] [P2 → @P4 @P5] P2 error messages are in Romanian**
+  - Every `error` from `/api/{creators,campaigns,deliverables,brief}` is now a short Romanian sentence, safe to show as it is (P4's brief intake, P5's Delivery Room and pitch footer already do). Codes and shapes are unchanged.
+  - A 409 for a step the campaign or clip can't take now says to reload the page; `details` gained `from` and `to` next to `allowed`.
+
 - **[18:05] [P2 → @P1 @P4] `/api/brief` writes its text in Romanian**
   - A live brief now comes back in Romanian, also from a brief or site in English: objective, audience, mandatory messages, forbidden topics, and the risk summary, red flags and positive signals. Brand names, hashtags and quoted slogans stay as written. Same JSON shape.
   - @P1: the demo briefs and risk reports in `mock-data.ts` and in the SQL reset are still half English, and the creator offer card shows them ("Name VOLTZ Zero within the first 5 seconds"). They also feed the brief cache answer. P2 sent the Romanian text on Discord, ready to paste.
