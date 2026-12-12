@@ -15,7 +15,7 @@ import {
   resolveAgencyClient,
   simulateBudgetMix,
 } from "@/components/pitch/pitch-fallback-data";
-import type { Niche } from "@/types/schema";
+import type { CreatorProfile, Niche } from "@/types/schema";
 
 const NICHE_LABELS: Record<Niche, string> = {
   music: "Muzică & Festival",
@@ -36,7 +36,31 @@ export function AgencyShowcase({
     params.get(QUERY_KEYS.agency) ?? initialAgencySlug ?? readAgencyCookieClient(),
   );
   const accentColor = agency.primaryColor || "#2563EB";
-  const publicRoster = getPublicCreators(agency.id);
+  const [liveCreatorsByAgency, setLiveCreatorsByAgency] = useState<Record<string, CreatorProfile[]>>({});
+  const publicRoster = liveCreatorsByAgency[agency.id] ?? getPublicCreators(agency.id);
+
+  useEffect(() => {
+    let active = true;
+    const loadCreators = async () => {
+      try {
+        const res = await fetch(`/api/creators?agencyId=${encodeURIComponent(agency.id)}`);
+        if (!res.ok) return;
+        const json = (await res.json()) as { creators?: CreatorProfile[] };
+        if (active && json.creators && json.creators.length > 0) {
+          setLiveCreatorsByAgency((prev) => ({
+            ...prev,
+            [agency.id]: json.creators!,
+          }));
+        }
+      } catch {
+        // Retain fallback roster seamlessly if offline
+      }
+    };
+    void loadCreators();
+    return () => {
+      active = false;
+    };
+  }, [agency.id]);
 
   const allCampaigns = getAllFallbackCampaigns();
   const agencyCampaigns = allCampaigns.filter((c) => c.agencyId === agency.id);
@@ -203,7 +227,9 @@ export function AgencyShowcase({
               <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9BA3B4]">
                 Creatori în portofoliu
               </div>
-              <div className="mt-1 font-serif text-3xl font-medium tabular-nums">150+</div>
+              <div className="mt-1 font-serif text-3xl font-medium tabular-nums">
+                {publicRoster.length}
+              </div>
             </div>
             <div className="border-r border-[#F4EFE6]/15 px-3 py-4">
               <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9BA3B4]">
