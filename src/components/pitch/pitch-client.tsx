@@ -6,7 +6,7 @@ import { parseAsInteger, parseAsStringLiteral, useQueryState } from "nuqs";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { ArrowLeft, CheckCircle2, Film, Layers, Printer, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Film, Layers, Printer, Sparkles, Volume2, VolumeX } from "lucide-react";
 import type { CampaignDetail, CampaignStatus } from "@/types/schema";
 import { ROUTES } from "@/lib/routes";
 import {
@@ -18,6 +18,7 @@ import {
   simulateBudgetMix,
 } from "./pitch-fallback-data";
 import { PitchHero, playSoftClickTone } from "./pitch-hero";
+import { EditorialMarquee } from "./editorial-marquee";
 import { BudgetSimulator } from "./budget-simulator";
 import { CreatorRoster } from "./creator-roster";
 import { BrandSafetyProof } from "./brand-safety-proof";
@@ -47,6 +48,7 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
   const [campaign, setCampaign] = useState<CampaignDetail>(() => resolveCampaignClient(slug));
   const [statusOverride, setStatusOverride] = useState<CampaignStatus | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [motionEnabled, setMotionEnabled] = useState(true);
   const [scrollPct, setScrollPct] = useState(0);
   const [activeChapter, setActiveChapter] = useState<string>("pitch-hero");
 
@@ -142,10 +144,7 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
 
   useGSAP(
     () => {
-      if (tab !== "proposal") return;
-      if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        return;
-      }
+      if (tab !== "proposal" || !motionEnabled) return;
       gsap.registerPlugin(ScrollTrigger);
       const targets = gsap.utils.toArray<HTMLElement>("[data-reveal]", proposalRef.current);
       for (const el of targets) {
@@ -164,7 +163,7 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
         });
       }
     },
-    { scope: proposalRef, dependencies: [tab, campaign.id, isClientQrView] },
+    { scope: proposalRef, dependencies: [tab, campaign.id, isClientQrView, motionEnabled], revertOnUpdate: true },
   );
 
   const agency = resolveAgencyClient(
@@ -191,8 +190,8 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
       }
     >
       {/* Single Unified Obsidian Header (replaces double-stacked hero bar) */}
-      <div className="sticky top-0 z-40 border-b border-[#F4EFE6]/15 bg-[#070B14]/95 px-4 py-3 text-[#F4EFE6] backdrop-blur sm:px-8 print:hidden">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+      <div className="sticky top-0 z-40 border-b border-[#F4EFE6]/15 bg-[#070B14]/95 px-4 py-2.5 text-[#F4EFE6] backdrop-blur sm:px-8 print:hidden">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 lg:flex-nowrap">
           <div className="flex flex-wrap items-center gap-3">
             {!isClientQrView && (
               <Link
@@ -241,7 +240,18 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
             )}
           </div>
 
-          <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+          <div className="flex w-full items-center justify-end gap-1.5 sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setMotionEnabled((prev) => !prev)}
+              aria-pressed={motionEnabled}
+              aria-label="Toggle cinematic motion"
+              className="hidden items-center gap-1 rounded-[2px] border border-[#F4EFE6]/15 px-2 py-1 font-mono text-[10px] hover:bg-[#F4EFE6]/10 sm:inline-flex"
+            >
+              <Sparkles className={`size-3 ${motionEnabled ? "text-[#C6A87D]" : "text-[#9BA3B4]"}`} />
+              <span className={motionEnabled ? "text-[#C6A87D]" : "text-[#9BA3B4]"}>MOTION</span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -250,7 +260,7 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
                 if (next) playSoftClickTone();
               }}
               aria-label="Toggle UI sound"
-              className="hidden items-center gap-1.5 rounded-[2px] border border-[#F4EFE6]/15 px-2.5 py-1.5 font-mono text-[10px] text-[#9BA3B4] hover:text-[#F4EFE6] sm:inline-flex"
+              className="hidden items-center gap-1 rounded-[2px] border border-[#F4EFE6]/15 px-2 py-1 font-mono text-[10px] text-[#9BA3B4] hover:text-[#F4EFE6] sm:inline-flex"
             >
               {soundEnabled ? <Volume2 className="size-3 text-[#C6A87D]" /> : <VolumeX className="size-3" />}
               <span>SOUND</span>
@@ -260,17 +270,17 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
               type="button"
               onClick={() => window.print()}
               aria-label="Export PDF propunere"
-              className="hidden items-center gap-1.5 rounded-[2px] border border-[#F4EFE6]/15 px-2.5 py-1.5 font-mono text-[10px] text-[#C6A87D] hover:bg-[#F4EFE6]/10 sm:inline-flex"
+              className="hidden items-center gap-1 rounded-[2px] border border-[#F4EFE6]/15 px-2 py-1 font-mono text-[10px] text-[#C6A87D] hover:bg-[#F4EFE6]/10 sm:inline-flex"
             >
               <Printer className="size-3" />
               <span>PDF</span>
             </button>
 
-            <div className="flex w-full items-center gap-1 rounded-[2px] border border-[#F4EFE6]/15 bg-[#0D1322] p-1 sm:w-auto sm:gap-1.5">
+            <div className="flex w-full items-center gap-1 rounded-[2px] border border-[#F4EFE6]/15 bg-[#0D1322] p-0.5 sm:w-auto">
               <button
                 type="button"
                 onClick={() => setTab("proposal")}
-                className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] px-2.5 py-1.5 font-mono text-[11px] transition-colors sm:flex-initial sm:px-3 sm:text-xs ${
+                className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] px-2.5 py-1 font-mono text-[11px] transition-colors sm:flex-initial ${
                   tab === "proposal"
                     ? "bg-[#F4EFE6] font-medium text-[#070B14]"
                     : "text-[#9BA3B4] hover:text-[#F4EFE6]"
@@ -285,7 +295,7 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
               <button
                 type="button"
                 onClick={() => setTab("deliverables")}
-                className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] px-2.5 py-1.5 font-mono text-[11px] transition-colors sm:flex-initial sm:px-3 sm:text-xs ${
+                className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] px-2.5 py-1 font-mono text-[11px] transition-colors sm:flex-initial ${
                   tab === "deliverables"
                     ? "bg-[#F4EFE6] font-medium text-[#070B14]"
                     : "text-[#9BA3B4] hover:text-[#F4EFE6]"
@@ -355,9 +365,19 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
             agency={agency}
             simulation={simulation}
             soundEnabled={soundEnabled}
+            motionEnabled={motionEnabled}
+            isClientQrView={isClientQrView}
             onJumpToBudget={() => {
               document.getElementById("budget-simulator")?.scrollIntoView({ behavior: "smooth" });
             }}
+          />
+          <EditorialMarquee
+            agencyName={agency.name}
+            brandName={campaign.brandName}
+            efficiencyGainPct={simulation.efficiencyGainPct}
+            naiveOverlapPct={simulation.naiveOverlapPct}
+            optimizedOverlapPct={simulation.optimizedOverlapPct}
+            motionEnabled={motionEnabled}
           />
           <BudgetSimulator
             budget={budget}
@@ -365,6 +385,7 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
             onBudgetChange={(next) => setBudget(next)}
             simulation={simulation}
             accentColor={accentColor}
+            motionEnabled={motionEnabled}
           />
           <CreatorRoster
             campaign={campaign}

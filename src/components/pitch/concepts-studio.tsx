@@ -1,8 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
 import { Pause, Play, Smartphone, Volume2 } from "lucide-react";
-import { AI_LABEL, type CampaignCreator, type TikTokConcept } from "@/types/schema";
+import { AI_LABEL, type CampaignCreator, type Niche, type TikTokConcept } from "@/types/schema";
+import { getStoryboardFrameSrc } from "./pitch-fallback-data";
+
+gsap.registerPlugin(useGSAP);
 
 interface ConceptsStudioProps {
   campaignId?: string;
@@ -10,14 +16,22 @@ interface ConceptsStudioProps {
   accentColor: string;
 }
 
+const WAVEFORM_BARS = [0.45, 0.9, 0.65, 1.0, 0.55, 0.85, 0.7, 0.95, 0.5, 0.8, 0.6, 0.4];
+
 export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsStudioProps) {
-  const concepts: { concept: TikTokConcept; creatorHandle: string; creatorName: string }[] = [];
+  const concepts: {
+    concept: TikTokConcept;
+    creatorHandle: string;
+    creatorName: string;
+    creatorNiche?: Niche;
+  }[] = [];
   for (const cc of creators) {
     for (const concept of cc.concepts) {
       concepts.push({
         concept,
         creatorHandle: cc.creator?.handle ?? "@creator",
         creatorName: cc.creator?.fullName ?? "Creator",
+        creatorNiche: cc.creator?.niche,
       });
     }
   }
@@ -27,9 +41,11 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [audioStatus, setAudioStatus] = useState<string>("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const phoneRef = useRef<HTMLDivElement>(null);
 
   const safeIdx = Math.min(selectedIdx, Math.max(0, concepts.length - 1));
   const activeItem = concepts[safeIdx];
+  const isPlaying = activeItem ? playingId === activeItem.concept.id : false;
 
   useEffect(() => {
     return () => {
@@ -48,6 +64,23 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
     }, 3200);
     return () => window.clearInterval(id);
   }, [playingId, activeItem]);
+
+  useGSAP(
+    () => {
+      if (!isPlaying) return;
+      gsap.fromTo(
+        "[data-waveform-bar]",
+        { scaleY: 0.3 },
+        {
+          scaleY: 1,
+          duration: 0.38,
+          stagger: { each: 0.05, from: "center", repeat: -1, yoyo: true },
+          ease: "sine.inOut",
+        },
+      );
+    },
+    { scope: phoneRef, dependencies: [isPlaying], revertOnUpdate: true },
+  );
 
   const stopPlayback = () => {
     audioRef.current?.pause();
@@ -122,9 +155,10 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
 
   if (!activeItem) return null;
 
-  const { concept, creatorHandle, creatorName } = activeItem;
-  const isPlaying = playingId === concept.id;
+  const { concept, creatorHandle, creatorName, creatorNiche } = activeItem;
   const activeBeat = concept.scriptBeats[activeBeatIdx] ?? concept.scriptBeats[0];
+  const frameSrc = getStoryboardFrameSrc(creatorNiche, safeIdx);
+  const beatZoom = 1.02 + activeBeatIdx * 0.06;
 
   return (
     <section
@@ -145,7 +179,7 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
           <span className="font-mono text-[11px] text-[#71717A]">{AI_LABEL}</span>
         </div>
 
-        {/* Clean underline concept switcher — zero card-in-card pills */}
+        {/* Clean underline concept switcher */}
         <div className="flex flex-wrap gap-6 border-b border-[#E4E4E7]">
           {concepts.slice(0, 4).map((item, idx) => {
             const selected = idx === safeIdx;
@@ -198,7 +232,9 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
                     key={idx}
                     type="button"
                     onClick={() => setActiveBeatIdx(idx)}
-                    style={isActiveBeat ? { borderLeftColor: accentColor, borderLeftWidth: "3px" } : undefined}
+                    style={
+                      isActiveBeat ? { borderLeftColor: accentColor, borderLeftWidth: "3px" } : undefined
+                    }
                     className={`grid w-full grid-cols-12 gap-3 px-3 py-3.5 text-left text-sm transition-colors ${
                       isActiveBeat ? "bg-white" : "hover:bg-white/60"
                     }`}
@@ -207,7 +243,8 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
                       {beat.sec}
                     </span>
                     <div className="col-span-10 text-[#52525B]">
-                      <strong className="font-medium text-[#09090B]">{beat.action}</strong> — {beat.voiceover}
+                      <strong className="font-medium text-[#09090B]">{beat.action}</strong> —{" "}
+                      {beat.voiceover}
                     </div>
                   </button>
                 );
@@ -240,52 +277,100 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
             </div>
           </div>
 
-          {/* Right: 9:16 Vertical Mobile Storyboard Simulator */}
+          {/* Right: 9:16 Vertical Cinema Mobile Storyboard */}
           <div className="flex justify-center lg:col-span-5">
-            <div className="relative w-full max-w-[270px] overflow-hidden rounded-[26px] border-[6px] border-[#09090B] bg-[#070B14] p-4 text-[#F4EFE6] shadow-[0_20px_35px_-12px_rgba(7,11,20,0.45)]">
-              <div className="flex items-center justify-between border-b border-[#F4EFE6]/15 pb-2.5">
-                <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#C6A87D]">
-                  <Smartphone className="size-3" />
-                  STORYBOARD 9:16
-                </span>
-                <span className="font-mono text-[10px] font-medium text-[#86EFAC]">
-                  #ad · ANPC OK
-                </span>
-              </div>
+            <div
+              ref={phoneRef}
+              className="relative aspect-[9/16] w-full max-w-[290px] overflow-hidden rounded-[26px] border-[6px] border-[#09090B] bg-[#070B14] text-[#F4EFE6] shadow-[0_24px_45px_-12px_rgba(7,11,20,0.5)]"
+            >
+              {/* Real 9:16 AI Studio Still Frame with smooth focal zoom per active beat */}
+              <Image
+                src={frameSrc}
+                alt={`Cadru storyboard 9:16 pentru ${concept.title}`}
+                fill
+                sizes="290px"
+                className="object-cover transition-transform duration-700 ease-out"
+                style={{ transform: `scale(${beatZoom})` }}
+              />
 
-              <div className="flex min-h-[290px] flex-col justify-between py-5">
+              {/* Directional top & bottom scrims for crisp readability */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#070B14]/85 via-transparent to-transparent"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070B14] via-[#070B14]/75 to-transparent"
+              />
+
+              <div className="relative z-10 flex h-full flex-col justify-between p-4">
+                {/* Top Phone HUD */}
                 <div>
-                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#C6A87D]">
+                  <div className="flex items-center justify-between border-b border-[#F4EFE6]/15 pb-2.5">
+                    <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#C6A87D]">
+                      <Smartphone className="size-3" />
+                      STORYBOARD 9:16
+                    </span>
+                    <span className="rounded-[2px] border border-[#86EFAC]/35 bg-[#070B14]/70 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#86EFAC] backdrop-blur-xs">
+                      #ad · ANPC OK
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-[#E2E4EA]/85">
+                    <span>{creatorHandle}</span>
+                    <span>#parteneriat</span>
+                  </div>
+                </div>
+
+                {/* Bottom TikTok-style Active Beat Overlay + Live Waveform */}
+                <div>
+                  {isPlaying && (
+                    <div
+                      aria-label="Waveform audio activ"
+                      className="mb-3 flex h-6 items-end gap-1 rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14]/75 px-2.5 py-1.5 backdrop-blur-xs"
+                    >
+                      {WAVEFORM_BARS.map((heightRatio, idx) => (
+                        <span
+                          key={idx}
+                          data-waveform-bar
+                          className="w-1 flex-1 origin-bottom rounded-full"
+                          style={{
+                            height: `${Math.round(heightRatio * 100)}%`,
+                            backgroundColor: idx % 3 === 0 ? "#C6A87D" : accentColor,
+                          }}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#C6A87D]">
                     Cadru activ · {activeBeat?.sec ?? "0-3s"}
                   </span>
-                  <h4 className="mt-2 font-serif text-2xl font-medium leading-tight text-[#F4EFE6]">
+                  <h4 className="mt-1 font-serif text-xl font-medium leading-tight text-[#F4EFE6]">
                     {activeBeat?.action}
                   </h4>
-                </div>
 
-                <div className="border-t border-[#F4EFE6]/15 pt-3">
-                  <div className="font-mono text-[10px] uppercase text-[#9BA3B4]">
-                    Voce ({creatorHandle})
+                  <div className="mt-3 border-t border-[#F4EFE6]/15 pt-2.5">
+                    <p className="text-xs leading-snug text-[#E2E4EA]/90">
+                      „{activeBeat?.voiceover}”
+                    </p>
                   </div>
-                  <p className="mt-1 text-sm leading-snug text-[#F4EFE6]">
-                    „{activeBeat?.voiceover}”
-                  </p>
-                </div>
-              </div>
 
-              <div className="grid grid-cols-3 gap-1.5 pt-2">
-                {concept.scriptBeats.map((_, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    aria-label={`Beat ${i + 1}`}
-                    onClick={() => setActiveBeatIdx(i)}
-                    className="h-1.5 rounded-full transition-colors"
-                    style={{
-                      backgroundColor: i === activeBeatIdx ? accentColor : "rgba(244,239,230,0.2)",
-                    }}
-                  />
-                ))}
+                  <div className="mt-3 flex gap-1.5">
+                    {concept.scriptBeats.map((_, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        aria-label={`Beat ${i + 1}`}
+                        onClick={() => setActiveBeatIdx(i)}
+                        className="h-1.5 flex-1 rounded-full transition-colors"
+                        style={{
+                          backgroundColor:
+                            i === activeBeatIdx ? accentColor : "rgba(244,239,230,0.28)",
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
