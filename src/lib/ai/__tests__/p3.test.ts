@@ -8,7 +8,9 @@ loadEnv({ path: ".env.local", quiet: true });
 import {
   detectVideoMimeType,
   enforceAuditRules,
+  isAllowedVideoFile,
   parseTimestampSec,
+  validateAllowedVideoUrl,
 } from "../audit";
 import {
   PRESET_VOICES,
@@ -35,6 +37,7 @@ import {
   CALIBRATED_AUDIT_CLIP_B,
   getFallbackAudit,
 } from "../fallback";
+import { allowLiveAiCall } from "../schemas";
 import { POST as auditVideoPost } from "../../../app/api/audit-video/route";
 import { POST as voiceoverPost } from "../../../app/api/voiceover/route";
 import {
@@ -264,7 +267,124 @@ async function runTests() {
     const formJson = (await formRes.json()) as { audit: unknown };
     const parsedForm = VideoAuditReportSchema.parse(formJson.audit);
     assert.equal(parsedForm.overallStatus, "pass");
-    console.log("[PASS] POST /api/audit-video integration tests (400, fail/pass, FormData)");
+
+    const supaBase = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim().replace(/\/+$/, "");
+    assert.ok(supaBase.startsWith("https://"), "Expected NEXT_PUBLIC_SUPABASE_URL for SSRF tests");
+
+    const attackVectors = [
+      "http://169.254.169.254/latest/meta-data/",
+      "http://127.0.0.1:3000/api/demo/reset",
+      "http://localhost:8080/video.mp4",
+      "http://[::1]/video.mp4",
+      "http://10.0.0.1/internal.mp4",
+      "http://192.168.1.1/cam.mp4",
+      "https://evil.com/clip.mp4",
+      `${supaBase}.evil.com/storage/v1/object/public/${BUCKETS.deliverables}/clip.mp4`,
+      `https://gugadbmwqxuiwumbzrxu.supabase.co@evil.com/storage/v1/object/public/${BUCKETS.deliverables}/clip.mp4`,
+      `${supaBase}/storage/v1/object/public/${BUCKETS.voiceovers}/concept-1/a.mp3`,
+      `${supaBase}/storage/v1/object/public/${BUCKETS.deliverables}/../voiceovers/a.mp4`,
+      `${supaBase}/storage/v1/object/public/${BUCKETS.deliverables}/%2e%2e/voiceovers/a.mp4`,
+      `${supaBase}/storage/v1/object/public/${BUCKETS.deliverables}/`,
+      "//evil.com/demo-samples/voltz-fail.mp4",
+      "/demo-samples/../../.env.local",
+      "/demo-samples/..%2f..%2f.env.local",
+      "/assets/voltz-hero.jpg",
+      "/demo-samples/VOLTZ_Energy_Brief.pdf",
+      "file:///etc/passwd",
+    ];
+
+    for (const badUrl of attackVectors) {
+      assert.equal(
+        validateAllowedVideoUrl(badUrl),
+        null,
+        `validateAllowedVideoUrl should reject ${badUrl}`,
+      );
+      const blockedRes = await auditVideoPost(
+        new Request("http://localhost:3000/api/audit-video?demoSafe=1", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ videoUrl: badUrl }),
+        }),
+      );
+      assert.equal(
+        blockedRes.status,
+        400,
+        `Expected HTTP 400 for blocked videoUrl ${badUrl}, got ${blockedRes.status}`,
+      );
+    }
+
+    const validStorageUrl = `${supaBase}/storage/v1/object/public/${BUCKETS.deliverables}/d0000000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000005/clip.mp4`;
+    const validatedStorage = validateAllowedVideoUrl(validStorageUrl);
+    assert.ok(validatedStorage && validatedStorage.kind === "storage");
+    const validStorageRes = await auditVideoPost(
+      new Request("http://localhost:3000/api/audit-video?demoSafe=1", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ videoUrl: validStorageUrl }),
+      }),
+    );
+    assert.equal(validStorageRes.status, 200);
+
+    const validatedDemo = validateAllowedVideoUrl("/demo-samples/voltz-fail.mp4");
+    assert.ok(validatedDemo && validatedDemo.kind === "demo");
+
+    assert.equal(isAllowedVideoFile("text/html", "evil.html"), false);
+    assert.equal(isAllowedVideoFile("application/pdf", "brief.pdf"), false);
+    assert.equal(isAllowedVideoFile("video/mp4", "clip.mp4"), true);
+    assert.equal(isAllowedVideoFile("video/quicktime", "iphone.mov"), true);
+    assert.equal(isAllowedVideoFile("", "iphone.mov"), true);
+
+    const badFormUrl = new FormData();
+    badFormUrl.append("videoUrl", "http://127.0.0.1:3000/api/demo/reset");
+    const badFormUrlRes = await auditVideoPost(
+      new Request("http://localhost:3000/api/audit-video", {
+        method: "POST",
+        body: badFormUrl,
+      }),
+    );
+    assert.equal(badFormUrlRes.status, 400);
+
+    const badMimeForm = new FormData();
+    badMimeForm.append(
+      "file",
+      new File([new TextEncoder().encode("<h1>xss</h1>")], "evil.html", { type: "text/html" }),
+    );
+    const badMimeRes = await auditVideoPost(
+      new Request("http://localhost:3000/api/audit-video", {
+        method: "POST",
+        body: badMimeForm,
+      }),
+    );
+    assert.equal(badMimeRes.status, 400);
+
+    const emptyForm = new FormData();
+    emptyForm.append("file", new File([new Uint8Array(0)], "empty.mp4", { type: "video/mp4" }));
+    const emptyFormRes = await auditVideoPost(
+      new Request("http://localhost:3000/api/audit-video", {
+        method: "POST",
+        body: emptyForm,
+      }),
+    );
+    assert.equal(emptyFormRes.status, 400);
+
+    const movForm = new FormData();
+    movForm.append("file", new File([new Uint8Array([0, 1, 2, 3])], "iphone-clip.mov", { type: "video/quicktime" }));
+    const movRes = await auditVideoPost(
+      new Request("http://localhost:3000/api/audit-video?demoSafe=1", {
+        method: "POST",
+        body: movForm,
+      }),
+    );
+    assert.equal(movRes.status, 200);
+
+    const rlReq = new Request("http://localhost:3000/api/audit-video", {
+      headers: { "x-forwarded-for": "203.0.113.42" },
+    });
+    assert.equal(allowLiveAiCall(rlReq, "audit-video", 2, 60_000), true);
+    assert.equal(allowLiveAiCall(rlReq, "audit-video", 2, 60_000), true);
+    assert.equal(allowLiveAiCall(rlReq, "audit-video", 2, 60_000), false);
+
+    console.log("[PASS] POST /api/audit-video integration + SSRF/LFI/upload security tests");
   }
 
   {

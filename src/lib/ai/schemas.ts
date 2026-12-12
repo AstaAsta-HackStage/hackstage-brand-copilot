@@ -80,7 +80,7 @@ export const MatchRouteInputSchema = z.object({
     .optional(),
   campaignId: z.string().optional(),
   brief: BriefExtractedSchema,
-  budgetEur: z.number().finite().positive(),
+  budgetEur: z.number().finite().positive().max(1_000_000),
   maxCreators: z.number().int().min(1).max(8).default(4),
   includeConcepts: z.boolean().default(true),
   persist: z.boolean().optional(),
@@ -103,7 +103,7 @@ export type GeneratedCreatorConcepts = z.infer<typeof GeneratedCreatorConceptsSc
 export const AuditVideoRouteInputSchema = z.object({
   deliverableId: z.string().optional(),
   campaignId: z.string().optional(),
-  videoUrl: z.string().min(1),
+  videoUrl: z.string().trim().min(1).max(2048),
   brief: BriefExtractedSchema.optional(),
   durationSec: z.number().finite().positive().optional(),
 });
@@ -156,6 +156,41 @@ export async function withTimeout<T>(
       clearTimeout(timer);
     }
   }
+}
+
+const liveAiWindows = new Map<string, { count: number; resetAt: number }>();
+
+export function allowLiveAiCall(
+  req: Request,
+  bucket: "match" | "audit-video" | "voiceover",
+  maxPerWindow: number,
+  windowMs = 10 * 60 * 1000,
+): boolean {
+  const forwarded = req.headers.get("x-forwarded-for");
+  const firstHop = forwarded?.split(",")[0]?.trim();
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  const clientIp = firstHop || realIp || "local";
+  const key = `${bucket}:${clientIp}`;
+  const now = Date.now();
+  const existing = liveAiWindows.get(key);
+
+  if (!existing || now >= existing.resetAt) {
+    if (liveAiWindows.size >= 500) {
+      const oldest = liveAiWindows.keys().next().value;
+      if (oldest !== undefined) {
+        liveAiWindows.delete(oldest);
+      }
+    }
+    liveAiWindows.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+
+  if (existing.count >= maxPerWindow) {
+    return false;
+  }
+
+  existing.count += 1;
+  return true;
 }
 
 export function logP3(
