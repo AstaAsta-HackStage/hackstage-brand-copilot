@@ -26,6 +26,14 @@ function formatTime(seconds: number): string {
   return `${mins}:${secs}`;
 }
 
+function getClipPosterSrc(videoUrl: string, fallbackPoster: string): string {
+  const cleanUrl = videoUrl.split("?")[0];
+  if (cleanUrl.startsWith("/demo-samples/") && cleanUrl.endsWith(".mp4")) {
+    return `${cleanUrl.slice(0, -4)}.jpg`;
+  }
+  return fallbackPoster;
+}
+
 export function DeliveryRoom({
   deliverables,
   creators,
@@ -76,7 +84,14 @@ export function DeliveryRoom({
   const isLumina =
     campaignSlug?.includes("lumina") ||
     brandName?.toLowerCase().includes("lumina");
-  const studioPoster = isLumina ? "/assets/lumina-hero.jpg" : "/assets/voltz-hero.jpg";
+  const isTrotix =
+    campaignSlug?.includes("trotix") ||
+    brandName?.toLowerCase().includes("trotix");
+  const studioPoster = isLumina
+    ? "/assets/lumina-hero.jpg"
+    : isTrotix
+      ? "/assets/trotix-hero.jpg"
+      : "/assets/voltz-hero.jpg";
 
   const findCreator = (creatorId: string) =>
     creators.find((c) => c.creatorId === creatorId)?.creator;
@@ -240,6 +255,7 @@ export function DeliveryRoom({
               );
               const activeMarkerIdx = activeMarkerByItem[item.id] ?? 0;
               const activeMarker = markers[activeMarkerIdx] ?? markers[0];
+              const clipPoster = getClipPosterSrc(item.videoUrl, studioPoster);
 
               return (
                 <article
@@ -283,7 +299,7 @@ export function DeliveryRoom({
                             videoRefs.current[item.id] = el;
                           }}
                           src={item.videoUrl}
-                          poster={studioPoster}
+                          poster={clipPoster}
                           controls
                           playsInline
                           onLoadedMetadata={(e) => {
@@ -300,7 +316,7 @@ export function DeliveryRoom({
                       ) : (
                         <div className="relative aspect-[16/10] w-full overflow-hidden">
                           <Image
-                            src={studioPoster}
+                            src={clipPoster}
                             alt={`Preview ${creator?.fullName ?? "Creator"}`}
                             fill
                             sizes="(max-width: 1024px) 100vw, 50vw"

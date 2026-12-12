@@ -113,7 +113,9 @@ export function PitchHero({
       ? "/assets/lumina-hero.jpg"
       : heroVariant === "voltz"
         ? "/assets/voltz-hero.jpg"
-        : null;
+        : campaignKey.includes("trotix")
+          ? "/assets/trotix-hero.jpg"
+          : null;
 
   const stageCreators: StageCreatorCard[] = useMemo(() => {
     const activeSet = new Set(simulation.selectedCreatorIds);
@@ -278,31 +280,51 @@ export function PitchHero({
           />
         ) : show3DStage && heroVariant === "editorial" ? (
           <div className="mx-auto flex h-full max-w-6xl items-center px-8">
-            <div className="relative flex w-full max-w-[430px] flex-col justify-between overflow-hidden rounded-[28px] border border-white/[0.1] bg-[#0B0C10]/90 p-8 shadow-2xl">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  background: `radial-gradient(circle at 30% 25%, ${accentColor}30, transparent 65%)`,
-                }}
-              />
+            <div className="relative flex min-h-[420px] w-full max-w-[430px] flex-col justify-between overflow-hidden rounded-[28px] border border-white/[0.1] bg-[#0B0C10]/90 p-8 shadow-2xl">
+              {heroImageSrc ? (
+                <>
+                  <Image
+                    src={heroImageSrc}
+                    alt={`${campaign.brandName} key visual`}
+                    fill
+                    priority
+                    loading="eager"
+                    sizes="(max-width: 1024px) 100vw, 430px"
+                    className="object-cover object-center opacity-75"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/65 to-black/25"
+                  />
+                </>
+              ) : (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background: `radial-gradient(circle at 30% 25%, ${accentColor}30, transparent 65%)`,
+                  }}
+                />
+              )}
               <div className="relative z-10">
-                <span className="inline-block rounded-full border border-white/15 bg-black/60 px-3 py-1 font-mono text-xs uppercase tracking-[0.04em] text-white/80">
+                <span className="inline-block rounded-full border border-white/15 bg-black/65 px-3 py-1 font-mono text-xs uppercase tracking-[0.04em] text-white/85 backdrop-blur-md">
                   {campaign.brief?.industry || agency.name}
                 </span>
-                <div className="mt-8 text-4xl font-medium leading-[0.98] tracking-[-0.04em] text-white">
+              </div>
+              <div className="relative z-10 mt-12">
+                <div className="text-4xl font-medium leading-[0.98] tracking-[-0.04em] text-white">
                   {campaign.brandName}
                 </div>
-                <p className="mt-3 text-sm leading-relaxed text-white/65">
+                <p className="mt-3 text-sm leading-relaxed text-white/75">
                   {campaign.brief?.objective ||
                     `Propunere interactivă ${agency.name} cu creatori verificați și simulator anti-overlap.`}
                 </p>
-              </div>
-              <div className="relative z-10 mt-8 flex items-center justify-between border-t border-white/[0.08] pt-4 font-mono text-xs text-white/60">
-                <span>{agency.name}</span>
-                <span style={{ color: accentColor }}>
-                  {campaign.budgetEur.toLocaleString("ro-RO")} €
-                </span>
+                <div className="mt-6 flex items-center justify-between border-t border-white/[0.12] pt-4 font-mono text-xs text-white/75">
+                  <span>{agency.name}</span>
+                  <span style={{ color: accentColor }}>
+                    {campaign.budgetEur.toLocaleString("ro-RO")} €
+                  </span>
+                </div>
               </div>
             </div>
           </div>
