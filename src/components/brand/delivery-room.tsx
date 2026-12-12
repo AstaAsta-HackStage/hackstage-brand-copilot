@@ -38,6 +38,8 @@ export function DeliveryRoom({
   const [revisionNote, setRevisionNote] = useState("");
   const [revisionTimestamp, setRevisionTimestamp] = useState("00:00");
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [actionErrorById, setActionErrorById] = useState<Record<string, string | null>>({});
+  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved">("all");
   const [brokenVideos, setBrokenVideos] = useState<Record<string, boolean>>({});
   const [loadedDurations, setLoadedDurations] = useState<Record<string, number>>({});
   const [activeMarkerByItem, setActiveMarkerByItem] = useState<Record<string, number>>({});
@@ -57,6 +59,19 @@ export function DeliveryRoom({
 
   const visibleItems = items.filter((d) => CLIENT_VISIBLE_STATUSES.includes(d.status));
   const hiddenCount = items.length - visibleItems.length;
+  const pendingCount = visibleItems.filter(
+    (d) => d.status === "agency_approved" || d.status === "revision_requested",
+  ).length;
+  const approvedCount = visibleItems.filter((d) => d.status === "brand_approved").length;
+  const filteredItems = visibleItems.filter((d) => {
+    if (statusFilter === "pending") {
+      return d.status === "agency_approved" || d.status === "revision_requested";
+    }
+    if (statusFilter === "approved") {
+      return d.status === "brand_approved";
+    }
+    return true;
+  });
 
   const isLumina =
     campaignSlug?.includes("lumina") ||
@@ -70,8 +85,10 @@ export function DeliveryRoom({
     id: string,
     status: DeliverableStatus,
     brandFeedback?: string,
-  ) => {
+  ): Promise<boolean> => {
+    const previousItem = items.find((d) => d.id === id);
     setSavingId(id);
+    setActionErrorById((prev) => ({ ...prev, [id]: null }));
     setItems((prev) =>
       prev.map((d) =>
         d.id === id ? { ...d, status, brandFeedback: brandFeedback ?? d.brandFeedback } : d,
@@ -79,13 +96,32 @@ export function DeliveryRoom({
     );
 
     try {
-      await fetch("/api/deliverables", {
+      const res = await fetch("/api/deliverables", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, status, brandFeedback }),
       });
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
+        if (previousItem) {
+          setItems((prev) => prev.map((d) => (d.id === id ? previousItem : d)));
+        }
+        setActionErrorById((prev) => ({
+          ...prev,
+          [id]: errJson?.error || "Actualizarea a fost refuzată de server.",
+        }));
+        return false;
+      }
+      return true;
     } catch {
-      // Optimistic state holds cleanly if offline
+      if (previousItem) {
+        setItems((prev) => prev.map((d) => (d.id === id ? previousItem : d)));
+      }
+      setActionErrorById((prev) => ({
+        ...prev,
+        [id]: "Eroare de rețea la salvarea deciziei.",
+      }));
+      return false;
     } finally {
       setSavingId(null);
     }
@@ -102,9 +138,11 @@ export function DeliveryRoom({
   const submitRevision = async (id: string) => {
     if (!revisionNote.trim()) return;
     const formatted = `[${revisionTimestamp}] ${revisionNote.trim()}`;
-    await updateDeliverableStatus(id, "revision_requested", formatted);
-    setRevisionOpenId(null);
-    setRevisionNote("");
+    const ok = await updateDeliverableStatus(id, "revision_requested", formatted);
+    if (ok) {
+      setRevisionOpenId(null);
+      setRevisionNote("");
+    }
   };
 
   return (
@@ -120,10 +158,40 @@ export function DeliveryRoom({
             </p>
           </div>
 
-          <span className="font-mono text-xs tabular-nums text-[#4ADE80]">
-            ({String(visibleItems.length).padStart(2, "0")}) verificate •{" "}
-            <span className="text-white/50">{hiddenCount} drafturi interne ascunse</span>
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            {visibleItems.length > 0 && (
+              <div className="flex items-center gap-1 rounded-full border border-white/[0.08] bg-[#0B0C10] p-1">
+                {(
+                  [
+                    ["all", `Toate (${visibleItems.length})`],
+                    ["pending", `De aprobat (${pendingCount})`],
+                    ["approved", `Aprobate (${approvedCount})`],
+                  ] as const
+                ).map(([key, label]) => {
+                  const active = statusFilter === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setStatusFilter(key)}
+                      className={`rounded-full px-3.5 py-1 font-mono text-[11px] transition-colors ${
+                        active
+                          ? "bg-white font-medium text-black"
+                          : "text-white/60 hover:text-white"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <span className="font-mono text-xs tabular-nums text-[#4ADE80]">
+              ({String(visibleItems.length).padStart(2, "0")}) verificate •{" "}
+              <span className="text-white/50">{hiddenCount} drafturi interne ascunse</span>
+            </span>
+          </div>
         </div>
 
         {visibleItems.length === 0 ? (
@@ -136,9 +204,22 @@ export function DeliveryRoom({
               Drafturile încărcate de creatori trec mai întâi prin auditul ANPC și QA-ul agenției.
             </p>
           </div>
+        ) : filteredItems.length === 0 ? (
+          <div className="mt-8 rounded-[28px] border border-white/[0.07] bg-[#0B0C10] p-10 text-center">
+            <p className="text-sm text-white/65">
+              Niciun clip în acest filtru de aprobare.
+            </p>
+            <button
+              type="button"
+              onClick={() => setStatusFilter("all")}
+              className="mt-4 rounded-full bg-[#15161C] px-4 py-1.5 font-mono text-xs text-white transition-colors hover:bg-white hover:text-black"
+            >
+              Arată toate clipurile
+            </button>
+          </div>
         ) : (
           <div className="mt-8 grid gap-7 lg:grid-cols-2">
-            {visibleItems.map((item) => {
+            {filteredItems.map((item) => {
               const creator = findCreator(item.creatorId);
               const isApproved = item.status === "brand_approved";
               const isRevision = item.status === "revision_requested";
@@ -332,6 +413,12 @@ export function DeliveryRoom({
                     {item.brandFeedback && (
                       <div className="mt-3 rounded-[16px] border border-[#D97706]/30 bg-[#D97706]/15 px-3.5 py-2.5 text-xs text-[#FBBF24]">
                         <strong>Feedback trimis:</strong> {item.brandFeedback}
+                      </div>
+                    )}
+
+                    {actionErrorById[item.id] && (
+                      <div className="mt-3 rounded-[16px] border border-[#DC2626]/30 bg-[#DC2626]/15 px-3.5 py-2.5 text-xs text-[#F87171]">
+                        {actionErrorById[item.id]}
                       </div>
                     )}
                   </div>
