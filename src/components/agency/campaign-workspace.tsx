@@ -42,7 +42,7 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
   const graph = campaign.matchSummary;
   const mix = useMemo(() => (graph ? simulateMix(graph, campaign.budgetEur, budget) : null), [graph, campaign.budgetEur, budget]);
   const shownIds = view === "naive" ? (graph?.naiveMix.creatorIds ?? []) : (mix?.creatorIds ?? []);
-  const qa = useQaDeliverables(campaign.id, campaign.deliverables);
+  const qa = useQaDeliverables(campaign.id, campaign.deliverables, (c) => setStatus(c.status));
   const toReview = qa.items.filter((d) => d.status === "uploaded" || d.status === "ai_checked").length;
 
   const minBudget = Math.max(1_000, Math.round((campaign.budgetEur * 0.3) / 500) * 500);
