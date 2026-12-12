@@ -18,9 +18,9 @@ import {
   MOCK_CONCEPTS_VOLTZ,
   MOCK_CREATORS,
 } from "@/lib/mock-data";
-import type { BriefExtracted, Niche, TikTokConcept } from "@/types/schema";
+import { BUCKETS, type BriefExtracted, type Niche, type TikTokConcept } from "@/types/schema";
 
-export const CONCEPT_IMAGES_BUCKET = "concept-images";
+export const CONCEPT_IMAGES_BUCKET = BUCKETS.conceptImages;
 export const CONCEPT_IMAGE_TIMEOUT_MS = 45_000;
 
 const conceptImageUrlMemoryCache = new SimpleLruCache<string, string>(

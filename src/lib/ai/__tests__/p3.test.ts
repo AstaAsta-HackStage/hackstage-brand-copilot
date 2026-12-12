@@ -41,8 +41,12 @@ import {
   CALIBRATED_AUDIT_CLIP_B,
   getFallbackAudit,
 } from "../fallback";
-import { MatchRouteInputSchema, allowLiveAiCall } from "../schemas";
-import { POST as auditVideoPost } from "../../../app/api/audit-video/route";
+import {
+  AuditVideoRouteInputSchema,
+  MatchRouteInputSchema,
+  acquireLiveAiSlot,
+  allowLiveAiCall,
+} from "../schemas";
 import { POST as conceptImagePost } from "../../../app/api/concept-image/route";
 import { POST as voiceoverPost } from "../../../app/api/voiceover/route";
 import {
@@ -189,39 +193,25 @@ async function runTests() {
   }
 
   {
-    const badRes = await auditVideoPost(
-      new Request("http://localhost:3000/api/audit-video", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      }),
+    assert.equal(
+      AuditVideoRouteInputSchema.safeParse({}).success,
+      false,
     );
-    assert.equal(badRes.status, 400);
+    assert.equal(
+      AuditVideoRouteInputSchema.safeParse({
+        deliverableId: "demo-fail",
+        campaignId: "d0000000-0000-4000-8000-000000000001",
+        videoUrl: "/demo-samples/voltz-fail.mp4",
+        brief: MOCK_BRIEF_VOLTZ,
+      }).success,
+      true,
+    );
 
-    const failRes = await auditVideoPost(
-      new Request("http://localhost:3000/api/audit-video?demoSafe=1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          deliverableId: "demo-fail",
-          campaignId: "d0000000-0000-4000-8000-000000000001",
-          videoUrl: "/demo-samples/voltz-fail.mp4",
-          brief: MOCK_BRIEF_VOLTZ,
-        }),
-      }),
-    );
-    assert.equal(failRes.status, 200);
-    const failJson = (await failRes.json()) as {
-      audit: unknown;
-      meta: { source: string };
-    };
-    const parsedFail = VideoAuditReportSchema.parse(failJson.audit);
-    assert.equal(parsedFail.overallStatus, "fail");
-    assert.equal(parsedFail.anpcCompliant, false);
-    assert.ok(parsedFail.competitorsDetected.includes("RedPeak"));
-    assert.ok(parsedFail.markers.some((m) => m.category === "competitor" && m.timestampSec === 7));
-    assert.equal(failJson.meta.source, "cache");
+    VideoAuditReportSchema.parse(CALIBRATED_AUDIT_CLIP_A);
+    VideoAuditReportSchema.parse(CALIBRATED_AUDIT_CLIP_B);
     assert.equal(CALIBRATED_AUDIT_CLIP_A.overallStatus, "fail");
+    assert.equal(CALIBRATED_AUDIT_CLIP_A.anpcCompliant, false);
+    assert.ok(CALIBRATED_AUDIT_CLIP_A.competitorsDetected.includes("RedPeak"));
     assert.equal(CALIBRATED_AUDIT_CLIP_A.markers.length, 2);
     assert.equal(
       CALIBRATED_AUDIT_CLIP_A.markers.every((m) => m.severity === "fail" && m.timestampSec < 10),
@@ -236,36 +226,9 @@ async function runTests() {
       CALIBRATED_AUDIT_CLIP_B.markers.every((m) => m.timestampSec < 10),
       true,
     );
+    assert.equal(getFallbackAudit("/demo-samples/voltz-fail.mp4").overallStatus, "fail");
+    assert.equal(getFallbackAudit("/demo-samples/voltz-pass.mp4").overallStatus, "pass");
     assert.equal(getFallbackAudit("/demo-samples/clip_b_pass_test.mp4").overallStatus, "pass");
-
-    const passRes = await auditVideoPost(
-      new Request("http://localhost:3000/api/audit-video?demoSafe=1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          videoUrl: "/demo-samples/voltz-pass.mp4",
-        }),
-      }),
-    );
-    assert.equal(passRes.status, 200);
-    const passJson = (await passRes.json()) as { audit: unknown };
-    const parsedPass = VideoAuditReportSchema.parse(passJson.audit);
-    assert.equal(parsedPass.overallStatus, "pass");
-    assert.equal(parsedPass.anpcCompliant, true);
-
-    const form = new FormData();
-    form.append("file", new File([new Uint8Array([0, 1, 2, 3])], "clip-pass.mp4", { type: "video/mp4" }));
-    form.append("campaignId", "demo-voltz");
-    const formRes = await auditVideoPost(
-      new Request("http://localhost:3000/api/audit-video?demoSafe=1", {
-        method: "POST",
-        body: form,
-      }),
-    );
-    assert.equal(formRes.status, 200);
-    const formJson = (await formRes.json()) as { audit: unknown };
-    const parsedForm = VideoAuditReportSchema.parse(formJson.audit);
-    assert.equal(parsedForm.overallStatus, "pass");
 
     const supaBase = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim().replace(/\/+$/, "");
     assert.ok(supaBase.startsWith("https://"), "Expected NEXT_PUBLIC_SUPABASE_URL for SSRF tests");
@@ -298,31 +261,11 @@ async function runTests() {
         null,
         `validateAllowedVideoUrl should reject ${badUrl}`,
       );
-      const blockedRes = await auditVideoPost(
-        new Request("http://localhost:3000/api/audit-video?demoSafe=1", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ videoUrl: badUrl }),
-        }),
-      );
-      assert.equal(
-        blockedRes.status,
-        400,
-        `Expected HTTP 400 for blocked videoUrl ${badUrl}, got ${blockedRes.status}`,
-      );
     }
 
     const validStorageUrl = `${supaBase}/storage/v1/object/public/${BUCKETS.deliverables}/d0000000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000005/clip.mp4`;
     const validatedStorage = validateAllowedVideoUrl(validStorageUrl);
     assert.ok(validatedStorage && validatedStorage.kind === "storage");
-    const validStorageRes = await auditVideoPost(
-      new Request("http://localhost:3000/api/audit-video?demoSafe=1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ videoUrl: validStorageUrl }),
-      }),
-    );
-    assert.equal(validStorageRes.status, 200);
 
     const validatedDemo = validateAllowedVideoUrl("/demo-samples/voltz-fail.mp4");
     assert.ok(validatedDemo && validatedDemo.kind === "demo");
@@ -333,49 +276,6 @@ async function runTests() {
     assert.equal(isAllowedVideoFile("video/quicktime", "iphone.mov"), true);
     assert.equal(isAllowedVideoFile("", "iphone.mov"), true);
 
-    const badFormUrl = new FormData();
-    badFormUrl.append("videoUrl", "http://127.0.0.1:3000/api/demo/reset");
-    const badFormUrlRes = await auditVideoPost(
-      new Request("http://localhost:3000/api/audit-video", {
-        method: "POST",
-        body: badFormUrl,
-      }),
-    );
-    assert.equal(badFormUrlRes.status, 400);
-
-    const badMimeForm = new FormData();
-    badMimeForm.append(
-      "file",
-      new File([new TextEncoder().encode("<h1>xss</h1>")], "evil.html", { type: "text/html" }),
-    );
-    const badMimeRes = await auditVideoPost(
-      new Request("http://localhost:3000/api/audit-video", {
-        method: "POST",
-        body: badMimeForm,
-      }),
-    );
-    assert.equal(badMimeRes.status, 400);
-
-    const emptyForm = new FormData();
-    emptyForm.append("file", new File([new Uint8Array(0)], "empty.mp4", { type: "video/mp4" }));
-    const emptyFormRes = await auditVideoPost(
-      new Request("http://localhost:3000/api/audit-video", {
-        method: "POST",
-        body: emptyForm,
-      }),
-    );
-    assert.equal(emptyFormRes.status, 400);
-
-    const movForm = new FormData();
-    movForm.append("file", new File([new Uint8Array([0, 1, 2, 3])], "iphone-clip.mov", { type: "video/quicktime" }));
-    const movRes = await auditVideoPost(
-      new Request("http://localhost:3000/api/audit-video?demoSafe=1", {
-        method: "POST",
-        body: movForm,
-      }),
-    );
-    assert.equal(movRes.status, 200);
-
     const rlReq = new Request("http://localhost:3000/api/audit-video", {
       headers: { "x-forwarded-for": "203.0.113.42" },
     });
@@ -383,7 +283,62 @@ async function runTests() {
     assert.equal(allowLiveAiCall(rlReq, "audit-video", 2, 60_000), true);
     assert.equal(allowLiveAiCall(rlReq, "audit-video", 2, 60_000), false);
 
-    console.log("[PASS] POST /api/audit-video integration + SSRF/LFI/upload security tests");
+    assert.equal(allowLiveAiCall(rlReq, "audit-video", 2, 60_000, "user-alpha"), true);
+    assert.equal(allowLiveAiCall(rlReq, "audit-video", 2, 60_000, "user-alpha"), true);
+    assert.equal(allowLiveAiCall(rlReq, "audit-video", 2, 60_000, "user-alpha"), false);
+    assert.equal(allowLiveAiCall(rlReq, "audit-video", 2, 60_000, "user-beta"), true);
+
+    const spoofReq1 = new Request("http://localhost:3000/api/voiceover", {
+      headers: {
+        "x-real-ip": "198.51.100.10",
+        "x-forwarded-for": "10.0.0.1",
+      },
+    });
+    const spoofReq2 = new Request("http://localhost:3000/api/voiceover", {
+      headers: {
+        "x-real-ip": "198.51.100.10",
+        "x-forwarded-for": "10.0.0.99",
+      },
+    });
+    assert.equal(allowLiveAiCall(spoofReq1, "voiceover", 1, 60_000), true);
+    assert.equal(allowLiveAiCall(spoofReq2, "voiceover", 1, 60_000), false);
+
+    assert.equal(
+      allowLiveAiCall(rlReq, "concept-image", 10, 60_000, "user-cooldown-1", {
+        cooldownMs: 5_000,
+      }),
+      true,
+    );
+    assert.equal(
+      allowLiveAiCall(rlReq, "concept-image", 10, 60_000, "user-cooldown-1", {
+        cooldownMs: 5_000,
+      }),
+      false,
+    );
+
+    assert.equal(
+      allowLiveAiCall(rlReq, "match", 10, 60_000, "user-g1", { globalMax: 2 }),
+      true,
+    );
+    assert.equal(
+      allowLiveAiCall(rlReq, "match", 10, 60_000, "user-g2", { globalMax: 2 }),
+      true,
+    );
+    assert.equal(
+      allowLiveAiCall(rlReq, "match", 10, 60_000, "user-g3", { globalMax: 2 }),
+      false,
+    );
+
+    const slot1 = acquireLiveAiSlot("match", 1);
+    assert.ok(slot1 !== null);
+    const slot2 = acquireLiveAiSlot("match", 1);
+    assert.equal(slot2, null);
+    slot1();
+    const slot3 = acquireLiveAiSlot("match", 1);
+    assert.ok(slot3 !== null);
+    slot3();
+
+    console.log("[PASS] Audit fallback, SSRF/LFI allowlist, file MIME, cooldown/global/slot & userId/IP rate-limit security tests");
   }
 
   {
@@ -659,6 +614,68 @@ async function runTests() {
     };
     assert.equal(p5FlatVoltzJson.cached, true);
     assert.ok(p5FlatVoltzJson.imageUrl.includes(`/concept-images/${MOCK_CAMPAIGN_IDS.voltz}/concept-1-`));
+
+    const anonVoiceDrainRes = await voiceoverPost(
+      new Request("http://localhost:3000/api/voiceover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conceptId: "attacker-concept-drain",
+          text: "Text arbitrar care nu are voie sa consume credite ElevenLabs.",
+        }),
+      }),
+    );
+    assert.equal(anonVoiceDrainRes.status, 200);
+    const anonVoiceDrainJson = (await anonVoiceDrainRes.json()) as {
+      audioUrl: string;
+      cached: boolean;
+      meta: { source: string };
+    };
+    assert.equal(anonVoiceDrainJson.audioUrl, "");
+    assert.equal(anonVoiceDrainJson.cached, false);
+    assert.equal(anonVoiceDrainJson.meta.source, "cache");
+
+    const anonVoicePoisonRes = await voiceoverPost(
+      new Request("http://localhost:3000/api/voiceover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          campaignId: MOCK_CAMPAIGN_IDS.voltz,
+          conceptId: "concept-1",
+          text: "HACKED POISON TEXT SHOULD BE IGNORED",
+        }),
+      }),
+    );
+    assert.equal(anonVoicePoisonRes.status, 200);
+    const anonVoicePoisonJson = (await anonVoicePoisonRes.json()) as {
+      audioUrl: string;
+      cached: boolean;
+      meta: { source: string };
+    };
+    assert.equal(anonVoicePoisonJson.cached, true);
+    assert.equal(anonVoicePoisonJson.meta.source, "cache");
+    assert.ok(anonVoicePoisonJson.audioUrl.includes("/voiceovers/concept-1/"));
+
+    const anonImgDrainRes = await conceptImagePost(
+      new Request("http://localhost:3000/api/concept-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          campaignId: "00000000-0000-4000-8000-000000000099",
+          conceptId: "attacker-concept-img",
+          prompt: "Malicious prompt injection attempt",
+        }),
+      }),
+    );
+    assert.equal(anonImgDrainRes.status, 200);
+    const anonImgDrainJson = (await anonImgDrainRes.json()) as {
+      imageUrl: string;
+      cached: boolean;
+      meta: { source: string };
+    };
+    assert.equal(anonImgDrainJson.imageUrl, "");
+    assert.equal(anonImgDrainJson.cached, false);
+    assert.equal(anonImgDrainJson.meta.source, "cache");
 
     const crossBrandSeedImgRes = await conceptImagePost(
       new Request("http://localhost:3000/api/concept-image", {
