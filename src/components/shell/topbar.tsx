@@ -13,7 +13,7 @@
  */
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Building2, Check, ChevronsUpDown, Clapperboard, Tag, X, type LucideIcon } from "lucide-react";
 import { MOCK_AGENCIES, getCampaign } from "@/lib/mock-data";
 import { agencyThemeCss, findAgency, readAgencyCookieClient, writeAgencyCookie } from "./agency-theme";
@@ -45,6 +45,8 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
   const router = useRouter();
   const params = useSearchParams();
   const demoSafe = useSyncExternalStore(subscribeDemoSafe, readDemoSafeClient, () => false);
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
+  const logoRef = useRef<HTMLImageElement>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const urlAgency = findAgency(params.get(QUERY_KEYS.agency));
 
@@ -60,11 +62,20 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
     return () => clearTimeout(t);
   }, [confirmReset]);
 
+  // An SSR'd <img> can fail before hydration, when onError isn't attached yet: check after every commit
+  // (cheap; once marked failed the <img> unmounts, so this settles).
+  useEffect(() => {
+    const img = logoRef.current;
+    if (img && img.complete && img.naturalWidth === 0) setFailedLogo(img.getAttribute("src"));
+  });
+
   if (pathname.startsWith("/pitch")) return null;
 
   const activeRole = roleFromPath(pathname);
   const agency = urlAgency ?? findAgency(cookieAgencySlug) ?? MOCK_AGENCIES[0];
   const campaign = getCampaign(params.get(QUERY_KEYS.campaign) ?? "");
+  // Logo with name fallback: a logo URL that failed to load is remembered so the bar shows dot + name instead.
+  const showLogo = Boolean(agency.logoUrl) && failedLogo !== agency.logoUrl;
   // Never label the bar with another tenant's campaign (Wave + ?campaign=<Trotix> renders Wave's own room).
   const contextCampaign = campaign && campaign.agencyId === agency.id ? campaign : null;
 
@@ -103,11 +114,27 @@ export function Topbar({ cookieAgencySlug }: { cookieAgencySlug?: string }) {
 
       {/* Agency switcher — native select overlaid for a11y + native mobile picker */}
       <div className="relative inline-flex h-11 min-w-11 max-w-full items-center gap-2 justify-self-start rounded-full px-1.5 transition-colors hover:bg-white/[0.06] focus-within:ring-2 focus-within:ring-brand/40 sm:px-2">
-        <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: "var(--agency-accent)" }} />
-        {/* 390 px: first word only ("Wave", "Nova") so the name never ends in "…" next to the role pills. */}
-        <span className="truncate text-[13px] font-medium tracking-[-0.02em] sm:hidden">{agency.name.split(" ")[0]}</span>
-        <span className="hidden truncate text-sm font-medium tracking-[-0.02em] sm:inline">{agency.name}</span>
-        <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-white/50" />
+        {showLogo ? (
+          // White-label logo (P6 on-dark SVG, 320×96): 32 px tall ≈ 107 px wide. Falls back to dot + name if it fails.
+          // eslint-disable-next-line @next/next/no-img-element -- tiny static SVG, next/image adds nothing here
+          <img
+            ref={logoRef}
+            src={agency.logoUrl!}
+            alt={agency.name}
+            width={107}
+            height={32}
+            className="h-8 w-auto shrink-0"
+            onError={() => setFailedLogo(agency.logoUrl)}
+          />
+        ) : (
+          <>
+            <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: "var(--agency-accent)" }} />
+            {/* 390 px: first word only ("Wave", "Nova") so the name never ends in "…" next to the role pills. */}
+            <span className="truncate text-[13px] font-medium tracking-[-0.02em] sm:hidden">{agency.name.split(" ")[0]}</span>
+            <span className="hidden truncate text-sm font-medium tracking-[-0.02em] sm:inline">{agency.name}</span>
+          </>
+        )}
+        <ChevronsUpDown aria-hidden className="hidden size-3.5 shrink-0 text-white/50 sm:block" />
         <select
           aria-label="Agenție activă"
           className="absolute inset-0 cursor-pointer appearance-none bg-surface-2 text-white opacity-0 focus-visible:outline-none"
