@@ -7,7 +7,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { ArrowUpRight } from "lucide-react";
-import { AI_LABEL, type AgencyTenant, type CampaignDetail } from "@/types/schema";
+import { AI_LABEL, type AgencyTenant, type CampaignDetail, type Niche } from "@/types/schema";
 import { getCreatorPortraitSrc, type BudgetSimulation } from "./pitch-fallback-data";
 import type { StageCreatorCard } from "./pitch-3d-stage";
 
@@ -44,7 +44,22 @@ interface PitchHeroProps {
   onJumpToBudget?: () => void;
 }
 
-const HERO_CHAPTERS = [
+const HERO_NICHE_SHORT: Record<Niche, string> = {
+  music: "Muzică",
+  gaming_tech: "Gaming",
+  fitness_sports: "Fitness",
+  food_street: "Street",
+  comedy: "Comedie",
+  beauty_lifestyle: "Beauty",
+};
+
+function formatRoList(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  if (items.length === 2) return `${items[0]} și ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")} și ${items[items.length - 1]}`;
+}
+
+const HERO_CHAPTERS_BASE = [
   {
     code: "01",
     progressTarget: 0.04,
@@ -60,14 +75,6 @@ const HERO_CHAPTERS = [
     line2: "Cadru cu cadru.",
     caption:
       "Niciun clip nu intră live fără marcaj #ad vizibil în primele 3 secunde și zero produse rivale în decor.",
-  },
-  {
-    code: "03",
-    progressTarget: 0.92,
-    line1: "4 nișe.",
-    line2: "O campanie.",
-    caption:
-      "Muzică, Gaming, Sport și Street — fiecare creator cu scenariul lui, brand-safety verificat și reach real.",
   },
 ] as const;
 
@@ -189,9 +196,44 @@ export function PitchHero({
     { scope: containerRef, dependencies: [motionEnabled, isClientQrView, campaign.id], revertOnUpdate: true },
   );
 
+  const heroChapters = useMemo(() => {
+    const seen = new Set<string>();
+    const uniqueNiches: string[] = [];
+    for (const cc of campaign.creators) {
+      const niche = cc.creator?.niche;
+      if (!niche) continue;
+      const label = HERO_NICHE_SHORT[niche];
+      if (!seen.has(label)) {
+        seen.add(label);
+        uniqueNiches.push(label);
+      }
+    }
+    const ch3Line1 =
+      uniqueNiches.length > 0
+        ? uniqueNiches.length === 1
+          ? "1 nișă."
+          : `${uniqueNiches.length} nișe.`
+        : `${Math.max(1, campaign.creators.length)} creatori.`;
+    const ch3Caption =
+      uniqueNiches.length > 0
+        ? `${formatRoList(uniqueNiches)} — fiecare creator cu scenariul lui, brand-safety verificat și reach real.`
+        : "Fiecare creator din mix are scenariul lui personalizat, brand-safety verificat și reach unic.";
+
+    return [
+      ...HERO_CHAPTERS_BASE,
+      {
+        code: "03",
+        progressTarget: 0.92,
+        line1: ch3Line1,
+        line2: "O campanie.",
+        caption: ch3Caption,
+      },
+    ] as const;
+  }, [campaign.creators]);
+
   const handleSelectChapter = (idx: number) => {
     setActiveChapterIdx(idx);
-    const target = HERO_CHAPTERS[idx]?.progressTarget ?? 0;
+    const target = heroChapters[idx]?.progressTarget ?? 0;
     gsap.to(scrollProgressRef, {
       current: target,
       duration: 0.75,
@@ -199,7 +241,7 @@ export function PitchHero({
     });
   };
 
-  const activeChapter = HERO_CHAPTERS[activeChapterIdx] ?? HERO_CHAPTERS[0];
+  const activeChapter = heroChapters[activeChapterIdx] ?? heroChapters[0];
   const watermarkWord = campaign.brandName.split(" ")[0].toUpperCase();
 
   return (
@@ -383,7 +425,7 @@ export function PitchHero({
 
           <div className="pointer-events-auto flex items-center gap-3">
             <div className="flex items-center gap-2" role="group" aria-label="Capitole 3D">
-              {HERO_CHAPTERS.map((ch, idx) => {
+              {heroChapters.map((ch, idx) => {
                 const isActive = idx === activeChapterIdx;
                 return (
                   <button

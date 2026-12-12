@@ -368,19 +368,23 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
                     </p>
                   </div>
 
-                  <div className="mt-3 flex gap-1.5">
+                  <div className="mt-1 flex gap-1.5">
                     {concept.scriptBeats.map((_, i) => (
                       <button
                         key={i}
                         type="button"
                         aria-label={`Beat ${i + 1}`}
                         onClick={() => setActiveBeatIdx(i)}
-                        className="h-1.5 flex-1 rounded-full transition-colors"
-                        style={{
-                          backgroundColor:
-                            i === activeBeatIdx ? accentColor : "rgba(255,255,255,0.28)",
-                        }}
-                      />
+                        className="flex min-h-[40px] flex-1 items-center"
+                      >
+                        <span
+                          className="block h-1.5 w-full rounded-full transition-colors"
+                          style={{
+                            backgroundColor:
+                              i === activeBeatIdx ? accentColor : "rgba(255,255,255,0.28)",
+                          }}
+                        />
+                      </button>
                     ))}
                   </div>
                 </div>
