@@ -174,7 +174,7 @@ export function DeliveryRoom({
                       key={key}
                       type="button"
                       onClick={() => setStatusFilter(key)}
-                      className={`rounded-full px-3.5 py-1 font-mono text-[11px] transition-colors ${
+                      className={`min-h-[40px] rounded-full px-4 py-2 font-mono text-xs transition-colors ${
                         active
                           ? "bg-white font-medium text-black"
                           : "text-white/60 hover:text-white"
@@ -256,7 +256,7 @@ export function DeliveryRoom({
                       </div>
 
                       <span
-                        className={`rounded-full border px-3 py-1 font-mono text-[11px] font-medium ${
+                        className={`rounded-full border px-3 py-1 font-mono text-xs font-medium ${
                           isApproved
                             ? "border-[#16A34A]/30 bg-[#16A34A]/15 text-[#4ADE80]"
                             : isRevision
@@ -304,8 +304,8 @@ export function DeliveryRoom({
                             className="object-cover opacity-35 blur-[1px]"
                           />
                           <div className="absolute inset-0 flex items-center justify-center bg-black/60 p-4">
-                            <div className="flex h-full w-full max-w-[165px] flex-col justify-between rounded-[20px] border border-white/20 bg-[#0B0C10]/90 p-3.5 text-white shadow-2xl">
-                              <div className="flex items-center justify-between font-mono text-[9px] text-[#4ADE80]">
+                            <div className="flex h-full w-full max-w-[175px] flex-col justify-between rounded-[20px] border border-white/20 bg-[#0B0C10]/90 p-3.5 text-white shadow-2xl">
+                              <div className="flex items-center justify-between font-mono text-xs text-[#4ADE80]">
                                 <span>#ad OK</span>
                                 <span>{item.durationSec ?? 15}s</span>
                               </div>
@@ -313,11 +313,11 @@ export function DeliveryRoom({
                                 <span className="flex size-8 items-center justify-center rounded-full border border-white/30 bg-white/10">
                                   <Play className="size-3.5 fill-white text-white" />
                                 </span>
-                                <span className="font-mono text-[10px] text-white/75">
+                                <span className="font-mono text-xs text-white/75">
                                   {creator?.handle ?? "@creator"}
                                 </span>
                               </div>
-                              <div className="truncate font-mono text-[9px] text-white/45">
+                              <div className="truncate font-mono text-xs text-white/50">
                                 {item.videoUrl.split("/").pop()}
                               </div>
                             </div>
@@ -343,14 +343,14 @@ export function DeliveryRoom({
                     {markers.length > 0 && (
                       <div className="mt-4 space-y-3">
                         <div>
-                          <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.04em] text-white/50">
+                          <div className="mb-1 flex items-center justify-between font-mono text-xs uppercase tracking-[0.04em] text-white/55">
                             <span>00:00 • Timeline Audit AI</span>
                             <span className="tabular-nums">{formatTime(duration)}</span>
                           </div>
-                          <div className="relative flex h-5 items-center">
+                          <div className="relative flex h-11 items-center">
                             <div className="h-[2px] w-full bg-white/15" />
                             {markers.map((m, idx) => {
-                              const pct = Math.min(96, Math.max(4, (m.timestampSec / duration) * 100));
+                              const pct = Math.min(94, Math.max(6, (m.timestampSec / duration) * 100));
                               const isSelected = idx === activeMarkerIdx;
                               const dotColor =
                                 m.severity === "fail"
@@ -365,13 +365,18 @@ export function DeliveryRoom({
                                   title={`${formatTime(m.timestampSec)} — ${m.label}`}
                                   aria-label={`Salt la ${formatTime(m.timestampSec)}: ${m.label}`}
                                   onClick={() => seekAndSelectMarker(item.id, idx, m.timestampSec)}
-                                  style={{ left: `${pct}%`, backgroundColor: dotColor }}
-                                  className={`absolute -translate-x-1/2 rounded-full transition-transform ${
-                                    isSelected
-                                      ? "size-3.5 ring-2 ring-white ring-offset-2 ring-offset-[#0B0C10]"
-                                      : "size-2.5 opacity-80 hover:scale-125 hover:opacity-100"
-                                  }`}
-                                />
+                                  style={{ left: `${pct}%` }}
+                                  className="group/marker absolute flex min-h-[44px] min-w-[44px] -translate-x-1/2 items-center justify-center"
+                                >
+                                  <span
+                                    style={{ backgroundColor: dotColor }}
+                                    className={`block rounded-full transition-transform ${
+                                      isSelected
+                                        ? "size-3.5 ring-2 ring-white ring-offset-2 ring-offset-[#0B0C10]"
+                                        : "size-3 opacity-85 group-hover/marker:scale-125 group-hover/marker:opacity-100"
+                                    }`}
+                                  />
+                                </button>
                               );
                             })}
                           </div>
@@ -386,7 +391,7 @@ export function DeliveryRoom({
                                 type="button"
                                 onClick={() => seekAndSelectMarker(item.id, idx, m.timestampSec)}
                                 style={isSelected ? { borderColor: accentColor } : undefined}
-                                className={`flex w-full items-start gap-3 rounded-[14px] border border-transparent px-3 py-1.5 text-left transition-colors ${
+                                className={`flex min-h-[44px] w-full items-center gap-3 rounded-[14px] border border-transparent px-3 py-2 text-left transition-colors ${
                                   isSelected ? "bg-[#15161C] text-white" : "hover:bg-[#15161C]/60"
                                 }`}
                               >
@@ -401,7 +406,7 @@ export function DeliveryRoom({
 
                         {activeMarker?.fixSuggestion && (
                           <div className="border-t border-white/[0.08] pt-2.5 text-xs text-white/60">
-                            <span className="font-mono text-[10px] uppercase tracking-[0.04em] text-white/45">
+                            <span className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
                               Detaliu ({formatTime(activeMarker.timestampSec)}):{" "}
                             </span>
                             <span className="text-white/85">{activeMarker.fixSuggestion}</span>
