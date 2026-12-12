@@ -14,7 +14,7 @@ import { OfferCard, canFilm } from "./offer-card";
 import { UploadAudit } from "./upload-audit";
 
 const TABS = ["offer", "ideas", "upload"] as const;
-const TAB_LABEL: Record<(typeof TABS)[number], string> = { offer: "Ofertă", ideas: "Idei", upload: "Upload" };
+const TAB_LABEL: Record<(typeof TABS)[number], string> = { offer: "Ofertă", ideas: "Idei", upload: "Încarcă" };
 
 export function CreatorPortal({ campaign, offer: initialOffer }: { campaign: CampaignDetail; offer: CampaignCreator; previous?: DeliverableItem }) {
   const [tab, setTab] = useQueryState("tab", parseAsStringLiteral(TABS).withDefault("offer"));
@@ -26,10 +26,23 @@ export function CreatorPortal({ campaign, offer: initialOffer }: { campaign: Cam
     .filter((d) => d.creatorId === offer.creatorId)
     .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))[0];
   const creator = offer.creator;
+  const ideaCount = Math.min(offer.concepts.length, 3); // the studio shows at most 3
+  // The hero pill follows this creator's latest clip, not only the campaign (QA: Radu's clip was refused
+  // but the hero still said "Poți filma").
+  const clipStatus = previous?.status;
+  const pill: { text: string; tone: "ok" | "warn" | "bad" } = !canFilm(campaign)
+    ? { text: "Așteptăm aprobarea brandului", tone: "warn" }
+    : clipStatus === "agency_rejected" || clipStatus === "revision_requested"
+      ? { text: "Clip trimis înapoi · Refă-l", tone: "bad" }
+      : clipStatus === "brand_approved"
+        ? { text: "Aprobat de brand · Poți posta", tone: "ok" }
+        : clipStatus
+          ? { text: "Clip trimis · În verificare", tone: "warn" }
+          : { text: "Aprobat de brand · Poți filma", tone: "ok" };
   useLiveRefresh(campaign.id, offer.creatorId);
   const next =
     tab === "offer" && canFilm(campaign)
-      ? { to: "ideas" as const, label: "Vezi cele 3 idei" }
+      ? { to: "ideas" as const, label: ideaCount === 1 ? "Vezi ideea" : `Vezi cele ${ideaCount} idei` }
       : tab === "ideas" && canFilm(campaign)
         ? { to: "upload" as const, label: "Am filmat · Încarcă clipul" }
         : null;
@@ -48,13 +61,18 @@ export function CreatorPortal({ campaign, offer: initialOffer }: { campaign: Cam
           followers={creator?.followers ?? 0}
           brandName={campaign.brandName}
           feeEur={offer.allocatedFeeEur}
-          ready={canFilm(campaign)}
+          pill={pill}
           concepts={offer.concepts}
         />
       </div>
       {/* Desktop: left rail (switch creator · tabs), content on the right. Mobile: one column. */}
       <aside className="contents lg:sticky lg:top-24 lg:flex lg:flex-col lg:gap-6">
 
+      {campaign.creators.length > 1 && (
+        <p className="-mb-2 font-[family-name:var(--font-ls-mono)] text-[11px] tracking-[0.04em] text-white/45 uppercase lg:mb-0">
+          Demo · alt creator
+        </p>
+      )}
       {campaign.creators.length > 1 && (
         <nav aria-label="Schimbă creatorul (demo)" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
           {campaign.creators.map((c) => (
