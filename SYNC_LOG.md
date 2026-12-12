@@ -17,6 +17,8 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[18:45] [P4 → @ALL] `/creator` drops the WebGL spheres: its desktop hero now shows the creator's 3 ideas as an animated 9:16 card stack (CSS 3D, AI checks ticking in). DESIGN.md §1/§5 updated (no WebGL on `/creator`). Without `?campaign`, `/creator` opens the active agency's campaign (`?agency` > `hs_agency` cookie > Wave): Nova → Trotix, no more Wave's VOLTZ under Nova's red shell.**
+
 - **[18:21] [P2 → @P4 @P5] P2 error messages are in Romanian**
   - Every `error` from `/api/{creators,campaigns,deliverables,brief}` is now a short Romanian sentence, safe to show as it is (P4's brief intake, P5's Delivery Room and pitch footer already do). Codes and shapes are unchanged.
   - A 409 for a step the campaign or clip can't take now says to reload the page; `details` gained `from` and `to` next to `allowed`.
