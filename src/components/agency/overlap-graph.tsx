@@ -58,7 +58,7 @@ function CreatorCard({ data }: NodeProps<CreatorNode>) {
       </span>
       <span className="flex min-w-0 flex-col">
         <span className={cn(display, "truncate text-[13px] font-medium")}>{data.label}</span>
-        <span className="truncate font-[family-name:var(--font-ls-mono)] text-[10px] tabular-nums text-white/55">
+        <span className="truncate font-[family-name:var(--font-ls-mono)] text-[11px] tabular-nums text-white/55">
           {NICHE_LABEL[data.niche as keyof typeof NICHE_LABEL]} · {formatCompact(data.followers)}
         </span>
       </span>
@@ -83,7 +83,11 @@ type OverlapEdgeType = Edge<OverlapEdgeData, "overlap">;
 
 /** Straight edge whose % label is an HTML chip in React Flow's label layer, lifted above the node cards. */
 function OverlapEdge({ sourceX, sourceY, targetX, targetY, style, data }: EdgeProps<OverlapEdgeType>) {
-  const [path, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY });
+  const [path, midX, midY] = getStraightPath({ sourceX, sourceY, targetX, targetY });
+  // Edges between opposite creators cross the brand badge (centred on 0,0): slide their label to 30 % of the line.
+  const crossesBrand = Math.hypot(midX, midY) < 64;
+  const labelX = crossesBrand ? sourceX + (targetX - sourceX) * 0.3 : midX;
+  const labelY = crossesBrand ? sourceY + (targetY - sourceY) * 0.3 : midY;
   return (
     <>
       <BaseEdge path={path} style={style} />

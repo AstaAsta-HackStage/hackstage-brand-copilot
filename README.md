@@ -1,7 +1,7 @@
 # HackStage Brand Copilot — white-label pentru agenții de talente
 
 **HackStage AI 2026** · 12–13 Decembrie · HALO Events Center · Provocarea 03: *Brand Partnerships* · Ticket `HS-2PFGS5`
-**Demo live:** `<URL Vercel>` · **Repo:** https://github.com/AstaAsta-HackStage/hackstage-brand-copilot
+**Demo live:** https://hackstage-brand-copilot.vercel.app · **Repo:** https://github.com/AstaAsta-HackStage/hackstage-brand-copilot
 
 Platformă white-label (model „Shopify”) pentru agenții de talente: brandul trimite un brief, agenția alege creatorii cu **suprapunere minimă de audiență**, creatorul primește concepte și își încarcă clipul, un **audit video AI** prinde încălcările ANPC / concurență, iar brandul aprobă doar livrabilele curate.
 
@@ -44,10 +44,11 @@ Workflow: branch `feat/pN-<topic>` → PR către `main`; P1 face merge la 2 ore.
 | `@xyflow/react` | graful de suprapunere a audienței |
 | `recharts` | grafice buget / reach |
 | `gsap`, `@gsap/react` | animații pitch microsite |
+| `three`, `@react-three/fiber`, `@react-three/drei` | sferele 3D de audiență (hero Agenție / pitch) |
 | `nuqs` | stare în URL (`?budget=`) |
 | `qrcode.react` | cod QR live |
 
-Fonturi (licență OFL, `next/font/google`): Cormorant Garamond, Space Grotesk, Inter, Space Mono.
+Fonturi (licență OFL, `next/font/google`): Manrope, IBM Plex Mono (DESIGN.md v2 · Studio Noir); pitch-ul folosește încă Cormorant Garamond, Space Grotesk, Inter, Space Mono până migrează.
 
 ## Modele și tool-uri AI folosite (Art. 5.2 / 9.2)
 | Tool / model | Folosire în produs |
