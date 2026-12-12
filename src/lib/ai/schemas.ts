@@ -5,6 +5,7 @@ import {
   AuditCategorySchema,
   AuditSeveritySchema,
   BriefExtractedSchema,
+  NicheSchema,
   ScriptBeatSchema,
 } from "@/types/schema";
 
@@ -80,7 +81,7 @@ export const MatchRouteInputSchema = z.object({
     .optional(),
   campaignId: z.string().optional(),
   brief: BriefExtractedSchema,
-  budgetEur: z.number().finite().positive().max(1_000_000),
+  budgetEur: z.number().finite().min(0).max(1_000_000),
   maxCreators: z.number().int().min(1).max(8).default(4),
   includeConcepts: z.boolean().default(true),
   persist: z.boolean().optional(),
@@ -136,6 +137,36 @@ export const VoiceoverRouteInputSchema = z.object({
 });
 export type VoiceoverRouteInput = z.infer<typeof VoiceoverRouteInputSchema>;
 
+export const ConceptImageRouteInputSchema = z.object({
+  campaignId: z.string().optional(),
+  creatorId: z.string().optional(),
+  conceptId: z.string().trim().min(1).max(120),
+  prompt: z.string().trim().min(1).max(1500).optional(),
+  brandName: z.string().trim().min(1).max(200).optional(),
+  title: z.string().trim().min(1).max(300).optional(),
+  hook: z.string().trim().min(1).max(600).optional(),
+  action: z.string().trim().min(1).max(600).optional(),
+  niche: NicheSchema.optional(),
+  speechText: z.string().trim().min(1).max(1200).optional(),
+  brief: BriefExtractedSchema.optional(),
+  concept: z
+    .object({
+      title: z.string().min(1),
+      hook0to3s: z.string().optional(),
+      scriptBeats: z.array(ScriptBeatSchema).optional(),
+    })
+    .optional(),
+  creator: z
+    .object({
+      fullName: z.string().optional(),
+      handle: z.string().optional(),
+      niche: NicheSchema.optional(),
+      tone: z.string().optional(),
+    })
+    .optional(),
+});
+export type ConceptImageRouteInput = z.infer<typeof ConceptImageRouteInputSchema>;
+
 export async function withTimeout<T>(
   promise: Promise<T>,
   timeoutMs: number,
@@ -162,7 +193,7 @@ const liveAiWindows = new Map<string, { count: number; resetAt: number }>();
 
 export function allowLiveAiCall(
   req: Request,
-  bucket: "match" | "audit-video" | "voiceover",
+  bucket: "match" | "audit-video" | "voiceover" | "concept-image",
   maxPerWindow: number,
   windowMs = 10 * 60 * 1000,
 ): boolean {
@@ -194,7 +225,7 @@ export function allowLiveAiCall(
 }
 
 export function logP3(
-  route: "match" | "audit-video" | "voiceover",
+  route: "match" | "audit-video" | "voiceover" | "concept-image",
   info: Record<string, string | number | boolean | undefined>,
 ): void {
   const fields = Object.entries(info)

@@ -17,6 +17,11 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[20:50] [P2 → @P3 @ALL] Every Gemini text call runs on `gemini-4-hydrogen` with `ThinkingLevel.MEDIUM` (team decision)**
+  - P2 done: `/api/brief` (extraction 4–6 s, whole live brief 15–24 s, still under its 20 s / 45 s limits).
+  - @P3: `buildConceptThinkingConfig` (`api/match/route.ts:72`) and `buildAuditThinkingConfig` (`lib/ai/audit.ts:460`) are still `LOW`. Medium thinks longer, so re-measure against the hydrogen timeouts (16 s concepts, 18 s audit) before a timeout drops to `gemini-3.5-flash-lite` or the cache.
+  - Not hydrogen by nature: embeddings (`gemini-embedding-001`) and image generation.
+
 - **[20:45] [P1 → @ALL @P3 @P5 @P6] Reset lock + concept-image groundwork**
   - Reset: `NEXT_PUBLIC_DEMO_RESET_SECRET` is gone (it shipped the secret in the JS bundle). New `GET /api/demo/unlock?key=…` sets the httpOnly `hs_presenter` cookie (12 h); only then does the topbar show the reset dot. `POST /api/demo/reset` accepts that cookie or the header `x-demo-secret`; without `DEMO_RESET_SECRET` it is refused in production. Locally: `/api/demo/unlock?key=dev`. @P6: the runbook needs one step "open `/api/demo/unlock?key=…` once on Laptop 1".
   - `src/types/schema.ts` (additive): `TikTokConcept.imageUrl?: string`, `BUCKETS.conceptImages = "concept-images"` (public, jpeg/png/webp, 5 MB, writes with the service role only; migration `20261212210000`). `next.config.ts` allows `next/image` from `…supabase.co/storage/v1/object/public/**`. @P3 uploads the pregenerated images; @P5 renders `imageUrl` when present and keeps today's fallback when absent. `reset_demo` is unchanged until the images exist.

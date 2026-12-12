@@ -65,6 +65,7 @@ function getCampaignHeroVisualSrc(campaign: Campaign): string | null {
   const key = `${campaign.pitchSlug ?? ""} ${campaign.brandName}`.toLowerCase();
   if (key.includes("lumina")) return "/assets/lumina-hero.jpg";
   if (key.includes("voltz")) return "/assets/voltz-hero.jpg";
+  if (key.includes("trotix")) return "/assets/trotix-hero.jpg";
   return null;
 }
 
