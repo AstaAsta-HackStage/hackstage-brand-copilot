@@ -2,7 +2,7 @@
 
 ## Logistică
 - Dacă pleci spre Brașov la ~12:00: stabilește dimineață ordinea pe scenă sau desemnează un **co-speaker de rezervă** care știe scriptul.
-- Pe scenă: laptop Agenție (P4), telefon Creator cu clipul A încărcat în galerie, ecran mare cu QR. Backup: videoul OpenScreen local + `demoSafe=1`.
+- Pe scenă: laptop Agenție (P4), telefon Creator cu `clip_a_fail_test.mp4` salvat în galerie, ecran mare cu QR. Backup: videoul OpenScreen local + `demoSafe=1`.
 - Reset Demo înainte de intrare. Telefon: mod avion off, Wi-Fi conectat, luminozitate max.
 
 ## Script cronometrat
@@ -21,6 +21,8 @@ Repetă de 3 ori cu cronometru. Dacă depășești 3:50, taie din 2:25–3:15 (Q
 2. **„De ce ar folosi WBT același site cu o agenție rivală?”** — Nu le amestecăm: model Shopify white-label multi-tenant. Fiecare agenție are propriul URL și branding; baza izolează strict prin `agency_id` creatorii, tarifele și pitch-urile.
 3. **„De unde aveți datele reale de audiență / overlap?”** — La hackathon am respectat Art. 9.5 GDPR: 40 de creatori fictivi, structurați realist pe 6 bule. În producție, modulul se leagă la Meta și TikTok Creator Marketplace API și la istoricul intern al agenției.
 4. **„Cum garantezi că nu dă rateuri auditul video pe branduri noi?”** — Auditul e Pre-Check pentru creator și Copilot pentru manager, nu postează automat: orice alertă ANPC sau de concurență are timestamp clicabil, ca managerul să decidă în 10 secunde în QA Gate.
+
+5b. **„Clipurile sunt filmate sau generate?”** — Pentru demo le-am generat cu AI (Gemini) și le-am etichetat EU AI Act, ca să nu folosim persoane reale sau mărci reale (Art. 9.1 / 9.5); concurentul e brandul fictiv BlitzVolt. Auditul funcționează identic pe orice `.mp4` filmat cu telefonul — putem urca acum un clip filmat pe loc, dacă doriți.
 
 ## Întrebări suplimentare probabile
 5. **„Cum câștigați bani?”** — Abonament SaaS per agenție + comision opțional pe campanie la deliverables aprobate. (Ipoteză de prezentat ca direcție, nu ca date validate.)

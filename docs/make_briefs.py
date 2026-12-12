@@ -65,7 +65,7 @@ build(
          "Marcaj legal ANPC <b>#ad / #parteneriat</b> afișat pe ecran și rostit verbal încă din primele secunde ale clipului.",
          "Ton energic, autentic, fără promisiuni exagerate de performanță."]),
      ("Strict interzis", [
-         "Apariția în cadru a oricărui produs concurent: <b>RedBull, Monster, Hell</b>.",
+         "Apariția în cadru a oricărui produs concurent: <b>RedBull, Monster, Hell, BlitzVolt</b>.",
          "Asocierea produsului cu consum excesiv sau cu minori.",
          "Afirmații medicale sau de performanță garantată."]),
      ("Livrabile", ["3 clipuri verticale 9:16, 15–30 secunde, per creator selectat.",
