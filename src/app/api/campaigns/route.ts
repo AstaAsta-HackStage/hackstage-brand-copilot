@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { AGENCY_COOKIE } from "@/lib/routes";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { fromCreateCampaignRequest, toCampaign, type CampaignRow } from "@/lib/supabase/mappers";
+import { resolveAgencyId } from "@/lib/supabase/tenant";
 import {
   CreateCampaignRequestSchema,
   type ApiError,
@@ -15,8 +17,11 @@ const PG_UNIQUE_VIOLATION = "23505";
 const PG_FOREIGN_KEY_VIOLATION = "23503";
 
 export async function GET(request: NextRequest) {
+  // Without agencyId, use the agency picked in the topbar (hs_agency cookie), then Wave. A wrong explicit id still fails.
   const parsed = AgencyQuerySchema.safeParse({
-    agencyId: request.nextUrl.searchParams.get("agencyId") ?? undefined,
+    agencyId:
+      request.nextUrl.searchParams.get("agencyId") ||
+      resolveAgencyId(request.cookies.get(AGENCY_COOKIE)?.value),
   });
   if (!parsed.success) {
     return NextResponse.json<ApiError>(
