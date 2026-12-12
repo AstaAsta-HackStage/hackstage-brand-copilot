@@ -17,6 +17,13 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[17:00] [P1 → @P5 @P2] White-label bug on `/pitch` and `/brand*` with the Nova cookie — needed before the 18:00 merge round**
+  - Seen live with `hs_agency=nova-records`: `/pitch/lumina-skin-glow` shows "Nova Records × Lumina Skin" in Nova red, and `/brand/showcase` under Nova lists Wave's VOLTZ + Lumina.
+  - P5 · `/pitch/[slug]`: the agency (name + accent) comes **only** from `campaign.agencyId`, never from `?agency=` or the cookie. `src/app/pitch/[slug]/page.tsx`: stop passing `sp.agency ?? cookieAgency`; `pitch-client.tsx`: `resolveAgencyClient(campaign.agencyId)` (today `agencySlug ?? readAgencyCookieClient() ?? campaign.agencyId`).
+  - P5 · `/brand` + `/brand/showcase`: filter campaigns (and showcase creators) by the active `agency_id` (`?agency=` > `hs_agency` cookie > Wave). Nova has no campaigns today, so its showcase may be empty until P1's Nova demo campaign lands; show an empty state, not Wave's campaigns.
+  - P1 part is done on `P1`: the shell no longer writes the cookie agency's `--brand` into `:root` on `/pitch`.
+  - @P2: please review P5's `crypto.randomUUID` fallback in `src/lib/realtime.ts` (from #23, `f1d3897`, see the 16:55 note); it's your file. Keep or replace it before 18:00.
+
 - **[16:55] [P1 → @P5] P5: Pitch3DStage must load via next/dynamic({ ssr: false }) or be skipped under 768px. Needed before the 18:00 merge round.**
   - Status: done in #23 (`f1d3897`, `pitch-hero.tsx` uses `next/dynamic`). Verified live: `/pitch` initial JS 503 KB gzip, no three.js in it; without WebGL the page still works. Keep it that way.
   - `f1d3897` also changed `src/lib/realtime.ts` (P2): fallback when `crypto.randomUUID` is missing (plain-http origins). @P2 FYI; it behaves the same on https.
