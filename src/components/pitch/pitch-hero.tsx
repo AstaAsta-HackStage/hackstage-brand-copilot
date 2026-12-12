@@ -101,16 +101,49 @@ export function PitchHero({
         clearProps: "transform",
       });
 
-      gsap.to(".hero-layer-back", {
-        y: -28,
-        scale: 1.03,
+      const scrollTriggerCfg = {
+        trigger: containerRef.current,
+        start: "top top",
+        end: "bottom top",
+        scrub: 0.6,
+      };
+
+      gsap.to(".hero-scroll-watermark", {
+        x: -85,
+        y: 40,
         ease: "none",
-        scrollTrigger: {
-          trigger: containerRef.current,
-          start: "top top",
-          end: "bottom top",
-          scrub: 0.8,
-        },
+        scrollTrigger: scrollTriggerCfg,
+      });
+
+      gsap.to(".hero-scroll-copy", {
+        y: -36,
+        ease: "none",
+        scrollTrigger: scrollTriggerCfg,
+      });
+
+      gsap.to(".hero-scroll-stage", {
+        y: 28,
+        ease: "none",
+        scrollTrigger: scrollTriggerCfg,
+      });
+
+      gsap.fromTo(
+        ".hero-scroll-photo",
+        { scale: 1.18, yPercent: -6 },
+        { scale: 1.0, yPercent: 10, ease: "none", scrollTrigger: scrollTriggerCfg },
+      );
+
+      gsap.to(".hero-scroll-ring", {
+        rotation: 42,
+        y: -42,
+        ease: "none",
+        scrollTrigger: scrollTriggerCfg,
+      });
+
+      gsap.to(".hero-scroll-hud", {
+        y: -18,
+        ease: "none",
+        scrollTrigger: scrollTriggerCfg,
       });
 
       const handleMove = (e: PointerEvent) => {
@@ -119,13 +152,35 @@ export function PitchHero({
         const rect = el.getBoundingClientRect();
         const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
         const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
-        gsap.to(".hero-layer-back", { x: nx * -12, y: ny * -8, duration: 0.6, ease: "power2.out" });
-        gsap.to(".hero-layer-front", { x: nx * 14, y: ny * 10, duration: 0.6, ease: "power2.out" });
+        gsap.to(".hero-tilt-card", {
+          rotateY: nx * 9,
+          rotateX: ny * -7,
+          transformPerspective: 1100,
+          duration: 0.55,
+          ease: "power2.out",
+        });
+        gsap.to(".hero-ptr-photo", { x: nx * -16, y: ny * -10, duration: 0.6, ease: "power2.out" });
+        gsap.to(".hero-ptr-ring", { x: nx * 20, y: ny * 14, duration: 0.6, ease: "power2.out" });
+      };
+
+      const handleLeave = () => {
+        gsap.to(".hero-tilt-card", {
+          rotateX: 0,
+          rotateY: 0,
+          duration: 0.6,
+          ease: "power2.out",
+        });
+        gsap.to(".hero-ptr-photo", { x: 0, y: 0, duration: 0.6, ease: "power2.out" });
+        gsap.to(".hero-ptr-ring", { x: 0, y: 0, duration: 0.6, ease: "power2.out" });
       };
 
       const node = containerRef.current;
       node?.addEventListener("pointermove", handleMove);
-      return () => node?.removeEventListener("pointermove", handleMove);
+      node?.addEventListener("pointerleave", handleLeave);
+      return () => {
+        node?.removeEventListener("pointermove", handleMove);
+        node?.removeEventListener("pointerleave", handleLeave);
+      };
     },
     { scope: containerRef },
   );
@@ -170,10 +225,18 @@ export function PitchHero({
         ))}
       </div>
 
+      {/* Drifting editorial watermark depth plane */}
+      <div
+        aria-hidden="true"
+        className="hero-scroll-watermark pointer-events-none absolute -right-8 top-6 select-none font-serif text-[14vw] font-semibold leading-none tracking-tight text-[#F4EFE6]/[0.03]"
+      >
+        {campaign.brandName.split(" ")[0].toUpperCase()}
+      </div>
+
       <div className="relative mx-auto max-w-6xl px-4 pb-12 pt-10 sm:px-8 sm:pt-14">
         {/* 2-Column Editorial Hero + Interactive Product Stage */}
         <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
-          <div className="min-w-0 lg:col-span-6">
+          <div className="hero-scroll-copy min-w-0 lg:col-span-6">
             <div className="hero-stagger mb-4 flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center rounded-[2px] bg-[#F4EFE6] px-2.5 py-1">
                 <img
@@ -212,26 +275,31 @@ export function PitchHero({
           </div>
 
           {/* 2.5D Layered Bespoke Studio Visual + Grounded Hotspots */}
-          <div className="hero-stagger min-w-0 lg:col-span-6">
-            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14]">
-              <img
-                src={heroImageSrc}
-                alt={`${campaign.brandName} studio key visual`}
-                className="hero-layer-back absolute inset-[-3%] h-[106%] w-[106%] object-cover object-center opacity-95"
-              />
+          <div className="hero-stagger hero-scroll-stage min-w-0 lg:col-span-6">
+            <div className="hero-tilt-card relative aspect-[16/10] w-full overflow-hidden rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14] will-change-transform">
+              <div className="hero-scroll-photo pointer-events-none absolute inset-[-10%] h-[120%] w-[120%] will-change-transform">
+                <img
+                  src={heroImageSrc}
+                  alt={`${campaign.brandName} studio key visual`}
+                  className="hero-ptr-photo h-full w-full object-cover object-center opacity-95 will-change-transform"
+                />
+              </div>
 
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070B14] via-[#070B14]/25 to-transparent"
               />
 
-              <svg
-                viewBox="0 0 360 225"
-                className="hero-layer-front pointer-events-none relative h-full w-full opacity-45"
-                aria-hidden="true"
-              >
-                <circle cx="215" cy="112" r="84" fill="none" stroke="rgba(198,168,125,0.28)" strokeDasharray="3 5" />
-              </svg>
+              <div className="hero-scroll-ring pointer-events-none absolute inset-0 flex items-center justify-center will-change-transform">
+                <svg
+                  viewBox="0 0 360 225"
+                  className="hero-ptr-ring h-full w-full opacity-55 will-change-transform"
+                  aria-hidden="true"
+                >
+                  <circle cx="215" cy="112" r="84" fill="none" stroke="rgba(198,168,125,0.34)" strokeDasharray="3 5" />
+                  <circle cx="215" cy="112" r="106" fill="none" stroke="rgba(244,239,230,0.12)" />
+                </svg>
+              </div>
 
               {/* Subtle Art. 9.2 EU AI Act credit */}
               <div className="absolute right-3 top-3 rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14]/75 px-2 py-0.5 font-mono text-[10px] text-[#9BA3B4] backdrop-blur-sm">
@@ -265,7 +333,7 @@ export function PitchHero({
               })}
 
               {/* Floating active callout anchored clean at bottom-left */}
-              <div className="absolute inset-x-3.5 bottom-3.5 rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14]/90 px-3.5 py-2.5 backdrop-blur-sm">
+              <div className="hero-scroll-hud absolute inset-x-3.5 bottom-3.5 rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14]/90 px-3.5 py-2.5 backdrop-blur-sm will-change-transform">
                 <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#C6A87D]">
                   {activeSpot.label}
                 </div>
