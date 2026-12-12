@@ -2,7 +2,7 @@ import { ApiError as GeminiApiError, GoogleGenAI, ThinkingLevel, type Part } fro
 import Exa from "exa-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { requireAgencyAccess } from "@/lib/auth";
+import { canManageAgency, checkAccess } from "@/lib/auth";
 import { isDemoSafe } from "@/lib/demo";
 import { MOCK_BRIEF_BY_DEMO_KEY, MOCK_CAMPAIGN_IDS } from "@/lib/mock-data";
 import {
@@ -95,14 +95,14 @@ export async function POST(request: NextRequest) {
     return badRequest("Linkul trebuie să înceapă cu http:// sau https://");
   }
 
-  const denied = await requireAgencyAccess(req.agencyId);
-  if (denied) return denied;
+  const access = await checkAccess((u) => canManageAgency(u, req.agencyId));
+  if (access.denied) return access.denied;
 
   const demoKey = req.demoKey ?? guessDemoKey(file?.name ?? req.url);
   if (req.demoKey && !file && !req.url) return cachedBrief(demoKey, started, "preset");
   if (isDemoSafe(request)) return cachedBrief(demoKey, started, "demo-safe");
 
-  if (!allowLiveBrief(clientIp(request))) {
+  if (!allowLiveBrief(access.user.id)) {
     console.warn("[api/brief] live brief limit reached, answering from the cache", { agencyId: req.agencyId });
     return cachedBrief(demoKey, started, "limit");
   }
@@ -178,26 +178,20 @@ function cachedBrief(demoKey: DemoKey, started: number, reason: FallbackReason) 
   );
 }
 
-// The route is public and every live brief pays for Gemini and Exa calls, so each IP gets a few per window
-// and then the cached answer.
+// Every live brief pays for Gemini and Exa calls, so each account gets a few per window and then the cached
+// answer. Counting per account, not per IP, keeps one person from using up a whole venue's Wi-Fi.
 // The count lives in this instance's memory: Fluid Compute reuses instances, which stops a client stuck in a
-// loop, not a spread-out attack (that needs a Vercel Firewall rule). A venue's Wi-Fi puts a whole room behind
-// one IP, so the limit is generous.
+// loop, not a determined user (that needs a shared store).
 const LIVE_BRIEFS_PER_WINDOW = 10;
 const LIVE_BRIEF_WINDOW_MS = 10 * 60 * 1000;
-const liveBriefsByIp = new Map<string, number[]>();
+const liveBriefsByUser = new Map<string, number[]>();
 
-/** Vercel overwrites both headers with the caller's real IP, so a client can't choose its own. */
-function clientIp(request: NextRequest): string {
-  return request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
-}
-
-/** Counts the run when this IP may start a live brief now. */
-function allowLiveBrief(ip: string): boolean {
+/** Counts the run when this account may start a live brief now. */
+function allowLiveBrief(userId: string): boolean {
   const now = Date.now();
-  const recent = (liveBriefsByIp.get(ip) ?? []).filter((t) => now - t < LIVE_BRIEF_WINDOW_MS);
+  const recent = (liveBriefsByUser.get(userId) ?? []).filter((t) => now - t < LIVE_BRIEF_WINDOW_MS);
   const allowed = recent.length < LIVE_BRIEFS_PER_WINDOW;
-  liveBriefsByIp.set(ip, allowed ? [...recent, now] : recent);
+  liveBriefsByUser.set(userId, allowed ? [...recent, now] : recent);
   return allowed;
 }
 
