@@ -552,7 +552,7 @@ export function LineReveal({
   return (
     <span className={className}>
       {lines.map((l, i) => (
-        <span key={i} className="block overflow-hidden pb-[0.06em]">
+        <span key={i} className="-mb-[0.18em] block overflow-hidden pb-[0.24em]">
           <span
             className="block motion-reduce:transform-none! motion-reduce:transition-none!"
             style={{
