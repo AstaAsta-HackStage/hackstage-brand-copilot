@@ -130,12 +130,12 @@ export function PitchQrFooter({
           <h3 className="mt-1.5 font-serif text-2xl font-medium">
             {isAlreadyApproved
               ? "Campanie aprobată și trimisă către creatori"
-              : "Ești gata să pornim producția?"}
+              : "Trimite undă verde echipei"}
           </h3>
           <p className="mt-2 text-sm text-[#9BA3B4]">
             {isAlreadyApproved
               ? "Creatorii din mix au primit ofertele și conceptele pe telefon. Urmărește clipurile verificate în tab-ul Delivery Room."
-              : "La aprobare, ofertele pleacă automat către creatorii selectați, iar fiecare clip filmat trece prin Pre-Check ANPC înainte să ajungă la tine."}
+              : "La un click distanță, creatorii primesc invitația și briefing-ul în telefon, iar tu urmărești aici doar clipurile gata verificate ANPC."}
           </p>
 
           <button

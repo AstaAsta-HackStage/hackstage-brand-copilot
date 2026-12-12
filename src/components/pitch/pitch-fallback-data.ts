@@ -4,7 +4,7 @@ import {
   type CampaignCreator,
   type CampaignDetail,
   type CreatorProfile,
-  type OverlapGraphData,
+  type Niche,
 } from "@/types/schema";
 import { AGENCY_COOKIE } from "@/lib/routes";
 import {
@@ -529,6 +529,102 @@ export function resolveCampaignClient(slugOrId?: string | null): CampaignDetail 
       lower.includes(c.brandName.toLowerCase().split(" ")[0] ?? ""),
   );
   return fuzzy ?? pool[0];
+}
+
+const MALE_HANDLES_OR_PREFIXES = [
+  "vlad",
+  "tudor",
+  "rares",
+  "radu",
+  "sorin",
+  "cosmin",
+  "mici",
+  "mihai",
+  "andrei",
+  "bogdan",
+  "matei",
+  "victor",
+  "stefan",
+  "george",
+  "dragos",
+  "razvan",
+  "dan",
+  "paul",
+  "adi",
+  "alex.",
+  "cristi",
+  "edi",
+  "iasi",
+];
+
+export function getCreatorPortraitSrc(
+  handle: string,
+  avatarUrl?: string | null,
+  niche?: Niche,
+): string {
+  if (avatarUrl) return avatarUrl;
+
+  const h = handle.toLowerCase();
+  const isMale =
+    MALE_HANDLES_OR_PREFIXES.some((prefix) => h.includes(prefix)) && !h.includes("alex.lifts");
+
+  if (isMale) {
+    if (niche === "gaming_tech" || h.includes("radu") || h.includes("tudor.fps") || h.includes("tech")) {
+      return "/assets/pitch-media/creator-gaming.jpg";
+    }
+    return "/assets/pitch-media/creator-street.jpg";
+  }
+
+  switch (niche) {
+    case "music":
+      return "/assets/pitch-media/creator-music.jpg";
+    case "gaming_tech":
+      return "/assets/pitch-media/creator-gaming.jpg";
+    case "fitness_sports":
+      return "/assets/pitch-media/creator-fitness.jpg";
+    case "food_street":
+      return "/assets/pitch-media/creator-street.jpg";
+    case "beauty_lifestyle":
+      return "/assets/pitch-media/creator-beauty.jpg";
+    case "comedy":
+      return "/assets/pitch-media/creator-comedy.jpg";
+  }
+
+  if (h.includes("mara") || h.includes("beats")) {
+    return "/assets/pitch-media/creator-music.jpg";
+  }
+  if (h.includes("bianca")) {
+    return "/assets/pitch-media/creator-gaming.jpg";
+  }
+  if (h.includes("anca") || h.includes("lifts")) {
+    return "/assets/pitch-media/creator-fitness.jpg";
+  }
+  if (h.includes("eliza") || h.includes("daria") || h.includes("elena")) {
+    return "/assets/pitch-media/creator-beauty.jpg";
+  }
+  return "/assets/pitch-media/creator-comedy.jpg";
+}
+
+const STORYBOARD_FALLBACK_CYCLE = [
+  "/assets/pitch-media/story-music.jpg",
+  "/assets/pitch-media/story-gaming.jpg",
+  "/assets/pitch-media/story-fitness.jpg",
+  "/assets/pitch-media/story-beauty.jpg",
+] as const;
+
+export function getStoryboardFrameSrc(niche?: Niche, conceptIndex = 0): string {
+  switch (niche) {
+    case "music":
+      return "/assets/pitch-media/story-music.jpg";
+    case "gaming_tech":
+      return "/assets/pitch-media/story-gaming.jpg";
+    case "fitness_sports":
+      return "/assets/pitch-media/story-fitness.jpg";
+    case "beauty_lifestyle":
+      return "/assets/pitch-media/story-beauty.jpg";
+    default:
+      return STORYBOARD_FALLBACK_CYCLE[Math.abs(conceptIndex) % STORYBOARD_FALLBACK_CYCLE.length];
+  }
 }
 
 export function readAgencyCookieClient(): string | null {
