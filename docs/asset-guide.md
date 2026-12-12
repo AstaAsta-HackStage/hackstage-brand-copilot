@@ -1,5 +1,15 @@
 # Ghid de asseturi (P6) — în `public/assets/`
 
+> **Actualizat după DESIGN.md v2 (Studio Noir).** Ce folosește aplicația acum:
+>
+> | Fișier | Unde apare |
+> |---|---|
+> | `voltz-hero.jpg`, `lumina-hero.jpg` | vitrina `/brand/showcase`, Delivery Room, fallback static pentru 3D |
+> | `pitch-media/creator-*.jpg`, `pitch-media/story-*.jpg` | portrete creatori și story-uri în pitch / vitrină (P5) |
+> | `public/demo-samples/*.mp4` | QA Gate, Delivery Room: `voltz-fail` / `voltz-pass` (demo live, @radu.respawn), `voltz-pass-alexandra` (@alex.lifts.cluj), `lumina-pass-eliza` (@eliza.glowup), `voltz-pass-mara` / `-anca`, `voltz-fail-tudor` (fallback pitch). Toate generate cu AI → etichetă EU AI Act. |
+>
+> SVG-urile de mai jos sunt din v1 (obsidian + Cormorant + GSAP 2.5D) și **nu mai sunt folosite** în `src/`. Logo-urile pot fi legate prin `agency.logoUrl` (P1), dar pe fundal negru au nevoie de variantă albă.
+
 Toate sunt desenate manual (SVG), originale, fără material terț (Art. 9.1). Nu sunt generate AI, deci nu au nevoie de eticheta EU AI Act; dacă le înlocuiești cu imagini Nano Banana 3 / Ideogram, adaugă eticheta în UI și listează tool-ul în README.
 
 | Fișier | Folosire | Notă |

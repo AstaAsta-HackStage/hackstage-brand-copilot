@@ -12,13 +12,21 @@ gsap.registerPlugin(useGSAP);
 
 interface ConceptsStudioProps {
   campaignId?: string;
+  brandName?: string;
+  pitchSlug?: string | null;
   creators: CampaignCreator[];
   accentColor: string;
 }
 
 const WAVEFORM_BARS = [0.45, 0.9, 0.65, 1.0, 0.55, 0.85, 0.7, 0.95, 0.5, 0.8, 0.6, 0.4];
 
-export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsStudioProps) {
+export function ConceptsStudio({
+  campaignId,
+  brandName,
+  pitchSlug,
+  creators,
+  accentColor,
+}: ConceptsStudioProps) {
   const firstPerCreator: {
     concept: TikTokConcept;
     creatorHandle: string;
@@ -164,7 +172,8 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
 
   const { concept, creatorHandle, creatorName, creatorNiche } = activeItem;
   const activeBeat = concept.scriptBeats[activeBeatIdx] ?? concept.scriptBeats[0];
-  const frameSrc = getStoryboardFrameSrc(creatorNiche, safeIdx);
+  const brandContext = `${pitchSlug ?? ""} ${brandName ?? ""}`;
+  const frameSrc = getStoryboardFrameSrc(creatorNiche, safeIdx, brandContext);
   const beatZoom = 1.02 + activeBeatIdx * 0.06;
 
   return (
@@ -184,10 +193,10 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
             </p>
           </div>
           <div className="flex flex-col items-start gap-1.5 sm:items-end">
-            <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-white/50">
+            <span className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
               Storyboard AI ……… (05)
             </span>
-            <span className="rounded-full bg-[#15161C] px-2.5 py-1 font-mono text-[10px] text-white/50">
+            <span className="rounded-full bg-[#15161C] px-2.5 py-1 font-mono text-xs text-white/55">
               {AI_LABEL}
             </span>
           </div>
@@ -206,7 +215,7 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
                   setSelectedIdx(idx);
                   setActiveBeatIdx(0);
                 }}
-                className={`rounded-full px-4 py-1.5 font-mono text-xs transition-colors ${
+                className={`min-h-[40px] rounded-full px-4 py-2 font-mono text-xs transition-colors ${
                   selected
                     ? "bg-white font-medium text-black"
                     : "bg-[#15161C] text-white/65 hover:bg-white hover:text-black"
@@ -286,7 +295,7 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
                   {audioStatus}
                 </span>
               ) : (
-                <span className="font-mono text-[11px] text-white/45">CTA: {concept.cta}</span>
+                <span className="font-mono text-xs text-white/50">CTA: {concept.cta}</span>
               )}
             </div>
           </div>
@@ -318,15 +327,15 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
               <div className="relative z-10 flex h-full flex-col justify-between p-4">
                 <div>
                   <div className="flex items-center justify-between border-b border-white/15 pb-2.5">
-                    <span className="inline-flex items-center gap-1 font-mono text-[10px] text-white/70">
-                      <Smartphone className="size-3" />
-                      STORYBOARD 9:16
+                    <span className="inline-flex items-center gap-1 font-mono text-xs text-white/70">
+                      <Smartphone className="size-3.5" />
+                      9:16
                     </span>
-                    <span className="rounded-full border border-[#16A34A]/35 bg-[#16A34A]/20 px-2 py-0.5 font-mono text-[10px] font-medium text-[#4ADE80] backdrop-blur-md">
-                      #ad · ANPC OK
+                    <span className="rounded-full border border-[#16A34A]/35 bg-[#16A34A]/20 px-2.5 py-0.5 font-mono text-xs font-medium text-[#4ADE80] backdrop-blur-md">
+                      #ad OK
                     </span>
                   </div>
-                  <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-white/75">
+                  <div className="mt-2 flex items-center justify-between font-mono text-xs text-white/75">
                     <span>{creatorHandle}</span>
                     <span>#parteneriat</span>
                   </div>
@@ -353,7 +362,7 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
                   )}
 
                   <span
-                    className="font-mono text-[10px] uppercase tracking-[0.04em]"
+                    className="font-mono text-xs uppercase tracking-[0.04em]"
                     style={{ color: accentColor }}
                   >
                     Cadru activ • {activeBeat?.sec ?? "0-3s"}
@@ -368,19 +377,23 @@ export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsSt
                     </p>
                   </div>
 
-                  <div className="mt-3 flex gap-1.5">
+                  <div className="mt-1 flex gap-1.5">
                     {concept.scriptBeats.map((_, i) => (
                       <button
                         key={i}
                         type="button"
                         aria-label={`Beat ${i + 1}`}
                         onClick={() => setActiveBeatIdx(i)}
-                        className="h-1.5 flex-1 rounded-full transition-colors"
-                        style={{
-                          backgroundColor:
-                            i === activeBeatIdx ? accentColor : "rgba(255,255,255,0.28)",
-                        }}
-                      />
+                        className="flex min-h-[40px] flex-1 items-center"
+                      >
+                        <span
+                          className="block h-1.5 w-full rounded-full transition-colors"
+                          style={{
+                            backgroundColor:
+                              i === activeBeatIdx ? accentColor : "rgba(255,255,255,0.28)",
+                          }}
+                        />
+                      </button>
                     ))}
                   </div>
                 </div>
