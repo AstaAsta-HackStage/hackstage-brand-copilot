@@ -216,7 +216,7 @@ function exaClient(): Exa {
   return (exa ??= new Exa(apiKey));
 }
 
-// Hydrogen on low thinking, like the P3 routes: the cheapest Gemini 4 setting that still reads the briefs right.
+// Every Gemini call in the app runs on hydrogen with medium thinking (team decision, Dec 12).
 const GEMINI_MODEL = "gemini-4-hydrogen";
 // Reading a 2-page brief takes 5-8 s. A one-off Gemini failure (overload, rate limit, timeout) gets one retry
 // instead of the demo brief.
@@ -263,7 +263,7 @@ async function generateJson<T>(
       model: GEMINI_MODEL,
       contents: [{ role: "user", parts }],
       config: {
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
         responseMimeType: "application/json",
         responseJsonSchema: jsonSchema,
         abortSignal: AbortSignal.timeout(timeoutMs),
