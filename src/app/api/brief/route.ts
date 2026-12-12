@@ -56,21 +56,21 @@ export async function POST(request: NextRequest) {
     try {
       form = await request.formData();
     } catch {
-      return badRequest("Could not read the upload");
+      return badRequest("Nu am putut citi fișierul încărcat");
     }
     const parsed = BriefRequestSchema.safeParse({
       agencyId: form.get("agencyId"),
       url: form.get("url") || undefined,
       demoKey: form.get("demoKey") || undefined,
     });
-    if (!parsed.success) return badRequest("Invalid brief request", z.flattenError(parsed.error).fieldErrors);
+    if (!parsed.success) return badRequest("Cererea pentru brief e invalidă", z.flattenError(parsed.error).fieldErrors);
     req = parsed.data;
 
     const upload = form.get("file");
     if (upload instanceof File && upload.size > 0) {
-      if (upload.type !== "application/pdf") return badRequest("The brief must be a PDF");
+      if (upload.type !== "application/pdf") return badRequest("Brief-ul trebuie să fie un PDF");
       if (upload.size > MAX_BRIEF_BYTES) {
-        return badRequest(`The PDF is larger than ${MAX_BRIEF_BYTES / 1024 / 1024} MB`);
+        return badRequest(`PDF-ul depășește ${MAX_BRIEF_BYTES / 1024 / 1024} MB`);
       }
       file = upload;
     }
@@ -79,19 +79,19 @@ export async function POST(request: NextRequest) {
     try {
       body = await request.json();
     } catch {
-      return badRequest("Body must be JSON or multipart/form-data");
+      return badRequest("Corpul cererii trebuie să fie JSON sau multipart/form-data");
     }
     const parsed = BriefRequestSchema.safeParse(body);
-    if (!parsed.success) return badRequest("Invalid brief request", z.flattenError(parsed.error).fieldErrors);
+    if (!parsed.success) return badRequest("Cererea pentru brief e invalidă", z.flattenError(parsed.error).fieldErrors);
     req = parsed.data;
   }
 
   if (!file && !req.url && !req.demoKey) {
-    return badRequest("Send a PDF brief, a brand URL or a demoKey");
+    return badRequest("Trimite un PDF cu brief-ul, linkul brandului sau un demoKey");
   }
   // The schema accepts any URL, javascript: and file: included; this one is fetched and saved as the brand's site.
   if (req.url && !["http:", "https:"].includes(URL.parse(req.url)?.protocol ?? "")) {
-    return badRequest("The link must start with http:// or https://");
+    return badRequest("Linkul trebuie să înceapă cu http:// sau https://");
   }
 
   const demoKey = req.demoKey ?? guessDemoKey(file?.name ?? req.url);
@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
       meta: { source: "live", ms: Date.now() - started },
     });
   } catch (err) {
-    if (err instanceof UnknownAgencyError) return badRequest("Unknown agency");
+    if (err instanceof UnknownAgencyError) return badRequest("Agenția nu există");
     console.error("[api/brief] failed to save the campaign, answering from the cache", {
       agencyId: req.agencyId,
       brand: brief.brandName,
@@ -276,10 +276,11 @@ async function generateJson<T>(
 }
 
 const EXTRACT_PROMPT = `You read a brand's campaign brief for a Romanian influencer agency and fill in the JSON schema.
+Write every text field in Romanian, also when the brief is in another language: translate it. Keep brand and product names, hashtags and slogans the brief quotes word for word exactly as written, because creators must say them that way.
 - brandName: the brand as written in the brief.
-- industry: a short category, e.g. "energy drinks", "skincare".
+- industry: a short category, e.g. "băuturi energizante", "cosmetice — îngrijirea pielii".
 - budgetEur: the total campaign budget in euros as a number (15.000 € -> 15000). Convert RON at 5 RON = 1 EUR. 0 if the brief gives none.
-- objective, targetAudience: one or two sentences each, in the brief's language.
+- objective, targetAudience: one or two sentences each.
 - mandatoryMessages: claims, hashtags or mentions every video must include.
 - forbiddenTopics: things the videos must not show or say.
 - competitorBrands: competitor brands named in the brief, or that must not appear.
@@ -348,7 +349,7 @@ function neutralRisk(summary: string, sources: RiskSource[] = []): BrandRiskRepo
 }
 
 function riskCheckSkipped(brandName: string): BrandRiskReport {
-  return neutralRisk(`The reputation check for ${brandName} didn't run, so this score is neutral, not a verdict.`);
+  return neutralRisk(`Verificarea reputației pentru ${brandName} nu a rulat, așa că scorul e neutru, nu un verdict.`);
 }
 
 type FoundArticle = { title: string; url: string; publishedAt?: string; text: string };
@@ -359,8 +360,8 @@ type RiskSubject = { brandName: string; brandUrl?: string; industry?: string };
 const RISK_PROMPT = (brandName: string, about: string) => `You check the public reputation of the brand "${brandName}"${about} for a Romanian influencer agency that is about to put its creators' faces next to it.
 Use only the articles below. Score 0 = safe to work with, 100 = very risky (scandals, recalls, fines, lawsuits, boycotts, misleading ads, targeting minors).
 Be brief, the agency reads this on one card:
-- summary: at most 2 sentences in English: the verdict and what drives it.
-- redFlags / positiveSignals: at most 3 each, one short sentence each, in English. Empty arrays when there are none.
+- summary: at most 2 sentences in Romanian: the verdict and what drives it.
+- redFlags / positiveSignals: at most 3 each, one short sentence each, in Romanian. Empty arrays when there are none.
 - sources: at most 5, the articles that back your findings, with their exact title and url from the list, publishedAt when given, and their sentiment toward the brand.
 Other companies, shops or products can share this name. Count an article only when it is about this brand (same website, industry or products). A namesake's trouble does not raise the score and is not a red flag; mention it in the summary only when people could confuse the two.
 An official site praising itself is not evidence of safety. Little or no news coverage means uncertainty, not risk. Do not invent facts or URLs.`;
@@ -415,7 +416,7 @@ async function assessRisk({ brandName, brandUrl, industry }: RiskSubject): Promi
   }
   const articles = [...byUrl.values()];
   if (!articles.length) {
-    return neutralRisk(`No public coverage of ${brandName} was found, so this score is neutral, not a verdict.`);
+    return neutralRisk(`Nu am găsit articole publice despre ${brandName}, așa că scorul e neutru, nu un verdict.`);
   }
 
   const articleList = articles
@@ -433,7 +434,7 @@ async function assessRisk({ brandName, brandUrl, industry }: RiskSubject): Promi
   } catch (err) {
     console.error("[api/brief] risk summary failed", { brandName, err });
     return neutralRisk(
-      `Found ${articles.length} articles about ${brandName}, but the AI summary failed, so this score is neutral, not a verdict.`,
+      `Am găsit ${articles.length} articole despre ${brandName}, dar rezumatul AI a eșuat, așa că scorul e neutru, nu un verdict.`,
       articles.map(({ title, url, publishedAt }) => ({ title, url, publishedAt })),
     );
   }
