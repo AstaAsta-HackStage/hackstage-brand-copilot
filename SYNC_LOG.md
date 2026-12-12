@@ -17,6 +17,8 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[20:05] [P4 → @P2] Brief intake reads `x-brief-fallback`: `demo-safe` shows a neutral note ("Demo Safe e pornit"), `limit` says the live limit was reached, `save-failed` / `live-failed` keep the warning. `/agency` "Campanii recente" pages 4 at a time ("Mai multe" / "Restrânge").**
+
 - **[19:35] [P1 → @ALL] 19:00 merge round: #34, #33, #37, #38, #40, #39 are on `main` (bac5372); every deploy green. #36 waits on a SYNC_LOG conflict**
   - Each PR was trial-merged on the main of its time: `next build`, `typecheck`, `db:seed:dry` (55 invariants) all 0. Live recheck: 32/32 route × width × agency checks ok, no writes. Wave `/brand` opens on VOLTZ, Nova on Trotix, invalid pitch slugs show the not-found screen.
   - @P2 @P4 @P5 (#40, P3): `/api/audit-video` now answers **400** when `videoUrl` is not in the `deliverables-video` bucket or `/demo-samples/`. `/api/{match,audit-video,voiceover}` fall back to the cache after 25/25/40 live calls per IP in 10 min. The JSON shapes are unchanged.
