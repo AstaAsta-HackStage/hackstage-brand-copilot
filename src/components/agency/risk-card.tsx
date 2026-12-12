@@ -1,4 +1,6 @@
-import { ExternalLink } from "lucide-react";
+"use client";
+import { ChevronDown, ExternalLink } from "lucide-react";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { BrandRiskReport } from "@/types/schema";
 import { AiBadge } from "./ai-badge";
@@ -14,6 +16,7 @@ const host = (url: string) => {
 
 /** A2 · Exa Brand Risk Score (0 = safe, 100 = very risky). */
 export function RiskCard({ risk }: { risk: BrandRiskReport | null }) {
+  const [allFlags, setAllFlags] = useState(false);
   if (!risk) {
     return (
       <section className={cn(card, "p-4")}>
@@ -33,7 +36,7 @@ export function RiskCard({ risk }: { risk: BrandRiskReport | null }) {
             <span className="font-[family-name:var(--font-ls-mono)] text-sm text-white/55">/100</span>
           </p>
         </div>
-        <span className={cn("rounded-full border px-2.5 py-0.5 text-xs font-medium", tone.pill)}>{RISK_LABEL[risk.riskLevel]}</span>
+        <span className={cn("shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium", tone.pill)}>{RISK_LABEL[risk.riskLevel]}</span>
       </div>
 
       <p className="line-clamp-3 text-sm leading-relaxed text-white/70">{risk.summary}</p>
@@ -41,14 +44,25 @@ export function RiskCard({ risk }: { risk: BrandRiskReport | null }) {
 
       {risk.redFlags.length > 0 && (
         <ul className="flex flex-col gap-2">
-          {/* two flags, written out in full (a row of "…" read as filler on the projector) */}
-          {risk.redFlags.slice(0, 2).map((flag) => (
+          {/* two flags written out in full (a row of "…" read as filler on the projector); the rest on demand */}
+          {risk.redFlags.slice(0, allFlags ? undefined : 2).map((flag) => (
             <li key={flag} className="flex gap-2 text-[13px] leading-snug">
               <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[#DC2626]" />
               <span>{flag}</span>
             </li>
           ))}
         </ul>
+      )}
+      {risk.redFlags.length > 2 && (
+        <button
+          type="button"
+          onClick={() => setAllFlags((v) => !v)}
+          aria-expanded={allFlags}
+          className="-mt-1 inline-flex min-h-10 items-center gap-1.5 self-start text-[13px] text-white/60 hover:text-white"
+        >
+          {allFlags ? "Arată mai puțin" : `Arată tot (${risk.redFlags.length})`}
+          <ChevronDown className={cn("size-4 transition-transform duration-300", allFlags && "rotate-180")} />
+        </button>
       )}
 
       {risk.sources.length > 0 && (

@@ -12,7 +12,7 @@ import { cn, formatCompact, formatEur } from "@/lib/utils";
 import type { CampaignDetail, CampaignStatus, MatchResponse, OverlapGraphData } from "@/types/schema";
 import { KpiStrip } from "./kpi-strip";
 import { AiBadge } from "./ai-badge";
-import { NICHE_LABEL, STATUS_LABEL, STATUS_TONE, card, display, eyebrow, initials, withAgency } from "./labels";
+import { NICHE_LABEL, STATUS_LABEL, STATUS_TONE, card, display, eyebrow, creatorInitials, withAgency } from "./labels";
 import { OverlapGraph } from "./overlap-graph";
 import { QaGate } from "./qa-gate";
 import { RiskCard } from "./risk-card";
@@ -161,7 +161,7 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
                 tab === t ? "bg-white/95 font-medium text-black" : "text-white/70 hover:text-white",
               )}
             >
-              {t === "deal" ? "Deal & Overlap" : "QA Gate"}
+              {t === "deal" ? "Mix & audiență" : "Verificare clipuri"}
               {t === "qa" && toReview > 0 && (
                 <span className="rounded-full bg-brand px-1.5 font-[family-name:var(--font-ls-mono)] text-[11px] text-brand-foreground tabular-nums">{toReview}</span>
               )}
@@ -261,7 +261,7 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
                   return (
                     <li key={id} className="flex items-center gap-3 py-2.5">
                       <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[11px] font-semibold text-[color-mix(in_oklab,var(--brand),white_45%)]">
-                        {initials(c.label)}
+                        {creatorInitials(c.id, c.label)}
                       </span>
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className={cn(display, "truncate text-sm font-medium")}>{c.label}</span>

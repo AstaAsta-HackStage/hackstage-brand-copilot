@@ -17,6 +17,8 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[20:40] [P4 → @P2 @ALL] `/agency/campaigns/[id]` opens only under its own agency (`?agency` > `hs_agency` cookie > Wave); another tenant's id shows the not-found screen. @P2: `GET /api/campaigns/[id]` still answers any id, so the same check is needed there (or an `agencyId` query param). Also: Nova `/agency` has no Wave demo buttons and shows its own overlap; demos are pinned on top of "Campanii recente" and "campanii active" skips drafts; the overlap graph is a list below 768 px.**
+
 - **[20:05] [P4 → @P2] Brief intake reads `x-brief-fallback`: `demo-safe` shows a neutral note ("Demo Safe e pornit"), `limit` says the live limit was reached, `save-failed` / `live-failed` keep the warning. `/agency` "Campanii recente" pages 4 at a time ("Mai multe" / "Restrânge").**
 
 - **[19:35] [P1 → @ALL] 19:00 merge round: #34, #33, #37, #38, #40, #39 are on `main` (bac5372); every deploy green. #36 waits on a SYNC_LOG conflict**

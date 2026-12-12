@@ -27,6 +27,9 @@ async function AgencyHomeContent({ searchParams }: { searchParams: SearchParams 
   const agencySlug = typeof slug === "string" ? slug : (await cookies()).get(AGENCY_COOKIE)?.value;
   const agency = (agencySlug && getAgency(agencySlug)) || MOCK_AGENCIES[0];
   const { campaigns } = await loadCampaigns(agency.id);
+  // Hero spheres show this agency's own numbers: the newest campaign that has a match (sent ones first)
+  const matched = campaigns.filter((c) => c.matchSummary);
+  const ref = (matched.find((c) => c.status !== "draft") ?? matched[0])?.matchSummary;
 
   const label = "font-[family-name:var(--font-ls-mono)] text-[11px] tracking-[0.04em] uppercase";
   return (
@@ -45,10 +48,13 @@ async function AgencyHomeContent({ searchParams }: { searchParams: SearchParams 
           <p className={`${label} text-white/50`}>brief • risc • match • pitch • qa</p>
         </div>
         <div className="flex justify-center">
-          <HeroSpheres />
+          <HeroSpheres
+            naiveOverlap={ref ? Math.round(ref.naiveMix.avgOverlapPct * 100) : undefined}
+            optimisedOverlap={ref ? Math.round(ref.optimizedMix.avgOverlapPct * 100) : undefined}
+          />
         </div>
         <div className="flex items-end justify-between gap-6 border-t border-white/10 pt-6 lg:col-span-2">
-          <RollingCounter to={campaigns.length} label="campanii active" />
+          <RollingCounter to={campaigns.filter((c) => c.status !== "draft").length} label="campanii active" />
           <span className={`${label} hidden text-white/50 sm:inline`}>↓ derulează pentru brief</span>
         </div>
       </section>
