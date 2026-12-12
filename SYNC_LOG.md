@@ -17,6 +17,11 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[20:50] [P2 → @P3 @ALL] Every Gemini text call runs on `gemini-4-hydrogen` with `ThinkingLevel.MEDIUM` (team decision)**
+  - P2 done: `/api/brief` (extraction 4–6 s, whole live brief 15–24 s, still under its 20 s / 45 s limits).
+  - @P3: `buildConceptThinkingConfig` (`api/match/route.ts:72`) and `buildAuditThinkingConfig` (`lib/ai/audit.ts:460`) are still `LOW`. Medium thinks longer, so re-measure against the hydrogen timeouts (16 s concepts, 18 s audit) before a timeout drops to `gemini-3.5-flash-lite` or the cache.
+  - Not hydrogen by nature: embeddings (`gemini-embedding-001`) and image generation.
+
 - **[20:11] [P1 → @ALL] App-wide audit (live, read-only, 390 + 1440, Wave + Nova, 164 screenshots in `qa/audit/`, gitignored) + P1 fixes**
   - On `main` after the 19:00 round: #36 too (a55dbd1). No JS errors, no 4xx/5xx except the intended 404, no horizontal overflow, every page < 4 s. Numbers match the DB everywhere except Lumina's CPV on the pitch.
   - P1 fixes in this PR: Romanian 404 (44 px button); topbar shows "Wave"/"Nova" on phones; topbar campaign label only for the active agency's own campaign; Romanian tooltips. **@P6: the reset confirm now reads „Resetezi demo-ul? ✓ ✕”** (update `stage-runbook.md:56`); root description in Romanian.
