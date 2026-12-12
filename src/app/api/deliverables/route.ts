@@ -11,6 +11,7 @@ import {
   type DeliverableResponse,
   type DeliverableStatus,
 } from "@/types/schema";
+import { dbDeadline } from "../campaigns/db-deadline";
 
 /**
  * Review flow for one clip. P3's /api/audit-video writes `ai_checked` itself; the agency may also
@@ -98,6 +99,7 @@ export async function POST(request: NextRequest) {
       .select("id")
       .eq("campaign_id", fields.campaignId)
       .eq("creator_id", fields.creatorId)
+      .abortSignal(dbDeadline())
       .maybeSingle();
     if (memberError) throw memberError;
     if (!member) {
@@ -123,6 +125,7 @@ export async function POST(request: NextRequest) {
         status: "uploaded",
       })
       .select("*")
+      .abortSignal(dbDeadline())
       .single();
     if (error) throw error;
 
@@ -161,6 +164,7 @@ export async function PATCH(request: NextRequest) {
       .from("deliverables")
       .select("status")
       .eq("id", req.id)
+      .abortSignal(dbDeadline())
       .maybeSingle();
     if (readError) throw readError;
     if (!current) return NextResponse.json<ApiError>({ error: "Deliverable not found" }, { status: 404 });
@@ -182,6 +186,7 @@ export async function PATCH(request: NextRequest) {
       .eq("id", req.id)
       .eq("status", from)
       .select("*")
+      .abortSignal(dbDeadline())
       .maybeSingle();
     if (updateError) throw updateError;
     if (!updated) {

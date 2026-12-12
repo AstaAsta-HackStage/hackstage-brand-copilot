@@ -9,6 +9,7 @@ import {
   type CampaignResponse,
   type CampaignStatus,
 } from "@/types/schema";
+import { dbDeadline } from "../../db-deadline";
 
 const UuidSchema = z.string().uuid();
 
@@ -39,6 +40,7 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/campai
       .from("campaigns")
       .select("status")
       .eq("id", id)
+      .abortSignal(dbDeadline())
       .maybeSingle();
     if (readError) throw readError;
     if (!current) {
@@ -61,6 +63,7 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/campai
       .eq("id", id)
       .eq("status", from)
       .select("*")
+      .abortSignal(dbDeadline())
       .maybeSingle();
     if (updateError) throw updateError;
     if (!updated) {
