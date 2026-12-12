@@ -58,7 +58,7 @@ function CreatorCard({ data }: NodeProps<CreatorNode>) {
       </span>
       <span className="flex min-w-0 flex-col">
         <span className={cn(display, "truncate text-[13px] font-medium")}>{data.label}</span>
-        <span className="truncate font-[family-name:var(--font-ls-mono)] text-[10px] tabular-nums text-white/55">
+        <span className="truncate font-[family-name:var(--font-ls-mono)] text-[11px] tabular-nums text-white/55">
           {NICHE_LABEL[data.niche as keyof typeof NICHE_LABEL]} · {formatCompact(data.followers)}
         </span>
       </span>
