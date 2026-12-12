@@ -320,6 +320,7 @@ export function PitchHero({
                 alt={`${campaign.brandName} studio key visual`}
                 fill
                 priority
+                loading="eager"
                 sizes="100vw"
                 className="object-cover object-center"
               />
