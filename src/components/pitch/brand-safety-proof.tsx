@@ -48,7 +48,11 @@ export function BrandSafetyProof({
       : 96;
 
   return (
-    <section className="relative border-b border-[#E4E4E7] bg-white py-14 text-[#09090B]">
+    <section
+      id="brand-safety"
+      data-reveal
+      className="relative border-b border-[#E4E4E7] bg-white py-14 text-[#09090B] print:break-inside-avoid print:!opacity-100 print:!transform-none"
+    >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 mx-auto grid max-w-6xl grid-cols-5 px-4 sm:px-8"

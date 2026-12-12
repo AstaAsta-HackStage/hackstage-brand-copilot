@@ -1,6 +1,7 @@
 import {
   AI_LABEL,
   type AgencyTenant,
+  type CampaignCreator,
   type CampaignDetail,
   type CreatorProfile,
   type OverlapGraphData,
@@ -567,6 +568,101 @@ export function formatCampaignStatusRo(status: CampaignDetail["status"]): string
 }
 
 /**
+ * Returns campaign creators extended with up to 2 complementary agency creators
+ * (distinct niche + lowest average overlap) so dragging the budget slider above
+ * the initial allocation dynamically adds new creators to the mix.
+ */
+export function getExtendedCampaignCreators(campaign: CampaignDetail): CampaignCreator[] {
+  const baseIds = new Set(campaign.creators.map((cc) => cc.creatorId));
+  const baseNiches = new Set(
+    campaign.creators.map((cc) => cc.creator?.niche).filter(Boolean),
+  );
+  const edges = [...(campaign.matchSummary?.edges ?? []), ...MOCK_OVERLAPS];
+
+  const avgOverlapAgainstBase = (candidateId: string): number => {
+    if (campaign.creators.length === 0) return 0.1;
+    let total = 0;
+    for (const cc of campaign.creators) {
+      const found = edges.find(
+        (e) =>
+          (e.source === candidateId && e.target === cc.creatorId) ||
+          (e.source === cc.creatorId && e.target === candidateId),
+      );
+      total += found ? found.overlapPct : 0.1;
+    }
+    return total / campaign.creators.length;
+  };
+
+  const candidates = getPublicCreators(campaign.agencyId)
+    .filter((c) => !baseIds.has(c.id))
+    .map((c) => ({
+      creator: c,
+      sameNichePenalty: baseNiches.has(c.niche) ? 1 : 0,
+      avgOverlap: avgOverlapAgainstBase(c.id),
+    }))
+    .sort((a, b) => {
+      if (a.sameNichePenalty !== b.sameNichePenalty) {
+        return a.sameNichePenalty - b.sameNichePenalty;
+      }
+      return a.avgOverlap - b.avgOverlap;
+    })
+    .slice(0, 2);
+
+  const extras: CampaignCreator[] = candidates.map(({ creator, avgOverlap }) => ({
+    id: `ext-${creator.id}`,
+    campaignId: campaign.id,
+    creatorId: creator.id,
+    allocatedFeeEur: creator.rateEur,
+    uniqueReachEst: Math.round(creator.followers * (1 - Math.min(0.25, avgOverlap))),
+    concepts: [],
+    offerStatus: "pending",
+    creator,
+  }));
+
+  return [...campaign.creators, ...extras];
+}
+
+export interface CreatorOverlapEntry {
+  creatorId: string;
+  handle: string;
+  fullName: string;
+  overlapPct: number;
+}
+
+export function getCreatorPairwiseOverlaps(
+  creatorId: string,
+  selectedIds: string[],
+  campaign: CampaignDetail,
+): CreatorOverlapEntry[] {
+  const edges = [...(campaign.matchSummary?.edges ?? []), ...MOCK_OVERLAPS];
+  const allCreators = getExtendedCampaignCreators(campaign);
+  const byId = new Map<string, CreatorProfile>();
+  for (const cc of allCreators) {
+    if (cc.creator) byId.set(cc.creatorId, cc.creator);
+  }
+  for (const c of MOCK_CREATORS) {
+    if (!byId.has(c.id)) byId.set(c.id, c);
+  }
+
+  return selectedIds
+    .filter((otherId) => otherId !== creatorId)
+    .map((otherId) => {
+      const found = edges.find(
+        (e) =>
+          (e.source === creatorId && e.target === otherId) ||
+          (e.source === otherId && e.target === creatorId),
+      );
+      const other = byId.get(otherId);
+      return {
+        creatorId: otherId,
+        handle: other?.handle ?? "@creator",
+        fullName: other?.fullName ?? "Creator",
+        overlapPct: found ? found.overlapPct : 0.08,
+      };
+    });
+}
+
+/**
  * Dynamic budget optimizer simulation using genuine submodular greedy selection:
  * At each step, picks the remaining affordable creator maximizing
  * (marginal unique reach gain / fee), accounting for pairwise audience overlap.
@@ -589,7 +685,7 @@ export function simulateBudgetMix(campaign: CampaignDetail, budgetEur: number): 
     };
   }
 
-  const pool = campaign.creators
+  const pool = getExtendedCampaignCreators(campaign)
     .map((cc) => ({
       cc,
       creator: cc.creator,

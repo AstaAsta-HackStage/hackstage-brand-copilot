@@ -132,7 +132,11 @@ export function PitchHero({
       : 96;
 
   return (
-    <section ref={containerRef} className="relative overflow-hidden bg-[#070B14] text-[#F4EFE6]">
+    <section
+      id="pitch-hero"
+      ref={containerRef}
+      className="relative overflow-hidden bg-[#070B14] text-[#F4EFE6] print:break-inside-avoid"
+    >
       {/* Subtle SVG film-grain texture binding photography + typography */}
       <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.03]">
         <filter id="pitch-grain">
