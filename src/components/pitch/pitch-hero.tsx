@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -9,6 +10,23 @@ import { ArrowUpRight } from "lucide-react";
 import { AI_LABEL, type AgencyTenant, type CampaignDetail } from "@/types/schema";
 import { getCreatorPortraitSrc, type BudgetSimulation } from "./pitch-fallback-data";
 import type { StageCreatorCard } from "./pitch-3d-stage";
+
+const MIN_768_QUERY = "(min-width: 768px)";
+
+function subscribeMin768(onStoreChange: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const mql = window.matchMedia(MIN_768_QUERY);
+  mql.addEventListener("change", onStoreChange);
+  return () => mql.removeEventListener("change", onStoreChange);
+}
+
+function getMin768Snapshot() {
+  return typeof window !== "undefined" && window.matchMedia(MIN_768_QUERY).matches;
+}
+
+function getMin768ServerSnapshot() {
+  return false;
+}
 
 const Pitch3DStage = dynamic(
   () => import("./pitch-3d-stage").then((m) => m.Pitch3DStage),
@@ -101,6 +119,12 @@ export function PitchHero({
     campaign.pitchSlug?.includes("lumina") ||
     campaign.brandName.toLowerCase().includes("lumina");
   const accentColor = agency.primaryColor || "#2563EB";
+  const show3DStage = useSyncExternalStore(
+    subscribeMin768,
+    getMin768Snapshot,
+    getMin768ServerSnapshot,
+  );
+  const heroImageSrc = isLumina ? "/assets/lumina-hero.jpg" : "/assets/voltz-hero.jpg";
 
   const stageCreators: StageCreatorCard[] = useMemo(() => {
     const activeSet = new Set(simulation.selectedCreatorIds);
@@ -220,14 +244,31 @@ export function PitchHero({
         {watermarkWord}
       </div>
 
-      {/* Full-Viewport Interactive 3D WebGL Canvas */}
+      {/* Full-Viewport Interactive 3D WebGL Canvas (>=768px) or Studio Key Visual (<768px) */}
       <div className="absolute inset-0 z-10 print:hidden">
-        <Pitch3DStage
-          variant={isLumina ? "lumina" : "voltz"}
-          creators={stageCreators}
-          scrollProgressRef={scrollProgressRef}
-          accentColor={accentColor}
-        />
+        {show3DStage ? (
+          <Pitch3DStage
+            variant={isLumina ? "lumina" : "voltz"}
+            creators={stageCreators}
+            scrollProgressRef={scrollProgressRef}
+            accentColor={accentColor}
+          />
+        ) : (
+          <div className="relative h-full w-full">
+            <Image
+              src={heroImageSrc}
+              alt={`${campaign.brandName} studio key visual`}
+              fill
+              priority
+              sizes="100vw"
+              className="object-cover object-center opacity-70"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/45 to-black/65"
+            />
+          </div>
+        )}
       </div>
 
       {/* Subtle mobile bottom fade so text reads crisply below the 3D object */}
@@ -281,7 +322,7 @@ export function PitchHero({
             </span>
           </div>
 
-          <div className="hero-stagger mt-4 font-mono text-[10px] uppercase tracking-[0.06em] text-white/40">
+          <div className="hero-stagger mt-4 hidden font-mono text-[10px] uppercase tracking-[0.06em] text-white/40 md:block">
             Trage obiectul 3D • Scroll pentru capitole
           </div>
         </div>
