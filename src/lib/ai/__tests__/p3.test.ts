@@ -12,6 +12,8 @@ import {
 } from "../audit";
 import {
   PRESET_VOICES,
+  VOICEOVER_LANGUAGE_CODE,
+  VOICEOVER_MODEL_ID,
   VOICEOVER_OUTPUT_FORMAT,
   buildVoiceoverStoragePath,
   resolvePresetVoiceId,
@@ -23,6 +25,16 @@ import {
   getConceptsModelChain,
   getSupabaseWriteClient,
 } from "../client";
+import {
+  HUMANIZED_CONCEPT_SCRIPTS,
+  cleanSpokenRomanian,
+  prepareTextForSpeech,
+} from "../speech";
+import {
+  CALIBRATED_AUDIT_CLIP_A,
+  CALIBRATED_AUDIT_CLIP_B,
+  getFallbackAudit,
+} from "../fallback";
 import { POST as auditVideoPost } from "../../../app/api/audit-video/route";
 import { POST as voiceoverPost } from "../../../app/api/voiceover/route";
 import {
@@ -77,12 +89,10 @@ function findCommentLines(source: string): number[] {
 async function runTests() {
   {
     assert.deepEqual(getAuditModelChain(), [
-      "gemini-4-neon",
       "gemini-4-hydrogen",
       "gemini-3.5-flash-lite",
     ]);
     assert.deepEqual(getConceptsModelChain(), [
-      "gemini-4-neon",
       "gemini-4-hydrogen",
       "gemini-3.5-flash-lite",
     ]);
@@ -91,7 +101,6 @@ async function runTests() {
     process.env.GEMINI_AUDIT_MODEL = "gemini-3.8-flash";
     assert.deepEqual(getAuditModelChain(), [
       "gemini-3.8-flash",
-      "gemini-4-neon",
       "gemini-4-hydrogen",
       "gemini-3.5-flash-lite",
     ]);
@@ -188,7 +197,7 @@ async function runTests() {
     assert.equal(badRes.status, 400);
 
     const failRes = await auditVideoPost(
-      new Request("http://localhost:3000/api/audit-video", {
+      new Request("http://localhost:3000/api/audit-video?demoSafe=1", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -207,8 +216,25 @@ async function runTests() {
     const parsedFail = VideoAuditReportSchema.parse(failJson.audit);
     assert.equal(parsedFail.overallStatus, "fail");
     assert.equal(parsedFail.anpcCompliant, false);
-    assert.ok(parsedFail.competitorsDetected.length > 0);
+    assert.ok(parsedFail.competitorsDetected.includes("RedPeak"));
+    assert.ok(parsedFail.markers.some((m) => m.category === "competitor" && m.timestampSec === 7));
     assert.equal(failJson.meta.source, "cache");
+    assert.equal(CALIBRATED_AUDIT_CLIP_A.overallStatus, "fail");
+    assert.equal(CALIBRATED_AUDIT_CLIP_A.markers.length, 2);
+    assert.equal(
+      CALIBRATED_AUDIT_CLIP_A.markers.every((m) => m.severity === "fail" && m.timestampSec < 10),
+      true,
+    );
+    assert.equal(CALIBRATED_AUDIT_CLIP_A.markers[0].timestampSec, 0);
+    assert.equal(CALIBRATED_AUDIT_CLIP_A.markers[1].timestampSec, 7);
+    assert.equal(CALIBRATED_AUDIT_CLIP_B.overallStatus, "pass");
+    assert.equal(CALIBRATED_AUDIT_CLIP_B.anpcCompliant, true);
+    assert.equal(CALIBRATED_AUDIT_CLIP_B.competitorsDetected.length, 0);
+    assert.equal(
+      CALIBRATED_AUDIT_CLIP_B.markers.every((m) => m.timestampSec < 10),
+      true,
+    );
+    assert.equal(getFallbackAudit("/demo-samples/clip_b_pass_test.mp4").overallStatus, "pass");
 
     const passRes = await auditVideoPost(
       new Request("http://localhost:3000/api/audit-video?demoSafe=1", {
@@ -229,7 +255,7 @@ async function runTests() {
     form.append("file", new File([new Uint8Array([0, 1, 2, 3])], "clip-pass.mp4", { type: "video/mp4" }));
     form.append("campaignId", "demo-voltz");
     const formRes = await auditVideoPost(
-      new Request("http://localhost:3000/api/audit-video", {
+      new Request("http://localhost:3000/api/audit-video?demoSafe=1", {
         method: "POST",
         body: form,
       }),
@@ -252,6 +278,28 @@ async function runTests() {
     assert.ok(truncated.length <= 450);
     assert.ok(truncated.endsWith("."));
 
+    const deduped = cleanSpokenRomanian(
+      "Pot face un beat doar din sunetul unei doze? Pot face un beat doar din sunetul ăsta? Hai să auzim VOLTZ Zero — 1v4.",
+    );
+    assert.equal(deduped.startsWith("Pot face un beat doar din sunetul unei doze? Hai să auzim Volț Zero, unu contra patru."), true);
+
+    for (let i = 1; i <= 15; i++) {
+      const key = `concept-${i}`;
+      const script = HUMANIZED_CONCEPT_SCRIPTS[key];
+      assert.ok(script && script.length >= 120, `Missing humanized script for ${key}`);
+      assert.equal(/[—–#]/.test(script), false, `Disallowed symbol in ${key}`);
+      assert.equal(/\b(POV:|Watch this|Gg)\b/i.test(script), false, `Disallowed TTS token in ${key}`);
+    }
+    assert.equal(
+      prepareTextForSpeech(
+        `${MOCK_CONCEPTS_VOLTZ[0].hook0to3s} ${MOCK_CONCEPTS_VOLTZ[0].scriptBeats.map((b) => b.voiceover).join(" ")}`,
+        "concept-1",
+      ),
+      HUMANIZED_CONCEPT_SCRIPTS["concept-1"],
+    );
+
+    assert.equal(VOICEOVER_MODEL_ID, "eleven_v3");
+    assert.equal(VOICEOVER_LANGUAGE_CODE, "ro");
     assert.equal(VOICEOVER_OUTPUT_FORMAT, "mp3_44100_192");
     assert.equal(resolvePresetVoiceId("custom-non-preset", "calm"), PRESET_VOICES.calm);
     assert.equal(resolvePresetVoiceId(PRESET_VOICES.hype), PRESET_VOICES.hype);
@@ -263,6 +311,17 @@ async function runTests() {
       resolveVoiceForCreator({ creatorId: MOCK_CREATOR_IDS.miciCovrigi }),
     ]);
     assert.equal(creatorVoices.size, 4);
+
+    const presetSet = new Set<string>(Object.values(PRESET_VOICES));
+    const seededExtraVoices = new Set<string>();
+    for (let i = 13; i <= 40; i++) {
+      const id = `c0000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
+      const voice = resolveVoiceForCreator({ creatorId: id });
+      assert.ok(presetSet.has(voice));
+      assert.equal(voice, resolveVoiceForCreator({ creatorId: id }));
+      seededExtraVoices.add(voice);
+    }
+    assert.ok(seededExtraVoices.size >= 4);
 
     const badVoiceRes = await voiceoverPost(
       new Request("http://localhost:3000/api/voiceover", {
@@ -296,7 +355,8 @@ async function runTests() {
     };
     assert.equal(voiceJson.aiLabel, AI_LABEL);
     assert.equal(voiceJson.meta.source, "cache");
-    assert.equal(typeof voiceJson.audioUrl, "string");
+    assert.equal(voiceJson.cached, true);
+    assert.ok(voiceJson.audioUrl.startsWith("https://"));
 
     const seededConcept = MOCK_CONCEPTS_VOLTZ[0];
     const seededText = `${seededConcept.hook0to3s} ${seededConcept.scriptBeats.map((b) => b.voiceover).join(" ")}`;
@@ -321,7 +381,15 @@ async function runTests() {
     assert.equal(cacheHitJson.cached, true);
     assert.ok(cacheHitJson.audioUrl.startsWith("https://"));
     assert.equal(cacheHitJson.aiLabel, AI_LABEL);
-    console.log("[PASS] cache.ts & POST /api/voiceover tests (including live Storage cache hit)");
+
+    const headRes = await fetch(cacheHitJson.audioUrl, {
+      method: "HEAD",
+      signal: AbortSignal.timeout(5_000),
+    });
+    assert.equal(headRes.ok, true);
+    assert.ok((headRes.headers.get("content-type") ?? "").toLowerCase().includes("audio/mpeg"));
+    assert.ok((headRes.headers.get("accept-ranges") ?? "").toLowerCase().includes("bytes"));
+    console.log("[PASS] cache.ts & POST /api/voiceover tests (including live Storage cache hit & iOS Range headers)");
   }
 
   {
