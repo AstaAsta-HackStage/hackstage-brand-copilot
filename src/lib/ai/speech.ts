@@ -29,6 +29,14 @@ export const HUMANIZED_CONCEPT_SCRIPTS: Record<string, string> = {
     "Imediat după sală, pielea sensibilă se irită foarte ușor dacă o încarci cu prea multe produse. Curățare rapidă în vestiar, câteva picături de Lumina Glow Serum fără parfum, care se așază blând pe ten, și protecție solară înainte să ies pe ușă. Simplu, curat, în șaizeci de secunde.",
   "concept-15":
     "Nu cred în rutine cu zece pași pe care le abandonezi după trei zile. Lumina Glow Serum are zece la sută niacinamidă, zero parfum și e testat dermatologic. Îl folosesc zilnic de o lună și se vede exact acel glow discret, natural.",
+  "concept-16":
+    "[sighs] Repetiția începe în zece minute și eu sunt fix la celălalt capăt al orașului. Deblochez rapid o trotinetă Trotix din aplicație, îmi pun casca și merg pe pista de biciclete. Parchez în zona marcată și am ajuns fix la timp. Prima cursă e gratuită cu codul CAMPUS.",
+  "concept-17":
+    "Am un LAN party la trei kilometri și tot setup-ul în rucsac. În loc să pierd jumătate de oră în trafic, deblochez un Trotix, bag telefonul în buzunar, pun casca și o iau pe pistă. Nouă minute mai târziu sunt deja cu laptopul pe masă.",
+  "concept-18":
+    "Antrenorul zice mereu că încălzirea începe de acasă. Azi am luat-o literal: cască pe cap, o singură persoană pe trotinetă și direct pe pista de pe faleză până la stadion. Ajungi cu picioarele odihnite și prima cursă e gratuită cu codul CAMPUS.",
+  "concept-19":
+    "Trei plăcintării pe listă, zero chef de mers pe jos între ele. Am luat o trotinetă Trotix cu codul CAMPUS, cască la fiecare drum și parcare curată în zona marcată la fiecare oprire. Câștigătoarea serii vă las s-o ghiciți în comentarii.",
   "concept-voltz-mara-1":
     "[sighs] Toată lumea bea cafea rece la miezul nopții la probele de sunet, eu deschid un Volț Zero rece, fără zahăr. Îmi ține ritmul sus la pupitru până dimineața, fără căderea aia grea de după dulciuri. Hai, dăm drumul la muzică.",
   "concept-voltz-tudor-1":
@@ -97,6 +105,13 @@ export function cleanSpokenRomanian(rawText: string): string {
     text += ".";
   }
   return text;
+}
+
+export function buildConceptVoiceoverText(concept: {
+  hook0to3s: string;
+  scriptBeats: readonly { voiceover: string }[];
+}): string {
+  return `${concept.hook0to3s} ${concept.scriptBeats.map((b) => b.voiceover).join(" ")}`;
 }
 
 export function prepareTextForSpeech(rawText: string, conceptId?: string): string {

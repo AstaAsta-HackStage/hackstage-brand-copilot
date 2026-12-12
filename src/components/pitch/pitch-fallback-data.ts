@@ -597,12 +597,36 @@ const MALE_HANDLES_OR_PREFIXES = [
   "iasi",
 ];
 
+const KNOWN_CREATOR_PORTRAITS = new Set([
+  "alex.lifts.cluj",
+  "anca.runs",
+  "bianca.bytes",
+  "daria.skinnotes",
+  "edi.drillro",
+  "eliza.glowup",
+  "iasi.food.hunter",
+  "ioana.zice",
+  "mara.beats",
+  "mici.si.covrigi",
+  "nadia.vocals",
+  "radu.respawn",
+  "sorin.sprint",
+  "toma.vinyl",
+  "tudor.glumeste",
+  "vlad.nocturn",
+]);
+
 export function getCreatorPortraitSrc(
   handle: string,
   avatarUrl?: string | null,
   niche?: Niche,
 ): string {
   if (avatarUrl) return avatarUrl;
+
+  const clean = handle.replace(/^@/, "").trim().toLowerCase();
+  if (KNOWN_CREATOR_PORTRAITS.has(clean)) {
+    return `/assets/creators/${clean}.jpg`;
+  }
 
   const h = handle.toLowerCase();
   const isMale =
@@ -657,11 +681,15 @@ export function getStoryboardFrameSrc(
   conceptIndex = 0,
   brandContext?: string,
 ): string {
+  const ctx = (brandContext ?? "").toLowerCase();
   // Always keep Lumina Skin on skincare/serum photography regardless of creator niche (e.g. @ioana.zice comedy)
-  if (brandContext && brandContext.toLowerCase().includes("lumina")) {
+  if (ctx.includes("lumina")) {
     return conceptIndex % 2 === 0
       ? "/assets/pitch-media/story-beauty.jpg"
       : "/assets/lumina-hero.jpg";
+  }
+  if (ctx.includes("trotix")) {
+    return `/assets/pitch-media/story-trotix-${(Math.abs(conceptIndex) % 4) + 1}.jpg`;
   }
   switch (niche) {
     case "music":

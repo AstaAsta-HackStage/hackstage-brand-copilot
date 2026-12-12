@@ -1,7 +1,9 @@
 import {
   MOCK_BRIEF_LUMINA,
+  MOCK_BRIEF_TROTIX,
   MOCK_BRIEF_VOLTZ,
   MOCK_CONCEPTS_LUMINA,
+  MOCK_CONCEPTS_TROTIX,
   MOCK_CONCEPTS_VOLTZ,
 } from "@/lib/mock-data";
 import {
@@ -237,7 +239,9 @@ export function getFallbackConcepts(
     ? MOCK_CONCEPTS_VOLTZ
     : brandLower.includes("lumina")
       ? MOCK_CONCEPTS_LUMINA
-      : [];
+      : brandLower.includes("trotix")
+        ? MOCK_CONCEPTS_TROTIX
+        : [];
 
   return creators.flatMap((creator) => {
     const seeded = pool.filter((c) => c.creatorId === creator.id);
@@ -320,6 +324,9 @@ export function getFallbackBrief(campaignIdOrBrand?: string): BriefExtracted {
   const hint = (campaignIdOrBrand ?? "").toLowerCase();
   if (hint.includes("lumina") || hint.endsWith("0002")) {
     return MOCK_BRIEF_LUMINA;
+  }
+  if (hint.includes("trotix") || hint.endsWith("0003")) {
+    return MOCK_BRIEF_TROTIX;
   }
   return MOCK_BRIEF_VOLTZ;
 }

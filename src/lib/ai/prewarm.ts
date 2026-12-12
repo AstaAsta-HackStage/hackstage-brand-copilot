@@ -3,179 +3,265 @@ import { config as loadEnv } from "dotenv";
 loadEnv({ path: ".env.local", quiet: true });
 
 import {
-  PRESET_VOICES,
-  VOICEOVER_EDITORIAL_SETTINGS,
-  VOICEOVER_FALLBACK_MODEL_ID,
-  VOICEOVER_LANGUAGE_CODE,
-  VOICEOVER_MODEL_ID,
   VOICEOVER_OUTPUT_FORMAT,
-  buildVoiceoverStoragePath,
-  checkVoiceoverCache,
-  resolveVoiceForCreator,
-  resolveVoiceSettingsForConcept,
-  streamToBuffer,
-  syncConceptAudioUrl,
-  truncateVoiceoverText,
-  uploadVoiceoverToStorage,
+  synthesizeAndCacheVoiceover,
 } from "./cache";
-import { getElevenLabsClient, getSupabaseWriteClient } from "./client";
-import { withTimeout } from "./schemas";
-import { HUMANIZED_CONCEPT_SCRIPTS, prepareTextForSpeech } from "./speech";
 import {
+  getConceptImageModel,
+  getElevenLabsClient,
+  getGeminiClient,
+  getSupabaseWriteClient,
+} from "./client";
+import { generateAndCacheConceptImage } from "./concept-image";
+import { HUMANIZED_CONCEPT_SCRIPTS, buildConceptVoiceoverText } from "./speech";
+import {
+  MOCK_BRIEF_LUMINA,
+  MOCK_BRIEF_TROTIX,
+  MOCK_BRIEF_VOLTZ,
   MOCK_CAMPAIGN_IDS,
   MOCK_CONCEPTS_LUMINA,
+  MOCK_CONCEPTS_TROTIX,
   MOCK_CONCEPTS_VOLTZ,
+  MOCK_CREATORS,
 } from "../mock-data";
+import type { BriefExtracted, TikTokConcept } from "@/types/schema";
+
+async function runWithConcurrency<T>(
+  tasks: readonly (() => Promise<T>)[],
+  limit: number,
+): Promise<T[]> {
+  const results = new Array<T>(tasks.length);
+  let cursor = 0;
+
+  async function worker() {
+    while (cursor < tasks.length) {
+      const idx = cursor++;
+      results[idx] = await tasks[idx]();
+    }
+  }
+
+  const workers = Array.from(
+    { length: Math.min(Math.max(1, limit), tasks.length) },
+    () => worker(),
+  );
+  await Promise.all(workers);
+  return results;
+}
+
+function selectFirstConceptPerCreator(
+  concepts: readonly TikTokConcept[],
+): TikTokConcept[] {
+  const seenCreators = new Set<string>();
+  const primary: TikTokConcept[] = [];
+  for (const c of concepts) {
+    if (seenCreators.has(c.creatorId)) continue;
+    seenCreators.add(c.creatorId);
+    primary.push(c);
+  }
+  return primary;
+}
 
 async function main() {
   const elevenLabs = getElevenLabsClient();
+  const gemini = getGeminiClient();
   const writeDb = getSupabaseWriteClient();
-  const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
 
   const status = {
-    hasGemini,
+    hasGemini: Boolean(gemini),
     hasElevenLabs: Boolean(elevenLabs),
     hasSupabaseWrite: Boolean(writeDb),
   };
 
-  if (!elevenLabs || !writeDb) {
+  if (!writeDb) {
     console.log(
       JSON.stringify({
         ok: false,
-        reason: "Missing ELEVENLABS_API_KEY or SUPABASE_SERVICE_ROLE_KEY in .env.local",
+        reason: "Missing SUPABASE_SERVICE_ROLE_KEY in .env.local",
         status,
-        prewarmed: 0,
       }),
     );
     return;
   }
+
+  const creatorById = new Map(MOCK_CREATORS.map((c) => [c.id, c]));
 
   const fallbackPitchEntries: {
     campaignId: string | undefined;
     conceptId: string;
     creatorId: string;
     rawText: string;
+    industry?: string;
   }[] = [
     {
       campaignId: undefined,
       conceptId: "concept-voltz-mara-1",
       creatorId: "c0000000-0000-4000-8000-000000000001",
       rawText: HUMANIZED_CONCEPT_SCRIPTS["concept-voltz-mara-1"],
+      industry: MOCK_BRIEF_VOLTZ.industry,
     },
     {
       campaignId: undefined,
       conceptId: "concept-voltz-tudor-1",
       creatorId: "c0000000-0000-4000-8000-000000000002",
       rawText: HUMANIZED_CONCEPT_SCRIPTS["concept-voltz-tudor-1"],
+      industry: MOCK_BRIEF_VOLTZ.industry,
     },
     {
       campaignId: undefined,
       conceptId: "concept-voltz-anca-1",
       creatorId: "c0000000-0000-4000-8000-000000000003",
       rawText: HUMANIZED_CONCEPT_SCRIPTS["concept-voltz-anca-1"],
+      industry: MOCK_BRIEF_VOLTZ.industry,
     },
     {
       campaignId: undefined,
       conceptId: "concept-voltz-rares-1",
       creatorId: "c0000000-0000-4000-8000-000000000004",
       rawText: HUMANIZED_CONCEPT_SCRIPTS["concept-voltz-rares-1"],
+      industry: MOCK_BRIEF_VOLTZ.industry,
     },
   ];
 
-  const allItems = [
+  const allVoiceItems = [
     ...MOCK_CONCEPTS_VOLTZ.map((c) => ({
       campaignId: MOCK_CAMPAIGN_IDS.voltz as string | undefined,
       conceptId: c.id,
       creatorId: c.creatorId,
-      rawText: `${c.hook0to3s} ${c.scriptBeats.map((b) => b.voiceover).join(" ")}`,
+      rawText: buildConceptVoiceoverText(c),
+      industry: MOCK_BRIEF_VOLTZ.industry,
     })),
     ...MOCK_CONCEPTS_LUMINA.map((c) => ({
       campaignId: MOCK_CAMPAIGN_IDS.lumina as string | undefined,
       conceptId: c.id,
       creatorId: c.creatorId,
-      rawText: `${c.hook0to3s} ${c.scriptBeats.map((b) => b.voiceover).join(" ")}`,
+      rawText: buildConceptVoiceoverText(c),
+      industry: MOCK_BRIEF_LUMINA.industry,
+    })),
+    ...MOCK_CONCEPTS_TROTIX.map((c) => ({
+      campaignId: MOCK_CAMPAIGN_IDS.trotix as string | undefined,
+      conceptId: c.id,
+      creatorId: c.creatorId,
+      rawText: buildConceptVoiceoverText(c),
+      industry: MOCK_BRIEF_TROTIX.industry,
     })),
     ...fallbackPitchEntries,
   ];
 
-  let hits = 0;
-  let generated = 0;
-  let failed = 0;
+  let voiceHits = 0;
+  let voiceGenerated = 0;
+  let voiceFailed = 0;
 
-  for (const { campaignId, conceptId, creatorId, rawText } of allItems) {
-    const cleanText = truncateVoiceoverText(
-      prepareTextForSpeech(rawText, conceptId),
-      450,
-    );
-    const voiceId = resolveVoiceForCreator({ creatorId });
-    const storagePath = buildVoiceoverStoragePath(conceptId, voiceId, cleanText);
-
-    const existingUrl = await checkVoiceoverCache(storagePath);
-    if (existingUrl) {
-      if (campaignId) {
-        await syncConceptAudioUrl(campaignId, creatorId, conceptId, existingUrl);
+  if (elevenLabs) {
+    const voiceTasks = allVoiceItems.map((item) => async () => {
+      const creator = creatorById.get(item.creatorId);
+      const res = await synthesizeAndCacheVoiceover({
+        conceptId: item.conceptId,
+        text: item.rawText,
+        campaignId: item.campaignId,
+        creatorId: item.creatorId,
+        creatorName: creator?.fullName,
+        niche: creator?.niche,
+        industry: item.industry,
+        allowLive: true,
+      });
+      if (!res.audioUrl) {
+        voiceFailed++;
+      } else if (res.cached) {
+        voiceHits++;
+      } else {
+        voiceGenerated++;
       }
-      hits++;
-      continue;
-    }
+    });
+    await runWithConcurrency(voiceTasks, 3);
+  }
 
-    const candidates =
-      voiceId === PRESET_VOICES.energetic
-        ? [voiceId]
-        : [voiceId, PRESET_VOICES.energetic];
+  const imageCampaignGroups: {
+    campaignId: string;
+    brief: BriefExtracted;
+    concepts: TikTokConcept[];
+  }[] = [
+    {
+      campaignId: MOCK_CAMPAIGN_IDS.voltz,
+      brief: MOCK_BRIEF_VOLTZ,
+      concepts: selectFirstConceptPerCreator(MOCK_CONCEPTS_VOLTZ),
+    },
+    {
+      campaignId: MOCK_CAMPAIGN_IDS.lumina,
+      brief: MOCK_BRIEF_LUMINA,
+      concepts: selectFirstConceptPerCreator(MOCK_CONCEPTS_LUMINA),
+    },
+    {
+      campaignId: MOCK_CAMPAIGN_IDS.trotix,
+      brief: MOCK_BRIEF_TROTIX,
+      concepts: selectFirstConceptPerCreator(MOCK_CONCEPTS_TROTIX),
+    },
+  ];
 
-    let done = false;
-    const voiceSettings = resolveVoiceSettingsForConcept(conceptId);
-    const modelCandidates = [VOICEOVER_MODEL_ID, VOICEOVER_FALLBACK_MODEL_ID];
-    outer: for (const activeModelId of modelCandidates) {
-      for (const activeVoiceId of candidates) {
-        try {
-          const stream = await withTimeout(
-            elevenLabs.textToSpeech.convert(activeVoiceId, {
-              text: cleanText,
-              modelId: activeModelId,
-              languageCode: VOICEOVER_LANGUAGE_CODE,
-              outputFormat: VOICEOVER_OUTPUT_FORMAT,
-              voiceSettings:
-                activeModelId === VOICEOVER_MODEL_ID
-                  ? voiceSettings
-                  : VOICEOVER_EDITORIAL_SETTINGS,
-            }),
-            14_000,
-            `prewarm-${conceptId}-${activeModelId}`,
-          );
-          const buffer = await streamToBuffer(stream);
-          const activePath =
-            activeVoiceId === voiceId
-              ? storagePath
-              : buildVoiceoverStoragePath(conceptId, activeVoiceId, cleanText);
-          const uploadedUrl = await uploadVoiceoverToStorage(activePath, buffer);
-          if (uploadedUrl) {
-            if (campaignId) {
-              await syncConceptAudioUrl(campaignId, creatorId, conceptId, uploadedUrl);
+  const allImageItems = imageCampaignGroups.flatMap((group) =>
+    group.concepts.map((concept) => ({
+      campaignId: group.campaignId,
+      brief: group.brief,
+      concept,
+    })),
+  );
+
+  let imageHits = 0;
+  let imageGenerated = 0;
+  let imageFailed = 0;
+
+  if (gemini) {
+    const imageTasks = allImageItems.map((item) => async () => {
+      const creator = creatorById.get(item.concept.creatorId);
+      const res = await generateAndCacheConceptImage({
+        campaignId: item.campaignId,
+        creatorId: item.concept.creatorId,
+        conceptId: item.concept.id,
+        brief: item.brief,
+        concept: {
+          title: item.concept.title,
+          hook0to3s: item.concept.hook0to3s,
+          scriptBeats: item.concept.scriptBeats,
+        },
+        creator: creator
+          ? {
+              id: creator.id,
+              fullName: creator.fullName,
+              handle: creator.handle,
+              niche: creator.niche,
+              tone: creator.tone,
             }
-            generated++;
-            done = true;
-            break outer;
-          }
-        } catch {
-        }
+          : { id: item.concept.creatorId },
+        allowLive: true,
+      });
+      if (!res.imageUrl) {
+        imageFailed++;
+      } else if (res.cached) {
+        imageHits++;
+      } else {
+        imageGenerated++;
       }
-    }
-    if (!done) {
-      failed++;
-    }
+    });
+    await runWithConcurrency(imageTasks, 4);
   }
 
   console.log(
     JSON.stringify({
-      ok: failed === 0,
+      ok: voiceFailed === 0 && imageFailed === 0,
       status,
-      format: VOICEOVER_OUTPUT_FORMAT,
-      totalConcepts: allItems.length,
-      cacheHits: hits,
-      newlyGenerated: generated,
-      failed,
+      voice: {
+        format: VOICEOVER_OUTPUT_FORMAT,
+        totalConcepts: allVoiceItems.length,
+        cacheHits: voiceHits,
+        newlyGenerated: voiceGenerated,
+        failed: voiceFailed,
+      },
+      images: {
+        model: getConceptImageModel(),
+        totalConcepts: allImageItems.length,
+        cacheHits: imageHits,
+        newlyGenerated: imageGenerated,
+        failed: imageFailed,
+      },
     }),
   );
 }
