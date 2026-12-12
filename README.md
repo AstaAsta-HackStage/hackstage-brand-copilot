@@ -48,7 +48,7 @@ Workflow: branch `feat/pN-<topic>` → PR către `main`; P1 face merge la 2 ore.
 | `nuqs` | stare în URL (`?budget=`) |
 | `qrcode.react` | cod QR live |
 
-Fonturi (licență OFL, `next/font/google`): Manrope, IBM Plex Mono (DESIGN.md v2 · Studio Noir); pitch-ul folosește încă Cormorant Garamond, Space Grotesk, Inter, Space Mono până migrează.
+Fonturi (licență OFL, `next/font/google`): Manrope, IBM Plex Mono (DESIGN.md v2 · Studio Noir).
 
 ## Modele și tool-uri AI folosite (Art. 5.2 / 9.2)
 | Tool / model | Folosire în produs |
