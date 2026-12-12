@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
+import { ThinkingLevel, type ThinkingConfig } from "@google/genai";
 import { z } from "zod";
 import {
   getConceptsModelChain,
@@ -11,6 +13,7 @@ import {
   getFallbackConcepts,
 } from "@/lib/ai/fallback";
 import {
+  SimpleLruCache,
   agencyMatchCache,
   computeCreatorUniqueReach,
   embedBriefCached,
@@ -23,6 +26,7 @@ import {
   isP3DemoSafe,
   isValidUuid,
   logP3,
+  readCookieFromRequest,
   withTimeout,
 } from "@/lib/ai/schemas";
 import { MOCK_CREATORS, MOCK_OVERLAPS } from "@/lib/mock-data";
@@ -47,6 +51,33 @@ import {
 } from "@/types/schema";
 
 export const maxDuration = 60;
+
+const conceptsLruCache = new SimpleLruCache<string, TikTokConcept[]>(32, 60 * 60 * 1000);
+
+function buildConceptsCacheKey(
+  agencyId: string,
+  brief: BriefExtracted,
+  creators: readonly CreatorProfile[],
+): string {
+  const creatorIds = creators.map((c) => c.id).sort().join(",");
+  return createHash("sha256")
+    .update(`${agencyId}|${brief.brandName}|${brief.objective}|${creatorIds}`)
+    .digest("hex")
+    .slice(0, 24);
+}
+
+function buildConceptThinkingConfig(model: string): ThinkingConfig | undefined {
+  if (model.includes("gemini-4")) {
+    return { thinkingLevel: ThinkingLevel.LOW };
+  }
+  return undefined;
+}
+
+function getConceptsTimeoutMs(model: string): number {
+  if (model.includes("neon")) return 28_000;
+  if (model.includes("hydrogen")) return 16_000;
+  return 12_000;
+}
 
 async function loadAgencyPool(agencyId: string): Promise<{
   creators: CreatorProfile[];
@@ -145,13 +176,16 @@ async function fetchSemanticScores(
   return scores;
 }
 
-async function generateConceptsWithGemini(
-  creators: readonly CreatorProfile[],
-  brief: BriefExtracted,
-): Promise<TikTokConcept[] | null> {
+async function generateCreatorConceptsWithModel(params: {
+  model: string;
+  creator: CreatorProfile;
+  brief: BriefExtracted;
+  responseJsonSchema: Record<string, unknown>;
+}): Promise<TikTokConcept[]> {
   const gemini = getGeminiClient();
-  if (!gemini || creators.length === 0) return null;
+  if (!gemini) return [];
 
+  const { model, creator, brief, responseJsonSchema } = params;
   const prompt = [
     "Ești un director creativ de top pentru TikTok/Reels în România.",
     `Brand: ${brief.brandName} (${brief.industry}).`,
@@ -159,80 +193,105 @@ async function generateConceptsWithGemini(
     `Public țintă: ${brief.targetAudience}`,
     `Mesaje obligatorii: ${brief.mandatoryMessages.join(" | ")}`,
     `Subiecte interzise: ${brief.forbiddenTopics.join(" | ")}`,
-    "Generează CÂTE EXACT 3 concepte scurte TikTok/Reels în limba română (cu slang Gen-Z natural acolo unde se potrivește) pentru FIECARE creator de mai jos, folosind exact creatorId-ul dat:",
-    JSON.stringify(
-      creators.map((c) => ({
-        creatorId: c.id,
-        handle: c.handle,
-        niche: c.niche,
-        tone: c.tone,
-        bioSummary: c.bioSummary ?? "",
-      })),
-    ),
-    "Reguli stricte: hook0to3s captivant în primele 3 secunde; 3-5 scriptBeats cu câmpurile sec, action, voiceover (voiceover scurt și natural pentru TTS); cta care include obligatoriu '#ad #parteneriat'; zero mențiuni ale brandurilor concurente.",
+    `Creator: ${JSON.stringify({
+      creatorId: creator.id,
+      handle: creator.handle,
+      niche: creator.niche,
+      tone: creator.tone,
+      bioSummary: creator.bioSummary ?? "",
+    })}`,
+    "Generează EXACT 3 concepte scurte TikTok/Reels în limba română (cu slang Gen-Z natural unde se potrivește), folosind exact creatorId-ul de mai sus.",
+    "Reguli stricte: hook0to3s captivant în primele 3 secunde; 3-4 scriptBeats cu câmpurile sec, action, voiceover (voiceover scurt și natural pentru TTS); cta care include obligatoriu '#ad #parteneriat'; zero mențiuni ale brandurilor concurente.",
   ].join("\n");
 
-  const responseJsonSchema = z.toJSONSchema(GeneratedCreatorConceptsSchema);
-  const validCreatorIds = new Set(creators.map((c) => c.id));
+  const response = await withTimeout(
+    gemini.models.generateContent({
+      model,
+      contents: prompt,
+      config: {
+        temperature: 0.4,
+        thinkingConfig: buildConceptThinkingConfig(model),
+        responseMimeType: "application/json",
+        responseJsonSchema,
+      },
+    }),
+    getConceptsTimeoutMs(model),
+    `gemini-match-concepts-${model}-${creator.id.slice(-4)}`,
+  );
+
+  if (!response.text) return [];
+  const parsed = GeneratedCreatorConceptsSchema.safeParse(JSON.parse(response.text));
+  if (!parsed.success) return [];
+
   const safeBrandSlug = brief.brandName.replace(/[^a-zA-Z0-9]/g, "");
   const brandTag = safeBrandSlug ? `#${safeBrandSlug}` : "#Brand";
 
-  for (const model of getConceptsModelChain()) {
-    try {
-      const response = await withTimeout(
-        gemini.models.generateContent({
-          model,
-          contents: prompt,
-          config: {
-            temperature: 0.4,
-            responseMimeType: "application/json",
-            responseJsonSchema,
-          },
-        }),
-        14_000,
-        `gemini-match-concepts-${model}`,
-      );
+  const out: TikTokConcept[] = [];
+  let idx = 1;
+  for (const item of parsed.data.concepts) {
+    if (out.length >= 3) break;
+    const cta =
+      /#ad\b/i.test(item.cta) && /#parteneriat\b/i.test(item.cta)
+        ? item.cta
+        : `${item.cta.trim()} ${brandTag} #ad #parteneriat`.trim();
 
-      if (!response.text) continue;
-      const parsed = GeneratedCreatorConceptsSchema.safeParse(JSON.parse(response.text));
-      if (!parsed.success) continue;
-
-      const byCreator = new Map<string, TikTokConcept[]>();
-      let idx = 1;
-      for (const item of parsed.data.concepts) {
-        if (!validCreatorIds.has(item.creatorId)) continue;
-        const list = byCreator.get(item.creatorId) ?? [];
-        if (list.length >= 3) continue;
-
-        const cta =
-          /#ad\b/i.test(item.cta) && /#parteneriat\b/i.test(item.cta)
-            ? item.cta
-            : `${item.cta.trim()} ${brandTag} #ad #parteneriat`.trim();
-
-        const candidate = TikTokConceptSchema.safeParse({
-          id: `ai-${item.creatorId.slice(-4)}-${idx++}`,
-          creatorId: item.creatorId,
-          title: item.title,
-          hook0to3s: item.hook0to3s,
-          scriptBeats: item.scriptBeats,
-          cta,
-          aiLabel: AI_LABEL,
-        });
-        if (candidate.success) {
-          list.push(candidate.data);
-          byCreator.set(item.creatorId, list);
-        }
-      }
-
-      const totalAi = Array.from(byCreator.values()).reduce((sum, arr) => sum + arr.length, 0);
-      if (totalAi === 0) continue;
-
-      return creators.flatMap((creator) => {
-        const existing = byCreator.get(creator.id) ?? [];
-        return buildDeterministicConceptsForCreator(creator, brief, existing);
-      });
-    } catch {
+    const candidate = TikTokConceptSchema.safeParse({
+      id: `ai-${creator.id.slice(-4)}-${idx++}`,
+      creatorId: creator.id,
+      title: item.title,
+      hook0to3s: item.hook0to3s,
+      scriptBeats: item.scriptBeats,
+      cta,
+      aiLabel: AI_LABEL,
+    });
+    if (candidate.success) {
+      out.push(candidate.data);
     }
+  }
+  return out;
+}
+
+async function generateConceptsWithGemini(
+  creators: readonly CreatorProfile[],
+  brief: BriefExtracted,
+): Promise<{ concepts: TikTokConcept[]; model: string } | null> {
+  const gemini = getGeminiClient();
+  if (!gemini || creators.length === 0) return null;
+
+  const responseJsonSchema = z.toJSONSchema(GeneratedCreatorConceptsSchema) as Record<
+    string,
+    unknown
+  >;
+
+  for (const model of getConceptsModelChain()) {
+    const settled = await Promise.allSettled(
+      creators.map((creator) =>
+        generateCreatorConceptsWithModel({
+          model,
+          creator,
+          brief,
+          responseJsonSchema,
+        }),
+      ),
+    );
+
+    const byCreator = new Map<string, TikTokConcept[]>();
+    let aiCount = 0;
+    for (let i = 0; i < creators.length; i++) {
+      const res = settled[i];
+      if (res.status === "fulfilled" && res.value.length > 0) {
+        byCreator.set(creators[i].id, res.value);
+        aiCount += res.value.length;
+      }
+    }
+
+    if (aiCount === 0) continue;
+
+    const concepts = creators.flatMap((creator) => {
+      const existing = byCreator.get(creator.id) ?? [];
+      return buildDeterministicConceptsForCreator(creator, brief, existing);
+    });
+    return { concepts, model };
   }
 
   return null;
@@ -366,7 +425,9 @@ export async function POST(req: Request) {
   }
 
   const input = parsed.data;
-  const agencyId = resolveAgencyId(input.agencyId);
+  const agencyId = resolveAgencyId(
+    input.agencyId ?? readCookieFromRequest(req, "hs_agency"),
+  );
   const demoSafe = isP3DemoSafe(req);
 
   const pool = await loadAgencyPool(agencyId);
@@ -387,24 +448,42 @@ export async function POST(req: Request) {
 
   let concepts: TikTokConcept[] = [];
   let source: ResponseMeta["source"] = pool.fromDb ? "live" : "mock";
+  let usedModel = "none";
 
   if (input.includeConcepts) {
-    if (demoSafe || !getGeminiClient()) {
+    const cacheKey = buildConceptsCacheKey(agencyId, input.brief, optimizedCreators);
+    if (demoSafe) {
       concepts = getFallbackConcepts(optimizedCreators, input.brief);
       source = "cache";
+      usedModel = "fallback";
     } else {
-      try {
-        const aiConcepts = await generateConceptsWithGemini(optimizedCreators, input.brief);
-        if (aiConcepts && aiConcepts.length > 0) {
-          concepts = aiConcepts;
-          source = pool.fromDb ? "live" : "mock";
-        } else {
-          concepts = getFallbackConcepts(optimizedCreators, input.brief);
-          source = "cache";
-        }
-      } catch {
+      const cachedConcepts = conceptsLruCache.get(cacheKey);
+      if (cachedConcepts) {
+        concepts = cachedConcepts;
+        source = "cache";
+        usedModel = "lru";
+      } else if (!getGeminiClient()) {
         concepts = getFallbackConcepts(optimizedCreators, input.brief);
         source = "cache";
+        usedModel = "fallback";
+      } else {
+        try {
+          const aiResult = await generateConceptsWithGemini(optimizedCreators, input.brief);
+          if (aiResult && aiResult.concepts.length > 0) {
+            concepts = aiResult.concepts;
+            usedModel = aiResult.model;
+            conceptsLruCache.set(cacheKey, concepts);
+            source = pool.fromDb ? "live" : "mock";
+          } else {
+            concepts = getFallbackConcepts(optimizedCreators, input.brief);
+            source = "cache";
+            usedModel = "fallback";
+          }
+        } catch {
+          concepts = getFallbackConcepts(optimizedCreators, input.brief);
+          source = "cache";
+          usedModel = "fallback";
+        }
       }
     }
   } else if (demoSafe) {
@@ -430,6 +509,7 @@ export async function POST(req: Request) {
     campaignId: input.campaignId ?? "none",
     agencyId,
     includeConcepts: input.includeConcepts,
+    model: usedModel,
     persisted,
     durationMs: ms,
     mode: source,

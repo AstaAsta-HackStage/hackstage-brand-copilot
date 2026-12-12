@@ -1,0 +1,227 @@
+"use client";
+/**
+ * A2 · Deal & Overlap Workspace (+ A3 QA Gate tab shell).
+ * Left 62 %: KPI band + overlap graph + live budget slider. Right 38 %: Exa risk + selected creators + 1 CTA.
+ */
+import { ArrowLeft, ExternalLink, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
+import { useMemo, useState } from "react";
+import { computeCreatorUniqueReach, getCreator } from "@/lib/mock-data";
+import { cn, formatCompact, formatEur } from "@/lib/utils";
+import type { CampaignDetail, CampaignStatus } from "@/types/schema";
+import { KpiStrip } from "./kpi-strip";
+import { NICHE_LABEL, STATUS_LABEL, STATUS_TONE, card, display, eyebrow, initials, withAgency } from "./labels";
+import { OverlapGraph } from "./overlap-graph";
+import { QaGate } from "./qa-gate";
+import { RiskCard } from "./risk-card";
+import { simulateMix } from "./simulate-mix";
+import { useQaDeliverables } from "./use-qa-deliverables";
+
+const TABS = ["deal", "qa"] as const;
+type View = "optimized" | "naive";
+
+async function sendToBrand(id: string): Promise<CampaignStatus> {
+  const res = await fetch(`/api/campaigns/${id}/status`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ status: "sent_to_brand" }),
+  });
+  if (!res.ok) throw new Error(`status ${res.status}`);
+  return "sent_to_brand";
+}
+
+export function CampaignWorkspace({ campaign, agencySlug }: { campaign: CampaignDetail; agencySlug?: string }) {
+  const [tab, setTab] = useQueryState("tab", parseAsStringLiteral(TABS).withDefault("deal"));
+  const [view, setView] = useState<View>("optimized");
+  const [budget, setBudget] = useState(campaign.budgetEur);
+  const [status, setStatus] = useState<CampaignStatus>(campaign.status);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+
+  const graph = campaign.matchSummary;
+  const mix = useMemo(() => (graph ? simulateMix(graph, campaign.budgetEur, budget) : null), [graph, campaign.budgetEur, budget]);
+  const shownIds = view === "naive" ? (graph?.naiveMix.creatorIds ?? []) : (mix?.creatorIds ?? []);
+  const qa = useQaDeliverables(campaign.id, campaign.deliverables);
+  const toReview = qa.items.filter((d) => d.status === "uploaded" || d.status === "ai_checked").length;
+
+  const minBudget = Math.max(1_000, Math.round((campaign.budgetEur * 0.3) / 500) * 500);
+  const maxBudget = Math.round((campaign.budgetEur * 2) / 500) * 500;
+
+  async function onSend() {
+    setSendError(null);
+    setSending(true);
+    try {
+      setStatus(await sendToBrand(campaign.id));
+    } catch {
+      setSendError("Nu am putut trimite acum. Încearcă din nou în câteva secunde.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-6 px-8 py-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <Link href={withAgency("/agency", agencySlug)} className="inline-flex items-center gap-1 text-xs text-[#71717A] hover:text-[#09090B]">
+            <ArrowLeft className="size-3.5" /> Campanii
+          </Link>
+          <div className="flex items-center gap-3">
+            <h1 className={cn(display, "text-3xl font-semibold")}>{campaign.brandName}</h1>
+            <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", STATUS_TONE[status])}>{STATUS_LABEL[status]}</span>
+          </div>
+          {campaign.brief && <p className="max-w-2xl text-sm text-[#52525B]">{campaign.brief.objective}</p>}
+        </div>
+        <nav className="flex gap-1 rounded-lg bg-[#EFEDE8] p-1 text-sm" aria-label="Secțiuni campanie">
+          {TABS.map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTab(t)}
+              className={cn(
+                "flex items-center gap-2 rounded-md px-3 py-1.5 transition-colors",
+                tab === t ? "bg-white font-medium shadow-sm" : "text-[#52525B] hover:text-[#09090B]",
+              )}
+            >
+              {t === "deal" ? "Deal & Overlap" : "QA Gate"}
+              {t === "qa" && toReview > 0 && (
+                <span className="rounded-full bg-brand px-1.5 font-mono text-[10px] text-brand-foreground tabular-nums">{toReview}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+      </header>
+
+      {tab === "qa" ? (
+        <QaGate items={qa.items} creators={campaign.creators} live={qa.live} freshIds={qa.freshIds} onSetStatus={qa.setStatus} />
+      ) : !graph || !mix ? (
+        <section className={cn(card, "flex items-center gap-3 p-8 text-sm text-[#52525B]")}>
+          <Loader2 className="size-4 animate-spin text-brand" /> Calculăm mixul de creatori…
+        </section>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[62fr_38fr]">
+          {/* ---------- Left: KPI + graph + budget ---------- */}
+          <section className={cn(card, "flex flex-col gap-4 p-5")}>
+            <KpiStrip mix={mix} naive={graph.naiveMix} />
+
+            <div className="flex items-center justify-between">
+              <p className={eyebrow}>Suprapunere audiență între creatori</p>
+              <div className="flex gap-1 rounded-lg bg-[#F4F4F5] p-0.5 text-xs" role="group" aria-label="Mix afișat">
+                {(["naive", "optimized"] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={view === v}
+                    onClick={() => setView(v)}
+                    className={cn("rounded-md px-2.5 py-1", view === v ? "bg-white font-medium shadow-sm" : "text-[#71717A]")}
+                  >
+                    {v === "naive" ? "Clasic · cei mai mari" : "Optimizat · reach unic"}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <OverlapGraph graph={graph} brandName={campaign.brandName} activeIds={shownIds} />
+
+            <div className="flex flex-col gap-2 border-t border-[#E4E4E7] pt-4">
+              <div className="flex items-baseline justify-between">
+                <label htmlFor="budget" className={eyebrow}>
+                  Simulare buget live
+                </label>
+                <span className="font-mono text-sm tabular-nums">
+                  {formatEur(budget)}
+                  {budget !== campaign.budgetEur && (
+                    <button type="button" onClick={() => setBudget(campaign.budgetEur)} className="ml-3 text-xs text-brand hover:underline">
+                      resetează la {formatEur(campaign.budgetEur)}
+                    </button>
+                  )}
+                </span>
+              </div>
+              <input
+                id="budget"
+                type="range"
+                min={minBudget}
+                max={maxBudget}
+                step={500}
+                value={budget}
+                onChange={(e) => {
+                  setBudget(Number(e.target.value));
+                  setView("optimized");
+                }}
+                className="w-full accent-[var(--brand)]"
+              />
+              <div className="flex justify-between font-mono text-[11px] tabular-nums text-[#9BA3B4]">
+                <span>{formatEur(minBudget)}</span>
+                <span>{formatEur(maxBudget)}</span>
+              </div>
+            </div>
+          </section>
+
+          {/* ---------- Right: risk + creators + CTA ---------- */}
+          <aside className="flex flex-col gap-6">
+            <RiskCard risk={campaign.risk} />
+
+            <section className={cn(card, "flex flex-col gap-3 p-4")}>
+              <div className="flex items-baseline justify-between">
+                <p className={eyebrow}>Creatori selectați</p>
+                <span className="font-mono text-xs tabular-nums text-[#71717A]">
+                  {formatEur(mix.totalCostEur)} / {formatEur(budget)}
+                </span>
+              </div>
+              <ul className="flex flex-col divide-y divide-[#F4F4F5]">
+                {mix.creatorIds.map((id) => {
+                  const c = getCreator(id);
+                  if (!c) return null;
+                  return (
+                    <li key={id} className="flex items-center gap-3 py-2.5">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[11px] font-semibold text-brand">
+                        {initials(c.handle)}
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className={cn(display, "truncate text-sm font-medium")}>{c.handle}</span>
+                        <span className="text-xs text-[#71717A]">{NICHE_LABEL[c.niche]}</span>
+                      </span>
+                      <span className="flex flex-col items-end">
+                        <span className="font-mono text-sm tabular-nums">{formatEur(c.rateEur)}</span>
+                        <span className="font-mono text-[11px] tabular-nums text-[#71717A]">
+                          {formatCompact(computeCreatorUniqueReach(id, mix.creatorIds))} unici
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+                {mix.creatorIds.length === 0 && <li className="py-3 text-sm text-[#71717A]">Bugetul nu acoperă niciun creator.</li>}
+              </ul>
+            </section>
+
+            {status === "draft" ? (
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={onSend}
+                  disabled={sending || mix.creatorIds.length === 0}
+                  className="flex h-12 items-center justify-center gap-2 rounded-lg bg-brand text-[15px] font-medium text-brand-foreground transition-opacity disabled:opacity-50"
+                >
+                  {sending && <Loader2 className="size-4 animate-spin" />}
+                  Generează Pitch & Trimite către Brand
+                </button>
+                {sendError && <p className="text-sm text-[#DC2626]">{sendError}</p>}
+              </div>
+            ) : (
+              campaign.pitchSlug && (
+                <Link
+                  href={`/pitch/${campaign.pitchSlug}`}
+                  target="_blank"
+                  className="flex h-12 items-center justify-center gap-2 rounded-lg bg-brand text-[15px] font-medium text-brand-foreground"
+                >
+                  Deschide pagina de pitch <ExternalLink className="size-4" />
+                </Link>
+              )
+            )}
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}
