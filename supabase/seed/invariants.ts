@@ -40,6 +40,7 @@ import {
 } from "@/lib/supabase/mappers";
 import { MOCK_CREATORS, MOCK_OVERLAPS } from "@/lib/mock-data";
 import { AGENCY_IDS, DEMO_CAMPAIGN_IDS, DEMO_MIXES, creatorId } from "./data";
+import { publicVideoDurationSec } from "./mp4";
 import { overlapRange, type GeneratedOverlap } from "./overlaps";
 import { computeMix, overlapLookup, pairKey, pickBestAny, pickNaive, pickOnePerNiche, type SeedOverlap } from "./reach";
 import {
@@ -189,9 +190,13 @@ function checkRoster(r: Report, d: SeedData) {
     "40 creators with ids c0000000-0000-4000-8000-000000000001 … 040, in order",
     `found ${d.creators.length}`,
   );
+  const seededById = new Map(d.creators.map((c) => [c.id, c]));
   r.must(
-    sameContent(d.creators.slice(0, MOCK_CREATORS.length), MOCK_CREATORS),
-    `creators 01–${MOCK_CREATORS.length} are identical to mock-data MOCK_CREATORS`,
+    sameContent(
+      MOCK_CREATORS.map((c) => seededById.get(c.id)),
+      MOCK_CREATORS,
+    ),
+    `all ${MOCK_CREATORS.length} mock-data MOCK_CREATORS are seeded identically (c…01–12, 15–17)`,
   );
 
   const agencyIds = new Set(d.agencies.map((a) => a.id));
@@ -300,7 +305,7 @@ function checkOverlaps(r: Report, d: SeedData) {
   const mockRows = d.overlaps.filter((o) => o.source === "mock");
   r.must(
     mockMismatches.length === 0 && mockRows.length === sameAgencyMockEdges.length,
-    `all ${sameAgencyMockEdges.length} MOCK_OVERLAPS edges are kept verbatim (authoritative for c…01–12)`,
+    `all ${sameAgencyMockEdges.length} MOCK_OVERLAPS edges are kept verbatim (authoritative for the mock creators)`,
     mockMismatches.map((e) => e.id).join(", "),
   );
   r.note(
@@ -352,9 +357,10 @@ function checkCampaigns(r: Report, d: SeedData) {
   const overlapOf = overlapLookup(d.overlaps);
   const voltz = campaignsById.get(DEMO_CAMPAIGN_IDS.voltz);
   const lumina = campaignsById.get(DEMO_CAMPAIGN_IDS.lumina);
+  const trotix = campaignsById.get(DEMO_CAMPAIGN_IDS.trotix);
 
   r.must(
-    d.campaigns.length === 2 &&
+    d.campaigns.length === 3 &&
       voltz?.agencyId === AGENCY_IDS.wave &&
       voltz.pitchSlug === "voltz-genz-energy" &&
       voltz.budgetEur === VOLTZ_BUDGET_EUR &&
@@ -366,9 +372,28 @@ function checkCampaigns(r: Report, d: SeedData) {
     "Lumina Skin: /pitch/lumina-skin-glow, 9 000 €, sent_to_brand",
   );
   r.must(
+    trotix?.agencyId === AGENCY_IDS.nova &&
+      trotix.pitchSlug === "trotix-campus-ride" &&
+      trotix.budgetEur === 10_000 &&
+      trotix.status === "sent_to_brand" &&
+      trotix.matchSummary != null,
+    "Trotix: Nova, /pitch/trotix-campus-ride, 10 000 €, sent_to_brand, carries match_summary_json",
+  );
+  if (trotix?.matchSummary) {
+    const resolveT = (ids: readonly string[]) => ids.map((id) => creatorsById.get(id)).filter((c): c is CreatorProfile => !!c);
+    const tNaive = computeMix(resolveT(trotix.matchSummary.naiveMix.creatorIds), overlapOf);
+    const tOpt = computeMix(resolveT(trotix.matchSummary.optimizedMix.creatorIds), overlapOf);
+    const tGain = tNaive.uniqueReach > 0 ? tOpt.uniqueReach / tNaive.uniqueReach - 1 : 0;
+    r.must(
+      tGain >= 0.2 && tOpt.avgOverlapPct < tNaive.avgOverlapPct,
+      "Trotix: optimized mix gains ≥ +20% unique reach over the naive mix (seed overlaps)",
+      `${int(tNaive.uniqueReach)} → ${int(tOpt.uniqueReach)}, +${pct(tGain)}; overlap ${pct(tNaive.avgOverlapPct)} → ${pct(tOpt.avgOverlapPct)}`,
+    );
+  }
+  r.must(
     d.campaigns.every((c) => c.brief !== null && c.risk !== null && c.brief.budgetEur === c.budgetEur) &&
       voltz?.matchSummary != null,
-    "both campaigns carry brief_json + risk_json (brief budget = campaign budget); VOLTZ carries match_summary_json",
+    "every campaign carries brief_json + risk_json (brief budget = campaign budget); VOLTZ carries match_summary_json",
   );
   const slugs = d.campaigns.map((c) => c.pitchSlug);
   r.must(
@@ -396,6 +421,22 @@ function checkCampaigns(r: Report, d: SeedData) {
           d.campaignCreators.some((cc) => cc.campaignId === x.campaignId && cc.creatorId === x.creatorId),
       ),
     `${d.deliverables.length} deliverables: campaign exists, creator is on the campaign, video_url set`,
+  );
+  const durations = d.deliverables.map((x) => ({ x, real: publicVideoDurationSec(x.videoUrl) }));
+  r.must(
+    durations.every(({ x, real }) => real !== null && x.durationSec !== undefined && Math.abs(x.durationSec - real) < 0.5),
+    "every seeded deliverable's duration_sec = the real MP4 duration (public/, mvhd)",
+    durations.map(({ x, real }) => `${x.id.slice(-2)} ${x.durationSec ?? "∅"}s vs file ${real === null ? "missing" : real.toFixed(2) + "s"}`).join(" · "),
+  );
+  r.must(
+    d.deliverables.every((x) => !x.audit || x.audit.markers.every((m) => m.timestampSec >= 0 && m.timestampSec < (x.durationSec ?? 0) - 1)),
+    "every audit marker sits in [0, duration − 1s)",
+    d.deliverables.map((x) => `${x.id.slice(-2)} max ${x.audit ? Math.max(...x.audit.markers.map((m) => m.timestampSec)) : "–"}s`).join(" · "),
+  );
+  r.must(
+    d.deliverables.every((x) => x.status !== "uploaded" && x.audit !== undefined),
+    "no seeded deliverable is stuck before its AI check (none `uploaded`, every one has an audit)",
+    d.deliverables.map((x) => `${x.id.slice(-2)} ${x.status}${x.audit ? "/" + x.audit.overallStatus : ""}`).join(" · "),
   );
   r.must(
     d.campaignCreators.every((cc) => cc.concepts.every((k) => k.creatorId === cc.creatorId)),
