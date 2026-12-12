@@ -94,7 +94,9 @@ export function BriefIntake({ agency }: { agency: AgencyTenant }) {
         dropCache("brief", key);
       }
       const data = await postBrief(agency.id, input);
-      if (key && data.campaignId) writeCache("brief", key, data.campaignId);
+      // Remember only real analyses: when P2 falls back to a cached demo answer (Gemini / Exa down) the next
+      // try with the same PDF / URL must call the live route again, not reopen the demo campaign.
+      if (key && data.campaignId && data.meta?.source === "live") writeCache("brief", key, data.campaignId);
       await minDelay;
       // demo presets always answer with the seeded (Wave) campaigns → open them under their owner tenant
       if (data.campaignId) return input.demoKey ? goDemo(data.campaignId) : go(data.campaignId);

@@ -60,7 +60,8 @@ export async function loadCampaignDetail(id: string): Promise<{ campaign: Campai
             .from("campaign_creators")
             .select(`*, creators(${CREATOR_SELECT})`)
             .eq("campaign_id", id)
-            .order("created_at", { ascending: true }),
+            .order("created_at", { ascending: true })
+            .order("creator_id", { ascending: true }), // seeded rows share created_at: keep the chip order stable
           supabase.from("deliverables").select("*").eq("campaign_id", id).order("created_at", { ascending: false }).limit(100),
         ]);
         if (creatorsRes.error) throw creatorsRes.error;
