@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { ChevronDown } from "lucide-react";
 import type { CampaignCreator, CampaignDetail, Niche } from "@/types/schema";
 import { getCreatorPairwiseOverlaps, getCreatorPortraitSrc } from "./pitch-fallback-data";
@@ -91,11 +92,14 @@ export function CreatorRoster({
                   className="group grid w-full items-center gap-4 px-4 py-5 text-left transition-colors hover:bg-[#F8F7F4]/60 sm:px-6 lg:grid-cols-12"
                 >
                   <div className="flex items-center gap-4 lg:col-span-4">
-                    {!brokenAvatars[cc.creatorId] ? (
+                    {getCreatorPortraitSrc(c.handle, c.avatarUrl) && !brokenAvatars[cc.creatorId] ? (
                       <div className="relative size-11 shrink-0 overflow-hidden rounded-[2px] border border-[#E4E4E7] bg-[#070B14]">
-                        <img
-                          src={getCreatorPortraitSrc(c.handle, c.avatarUrl)}
+                        <Image
+                          src={getCreatorPortraitSrc(c.handle, c.avatarUrl)!}
                           alt={c.fullName}
+                          width={44}
+                          height={44}
+                          unoptimized
                           onError={() =>
                             setBrokenAvatars((prev) => ({ ...prev, [cc.creatorId]: true }))
                           }

@@ -9,12 +9,12 @@ import { QUERY_KEYS, ROUTES } from "@/lib/routes";
 import { useCampaignRealtime } from "@/lib/realtime";
 import {
   formatCampaignStatusRo,
-  getAgencyLogoSrc,
   getAllFallbackCampaigns,
   readAgencyCookieClient,
   resolveAgencyClient,
   resolveCampaignClient,
 } from "@/components/pitch/pitch-fallback-data";
+import { AgencyWordmark } from "@/components/pitch/agency-wordmark";
 import { DeliveryRoom } from "./delivery-room";
 
 export function BrandPortalClient({
@@ -116,14 +116,9 @@ export function BrandPortalClient({
       <section className="border-b border-[#E4E4E7] bg-[#070B14] py-9 text-[#F4EFE6]">
         <div className="mx-auto flex max-w-6xl flex-col justify-between gap-6 px-4 sm:px-8 lg:flex-row lg:items-center">
           <div>
-            <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs text-[#C6A87D]">
-              <span className="inline-flex items-center rounded-[2px] bg-[#F4EFE6] px-2 py-0.5">
-                <img
-                  src={getAgencyLogoSrc(agency.slug)}
-                  alt={agency.name}
-                  className="h-4 w-auto object-contain"
-                />
-              </span>
+            <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-[#C6A87D]">
+              <AgencyWordmark slug={agency.slug} name={agency.name} className="h-6 w-auto" />
+              <span className="opacity-40">/</span>
               <span>Portal Client</span>
               <span className="opacity-40">/</span>
               <span className="text-[#86EFAC]">

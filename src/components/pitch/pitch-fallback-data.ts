@@ -4,7 +4,6 @@ import {
   type CampaignCreator,
   type CampaignDetail,
   type CreatorProfile,
-  type OverlapGraphData,
 } from "@/types/schema";
 import { AGENCY_COOKIE } from "@/lib/routes";
 import {
@@ -531,16 +530,8 @@ export function resolveCampaignClient(slugOrId?: string | null): CampaignDetail 
   return fuzzy ?? pool[0];
 }
 
-export function getAgencyLogoSrc(agencySlug: string): string {
-  return agencySlug.toLowerCase().includes("nova")
-    ? "/assets/logo-nova-records.svg"
-    : "/assets/logo-wave-talent-lab.svg";
-}
-
-export function getCreatorPortraitSrc(handle: string, avatarUrl?: string | null): string {
-  if (avatarUrl) return avatarUrl;
-  const slug = handle.replace(/^@/, "").replace(/\./g, "-");
-  return `/assets/creators/${slug}.jpg`;
+export function getCreatorPortraitSrc(_handle: string, avatarUrl?: string | null): string | null {
+  return avatarUrl || null;
 }
 
 export function readAgencyCookieClient(): string | null {

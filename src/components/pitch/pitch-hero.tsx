@@ -1,13 +1,15 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Image from "next/image";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import type { AgencyTenant, CampaignDetail } from "@/types/schema";
 import { AI_LABEL } from "@/types/schema";
+import { AgencyWordmark } from "./agency-wordmark";
 import { AnimatedNumber } from "./animated-number";
-import { getAgencyLogoSrc, type BudgetSimulation } from "./pitch-fallback-data";
+import type { BudgetSimulation } from "./pitch-fallback-data";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
@@ -85,7 +87,13 @@ export function PitchHero({
     campaign.pitchSlug?.includes("lumina") ||
     campaign.brandName.toLowerCase().includes("lumina");
   const heroImageSrc = isLumina ? "/assets/lumina-hero.jpg" : "/assets/voltz-hero.jpg";
-  const agencyLogoSrc = getAgencyLogoSrc(agency.slug);
+
+  const heroLead = isLumina
+    ? "Lansare Lumina Glow Serum pentru publicul 18–28 din urbanul mare — mix curat de beauty, sport și comedie, cu verificare ANPC pe fiecare clip."
+    : campaign.brandName.toLowerCase().includes("voltz")
+      ? "Lansare VOLTZ Zero (fără zahăr) pentru Gen-Z din orașele universitare — reach unic maxim pe muzică, gaming, fitness și street, fără branduri rivale în cadru."
+      : campaign.brief?.objective ??
+        "Am selectat creatori cu audiențe complementare, am pregătit scenariile de filmare și verificăm fiecare clip ANPC înainte să iasă live.";
 
   useGSAP(
     () => {
@@ -185,7 +193,6 @@ export function PitchHero({
     { scope: containerRef },
   );
 
-  const brief = campaign.brief;
   const selectedPool =
     simulation.selectedCreatorIds.length > 0
       ? campaign.creators.filter((cc) => simulation.selectedCreatorIds.includes(cc.creatorId))
@@ -238,23 +245,16 @@ export function PitchHero({
         <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
           <div className="hero-scroll-copy min-w-0 lg:col-span-6">
             <div className="hero-stagger mb-4 flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center rounded-[2px] bg-[#F4EFE6] px-2.5 py-1">
-                <img
-                  src={agencyLogoSrc}
-                  alt={agency.name}
-                  className="h-5 w-auto object-contain"
-                />
-              </span>
+              <AgencyWordmark slug={agency.slug} name={agency.name} className="h-7 w-auto" />
               <span className="text-xs text-[#C6A87D]">
-                Propunere dedicată pentru {campaign.brandName}
+                · Propunere dedicată pentru {campaign.brandName}
               </span>
             </div>
             <h1 className="hero-stagger break-words font-serif text-[2.15rem] font-medium leading-[1.04] tracking-tight text-[#F4EFE6] sm:text-5xl lg:text-6xl">
               {campaign.brandName}: public nou, fără fani plătiți de două ori.
             </h1>
             <p className="hero-stagger mt-5 max-w-xl text-base leading-relaxed text-[#9BA3B4] sm:text-lg">
-              {brief?.objective ??
-                "Am selectat creatori cu audiențe complementare, am pregătit scenariile de filmare și verificăm fiecare clip ANPC înainte să iasă live."}
+              {heroLead}
             </p>
 
             <div className="hero-stagger mt-8 flex flex-wrap items-center gap-5">
@@ -278,10 +278,13 @@ export function PitchHero({
           <div className="hero-stagger hero-scroll-stage min-w-0 lg:col-span-6">
             <div className="hero-tilt-card relative aspect-[16/10] w-full overflow-hidden rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14] will-change-transform">
               <div className="hero-scroll-photo pointer-events-none absolute inset-[-10%] h-[120%] w-[120%] will-change-transform">
-                <img
+                <Image
                   src={heroImageSrc}
                   alt={`${campaign.brandName} studio key visual`}
-                  className="hero-ptr-photo h-full w-full object-cover object-center opacity-95 will-change-transform"
+                  fill
+                  priority
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                  className="hero-ptr-photo object-cover object-center opacity-95 will-change-transform"
                 />
               </div>
 
@@ -331,16 +334,21 @@ export function PitchHero({
                   </button>
                 );
               })}
+            </div>
 
-              {/* Floating active callout anchored clean at bottom-left */}
-              <div className="hero-scroll-hud absolute inset-x-3.5 bottom-3.5 rounded-[2px] border border-[#F4EFE6]/15 bg-[#070B14]/90 px-3.5 py-2.5 backdrop-blur-sm will-change-transform">
-                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#C6A87D]">
+            {/* Active hotspot callout cleanly anchored below visual so product stays 100% unobstructed */}
+            <div className="hero-scroll-hud mt-3 rounded-[2px] border border-[#F4EFE6]/15 bg-[#0D1322]/90 px-4 py-3 will-change-transform">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#C6A87D]">
                   {activeSpot.label}
-                </div>
-                <p className="mt-0.5 text-xs leading-snug text-[#F4EFE6]/90">
-                  {activeSpot.detail}
-                </p>
+                </span>
+                <span className="font-mono text-[10px] text-[#9BA3B4]">
+                  {HOTSPOTS.findIndex((s) => s.id === activeSpot.id) + 1}/{HOTSPOTS.length} · click pe puncte
+                </span>
               </div>
+              <p className="mt-1 text-xs leading-snug text-[#F4EFE6]/90">
+                {activeSpot.detail}
+              </p>
             </div>
           </div>
         </div>
