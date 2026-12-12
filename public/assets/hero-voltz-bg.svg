@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="Fundal obsidian cu grilă (strat 1)">
+  <rect width="1600" height="900" fill="#070B14"/>
+  <g stroke="#F4EFE6" stroke-opacity=".08" stroke-width="1">
+    <path d="M320 0V900M640 0V900M960 0V900M1280 0V900"/>
+  </g>
+  <g fill="none" stroke="#C6A87D">
+    <circle cx="1130" cy="450" r="330" stroke-opacity=".55" stroke-width="1.5"/>
+    <circle cx="1130" cy="450" r="250" stroke-opacity=".25" stroke-width="1"/>
+    <circle cx="1130" cy="450" r="170" stroke-opacity=".15" stroke-width="1"/>
+  </g>
+</svg>
