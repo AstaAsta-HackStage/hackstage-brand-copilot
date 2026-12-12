@@ -1,13 +1,16 @@
 import { createHash } from "node:crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { ThinkingLevel, type ThinkingConfig } from "@google/genai";
 import { z } from "zod";
+import { resolveCreatorGender, synthesizeAndCacheVoiceover } from "@/lib/ai/cache";
 import {
   getConceptsModelChain,
+  getElevenLabsClient,
   getGeminiClient,
   getSupabaseReadClient,
   getSupabaseWriteClient,
 } from "@/lib/ai/client";
+import { generateAndCacheConceptImage } from "@/lib/ai/concept-image";
 import {
   buildDeterministicConceptsForCreator,
   getFallbackConcepts,
@@ -30,6 +33,7 @@ import {
   readCookieFromRequest,
   withTimeout,
 } from "@/lib/ai/schemas";
+import { buildConceptVoiceoverText } from "@/lib/ai/speech";
 import { MOCK_CREATORS, MOCK_OVERLAPS } from "@/lib/mock-data";
 import {
   CREATOR_SELECT,
@@ -69,14 +73,14 @@ function buildConceptsCacheKey(
 
 function buildConceptThinkingConfig(model: string): ThinkingConfig | undefined {
   if (model.includes("gemini-4")) {
-    return { thinkingLevel: ThinkingLevel.LOW };
+    return { thinkingLevel: ThinkingLevel.MEDIUM };
   }
   return undefined;
 }
 
 function getConceptsTimeoutMs(model: string): number {
   if (model.includes("neon")) return 28_000;
-  if (model.includes("hydrogen")) return 16_000;
+  if (model.includes("hydrogen")) return 30_000;
   return 12_000;
 }
 
@@ -187,6 +191,10 @@ async function generateCreatorConceptsWithModel(params: {
   if (!gemini) return [];
 
   const { model, creator, brief, responseJsonSchema } = params;
+  const creatorGender = resolveCreatorGender({
+    creatorId: creator.id,
+    creatorName: creator.fullName,
+  });
   const prompt = [
     "Ești un director creativ de top pentru TikTok/Reels în România.",
     `Brand: ${brief.brandName} (${brief.industry}).`,
@@ -196,15 +204,18 @@ async function generateCreatorConceptsWithModel(params: {
     `Subiecte interzise: ${brief.forbiddenTopics.join(" | ")}`,
     `Creator: ${JSON.stringify({
       creatorId: creator.id,
+      fullName: creator.fullName,
+      gen: creatorGender === "female" ? "feminin" : "masculin",
       handle: creator.handle,
       niche: creator.niche,
       tone: creator.tone,
       bioSummary: creator.bioSummary ?? "",
     })}`,
-    "Generează EXACT 3 concepte scurte TikTok/Reels în limba română vorbită natural, exact cum vorbește un creator real în fața camerei.",
+    "Generează EXACT 3 concepte scurte TikTok/Reels în limba română vorbită natural, exact cum vorbește un creator real în fața camerei, cu acord gramatical corect pentru genul creatorului.",
     "Reguli stricte de scriere umană & audio TTS: hook0to3s trebuie să fie natural și direct; 3-4 scriptBeats cu sec, action, voiceover; NU repeta hook0to3s în scriptBeats[0].voiceover (continuă ideea firesc, ca să nu se dubleze când citește vocea TTS); scrie voiceover-ul fluid fără linii lungi (—/–), fără hashtaguri în voiceover, fără simboluri de tipul 'POV:', '18+', 'Watch this', 'Gg', fără clișee AI ('Momentul adevărului', 'Misiune îndeplinită'), fără contraste artificiale 'nu X, ci Y' și fără enumerări forțate de 3 elemente; păstrează '#ad #parteneriat' strict în cta și în action; zero mențiuni ale brandurilor concurente.",
   ].join("\n");
 
+  const timeoutMs = getConceptsTimeoutMs(model);
   const response = await withTimeout(
     gemini.models.generateContent({
       model,
@@ -214,9 +225,10 @@ async function generateCreatorConceptsWithModel(params: {
         thinkingConfig: buildConceptThinkingConfig(model),
         responseMimeType: "application/json",
         responseJsonSchema,
+        abortSignal: AbortSignal.timeout(timeoutMs),
       },
     }),
-    getConceptsTimeoutMs(model),
+    timeoutMs,
     `gemini-match-concepts-${model}-${creator.id.slice(-4)}`,
   );
 
@@ -375,30 +387,45 @@ async function persistMatchData(params: {
 
     const rowsToUpsert = optimizedCreators.map((creator) => {
       const prev = existingByCreator.get(creator.id);
-      const prevAudioByConceptId = new Map<string, string>();
+      const prevMediaByConceptId = new Map<
+        string,
+        { audioUrl?: string; imageUrl?: string }
+      >();
       if (Array.isArray(prev?.conceptsJson)) {
         for (const item of prev.conceptsJson) {
-          if (
-            item &&
-            typeof item === "object" &&
-            "id" in item &&
-            "audioUrl" in item &&
-            typeof (item as { id?: unknown }).id === "string" &&
-            typeof (item as { audioUrl?: unknown }).audioUrl === "string" &&
-            (item as { audioUrl: string }).audioUrl.trim().length > 0
-          ) {
-            prevAudioByConceptId.set(
-              (item as { id: string }).id,
-              (item as { audioUrl: string }).audioUrl,
-            );
+          if (item && typeof item === "object" && "id" in item) {
+            const record = item as { id?: unknown; audioUrl?: unknown; imageUrl?: unknown };
+            if (typeof record.id !== "string") continue;
+            const audioUrl =
+              typeof record.audioUrl === "string" && record.audioUrl.trim().length > 0
+                ? record.audioUrl
+                : undefined;
+            const imageUrl =
+              typeof record.imageUrl === "string" && record.imageUrl.trim().length > 0
+                ? record.imageUrl
+                : undefined;
+            if (audioUrl || imageUrl) {
+              prevMediaByConceptId.set(record.id, { audioUrl, imageUrl });
+            }
           }
         }
       }
       const nextConcepts = conceptsByCreator.get(creator.id);
       const mergedConcepts = nextConcepts?.map((c) => {
-        if (c.audioUrl && c.audioUrl.trim().length > 0) return c;
-        const existingAudio = prevAudioByConceptId.get(c.id);
-        return existingAudio ? { ...c, audioUrl: existingAudio } : c;
+        const prevMedia = prevMediaByConceptId.get(c.id);
+        const existingAudio =
+          (c.audioUrl && c.audioUrl.trim().length > 0 ? c.audioUrl : undefined) ??
+          prevMedia?.audioUrl;
+        const rawImage = (c as { imageUrl?: unknown }).imageUrl;
+        const existingImage =
+          (typeof rawImage === "string" && rawImage.trim().length > 0
+            ? rawImage
+            : undefined) ?? prevMedia?.imageUrl;
+        return {
+          ...c,
+          ...(existingAudio ? { audioUrl: existingAudio } : {}),
+          ...(existingImage ? { imageUrl: existingImage } : {}),
+        };
       });
       const conceptsJson =
         mergedConcepts && mergedConcepts.length > 0
@@ -432,6 +459,28 @@ async function persistMatchData(params: {
   }
 }
 
+async function runWithConcurrency<T>(
+  tasks: readonly (() => Promise<T>)[],
+  limit: number,
+): Promise<T[]> {
+  const results = new Array<T>(tasks.length);
+  let cursor = 0;
+
+  async function worker() {
+    while (cursor < tasks.length) {
+      const index = cursor++;
+      results[index] = await tasks[index]();
+    }
+  }
+
+  const workers = Array.from(
+    { length: Math.min(Math.max(1, limit), tasks.length) },
+    () => worker(),
+  );
+  await Promise.all(workers);
+  return results;
+}
+
 export async function POST(req: Request) {
   const startedAt = Date.now();
   let rawBody: unknown;
@@ -450,6 +499,7 @@ export async function POST(req: Request) {
   }
 
   const input = parsed.data;
+  const effectiveBudgetEur = input.budgetEur > 0 ? input.budgetEur : 10_000;
   const agencyId = resolveAgencyId(
     input.agencyId ?? readCookieFromRequest(req, "hs_agency"),
   );
@@ -458,13 +508,13 @@ export async function POST(req: Request) {
   const pool = await loadAgencyPool(agencyId);
   const semanticScores =
     !demoSafe && input.includeConcepts && pool.hasEmbeddings
-      ? await fetchSemanticScores(agencyId, input.brief, input.budgetEur, pool.hasEmbeddings)
+      ? await fetchSemanticScores(agencyId, input.brief, effectiveBudgetEur, pool.hasEmbeddings)
       : new Map<string, number>();
 
   const { graph, optimizedCreators, overlapOf } = optimizeCreatorMix({
     agencyId,
     brief: input.brief,
-    budgetEur: input.budgetEur,
+    budgetEur: effectiveBudgetEur,
     maxCreators: input.maxCreators,
     creators: pool.creators,
     overlaps: pool.overlaps,
@@ -521,12 +571,100 @@ export async function POST(req: Request) {
     persisted = await persistMatchData({
       campaignId: input.campaignId,
       agencyId,
-      budgetEur: input.budgetEur,
+      budgetEur: effectiveBudgetEur,
       graph,
       optimizedCreators,
       overlapOf,
       concepts,
     });
+  }
+
+  if (
+    !demoSafe &&
+    input.includeConcepts &&
+    persisted &&
+    isValidUuid(input.campaignId) &&
+    optimizedCreators.length > 0
+  ) {
+    const campaignId = input.campaignId;
+    const primaryConcepts = optimizedCreators
+      .map((creator) => {
+        const primary = concepts.find((c) => c.creatorId === creator.id);
+        return primary ? { creator, concept: primary } : null;
+      })
+      .filter(
+        (entry): entry is { creator: CreatorProfile; concept: TikTokConcept } =>
+          entry !== null,
+      );
+
+    if (primaryConcepts.length > 0) {
+      const canPrewarmVoice =
+        Boolean(getElevenLabsClient()) && allowLiveAiCall(req, "voiceover", 40);
+      const canPrewarmImage =
+        Boolean(getGeminiClient()) && allowLiveAiCall(req, "concept-image", 20);
+
+      if (canPrewarmVoice || canPrewarmImage) {
+        try {
+          after(async () => {
+            const voiceTasks = canPrewarmVoice
+              ? primaryConcepts.map(
+                  ({ creator, concept }) =>
+                    () =>
+                      synthesizeAndCacheVoiceover({
+                        conceptId: concept.id,
+                        text: buildConceptVoiceoverText(concept),
+                        campaignId,
+                        creatorId: creator.id,
+                        creatorName: creator.fullName,
+                        niche: creator.niche,
+                        industry: input.brief.industry,
+                        allowLive: true,
+                      }),
+                )
+              : [];
+
+            const imageTasks = canPrewarmImage
+              ? primaryConcepts.map(
+                  ({ creator, concept }) =>
+                    () =>
+                      generateAndCacheConceptImage({
+                        campaignId,
+                        creatorId: creator.id,
+                        conceptId: concept.id,
+                        brief: input.brief,
+                        concept: {
+                          title: concept.title,
+                          hook0to3s: concept.hook0to3s,
+                          scriptBeats: concept.scriptBeats,
+                        },
+                        creator: {
+                          id: creator.id,
+                          fullName: creator.fullName,
+                          handle: creator.handle,
+                          niche: creator.niche,
+                          tone: creator.tone,
+                        },
+                        allowLive: true,
+                      }),
+                )
+              : [];
+
+            await Promise.allSettled([
+              runWithConcurrency(voiceTasks, 3),
+              runWithConcurrency(imageTasks, 4),
+            ]);
+
+            logP3("match", {
+              campaignId,
+              afterPrewarmCount: primaryConcepts.length,
+              voice: canPrewarmVoice,
+              image: canPrewarmImage,
+            });
+          });
+        } catch {
+        }
+      }
+    }
   }
 
   const ms = Date.now() - startedAt;

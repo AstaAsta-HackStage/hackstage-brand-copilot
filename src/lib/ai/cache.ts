@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
-import { getSupabaseWriteClient } from "@/lib/ai/client";
+import { getElevenLabsClient, getSupabaseReadClient, getSupabaseWriteClient } from "@/lib/ai/client";
 import { SimpleLruCache } from "@/lib/ai/optimizer";
-import { isValidUuid } from "@/lib/ai/schemas";
-import { prepareTextForSpeech } from "@/lib/ai/speech";
+import { isValidUuid, withTimeout } from "@/lib/ai/schemas";
+import { HUMANIZED_CONCEPT_SCRIPTS, prepareTextForSpeech } from "@/lib/ai/speech";
 import {
   MOCK_CONCEPTS_LUMINA,
+  MOCK_CONCEPTS_TROTIX,
   MOCK_CONCEPTS_VOLTZ,
   MOCK_CREATORS,
 } from "@/lib/mock-data";
@@ -37,13 +38,20 @@ const EDITORIAL_CONCEPT_IDS = new Set<string>([
 export function resolveVoiceSettingsForConcept(
   conceptId?: string,
   voiceStyle?: string,
+  niche?: Niche,
+  industry?: string,
 ): { stability: number; similarityBoost: number } {
   const style = (voiceStyle ?? "").toLowerCase();
+  const ind = (industry ?? "").toLowerCase();
   if (
     (conceptId && EDITORIAL_CONCEPT_IDS.has(conceptId)) ||
     style.includes("calm") ||
     style.includes("beauty") ||
-    style.includes("editorial")
+    style.includes("editorial") ||
+    niche === "beauty_lifestyle" ||
+    ind.includes("beauty") ||
+    ind.includes("skincare") ||
+    ind.includes("cosmetic")
   ) {
     return VOICEOVER_EDITORIAL_SETTINGS;
   }
@@ -59,10 +67,29 @@ export const PRESET_VOICES = {
   narrator: process.env.ELEVENLABS_VOICE_NARRATOR?.trim() || "cjVigY5qzO86Huf0OWal",
 } as const;
 
+export type PresetVoiceKey = keyof typeof PRESET_VOICES;
+export type CreatorGender = "female" | "male";
+
+export const VOICE_GENDER_BY_KEY: Record<PresetVoiceKey, CreatorGender> = {
+  playful: "female",
+  editorial: "female",
+  calm: "female",
+  hype: "male",
+  narrator: "male",
+  energetic: "male",
+};
+
+const FEMALE_VOICE_KEYS: readonly PresetVoiceKey[] = ["playful", "editorial", "calm"];
+const MALE_VOICE_KEYS: readonly PresetVoiceKey[] = ["hype", "narrator", "energetic"];
+
 const ALLOWED_PRESET_IDS = new Set<string>(Object.values(PRESET_VOICES));
 const voiceoverUrlMemoryCache = new SimpleLruCache<string, string>(128, 30 * 60 * 1000);
+const creatorMetaCache = new SimpleLruCache<
+  string,
+  { fullName?: string; niche?: Niche }
+>(128, 30 * 60 * 1000);
 
-const CREATOR_VOICE_BY_ID: Record<string, keyof typeof PRESET_VOICES> = {
+const CREATOR_VOICE_BY_ID: Record<string, PresetVoiceKey> = {
   "c0000000-0000-4000-8000-000000000001": "playful",
   "c0000000-0000-4000-8000-000000000002": "narrator",
   "c0000000-0000-4000-8000-000000000003": "playful",
@@ -75,65 +102,240 @@ const CREATOR_VOICE_BY_ID: Record<string, keyof typeof PRESET_VOICES> = {
   "c0000000-0000-4000-8000-000000000010": "editorial",
   "c0000000-0000-4000-8000-000000000011": "narrator",
   "c0000000-0000-4000-8000-000000000012": "energetic",
+  "c0000000-0000-4000-8000-000000000013": "hype",
+  "c0000000-0000-4000-8000-000000000014": "playful",
+  "c0000000-0000-4000-8000-000000000015": "calm",
+  "c0000000-0000-4000-8000-000000000016": "hype",
+  "c0000000-0000-4000-8000-000000000017": "energetic",
+  "c0000000-0000-4000-8000-000000000018": "narrator",
+  "c0000000-0000-4000-8000-000000000019": "playful",
+  "c0000000-0000-4000-8000-000000000020": "hype",
+  "c0000000-0000-4000-8000-000000000021": "editorial",
+  "c0000000-0000-4000-8000-000000000022": "energetic",
+  "c0000000-0000-4000-8000-000000000023": "hype",
+  "c0000000-0000-4000-8000-000000000024": "editorial",
+  "c0000000-0000-4000-8000-000000000025": "narrator",
+  "c0000000-0000-4000-8000-000000000026": "hype",
+  "c0000000-0000-4000-8000-000000000027": "calm",
+  "c0000000-0000-4000-8000-000000000028": "editorial",
+  "c0000000-0000-4000-8000-000000000029": "narrator",
+  "c0000000-0000-4000-8000-000000000030": "calm",
+  "c0000000-0000-4000-8000-000000000031": "hype",
+  "c0000000-0000-4000-8000-000000000032": "playful",
+  "c0000000-0000-4000-8000-000000000033": "editorial",
+  "c0000000-0000-4000-8000-000000000034": "calm",
+  "c0000000-0000-4000-8000-000000000035": "playful",
+  "c0000000-0000-4000-8000-000000000036": "narrator",
+  "c0000000-0000-4000-8000-000000000037": "energetic",
+  "c0000000-0000-4000-8000-000000000038": "playful",
+  "c0000000-0000-4000-8000-000000000039": "hype",
+  "c0000000-0000-4000-8000-000000000040": "calm",
 };
 
-const NICHE_VOICE_MAP: Record<Niche, keyof typeof PRESET_VOICES> = {
-  music: "playful",
-  comedy: "narrator",
-  gaming_tech: "hype",
-  fitness_sports: "editorial",
-  beauty_lifestyle: "calm",
-  food_street: "energetic",
+const CREATOR_GENDER_BY_ID: Record<string, CreatorGender> = Object.fromEntries(
+  Object.entries(CREATOR_VOICE_BY_ID).map(([id, key]) => [id, VOICE_GENDER_BY_KEY[key]]),
+);
+
+const MALE_NAMES_ENDING_IN_A = new Set([
+  "luca",
+  "mihnea",
+  "toma",
+  "horia",
+  "mircea",
+  "nicolae",
+  "ilie",
+  "costea",
+  "sava",
+  "badea",
+  "nikita",
+  "andrea",
+  "matea",
+]);
+
+const FEMALE_NAMES_NOT_ENDING_IN_A = new Set([
+  "iris",
+  "carmen",
+  "ingrid",
+  "beatrice",
+  "alice",
+  "agnes",
+  "denise",
+  "ines",
+  "noemi",
+  "timea",
+  "zoe",
+]);
+
+export function inferRomanianGender(fullName?: string): CreatorGender | null {
+  const clean = (fullName ?? "").trim();
+  if (!clean) return null;
+  const firstToken = clean
+    .split(/\s+/)[0]
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z-]/g, "");
+
+  if (!firstToken) return null;
+  const first = firstToken.split("-")[0];
+  if (MALE_NAMES_ENDING_IN_A.has(first)) return "male";
+  if (FEMALE_NAMES_NOT_ENDING_IN_A.has(first)) return "female";
+  if (first.endsWith("a")) return "female";
+  return "male";
+}
+
+export function resolveCreatorGender(params: {
+  creatorId?: string;
+  creatorName?: string;
+}): CreatorGender | null {
+  if (params.creatorId) {
+    const mapped = CREATOR_GENDER_BY_ID[params.creatorId];
+    if (mapped) return mapped;
+    const mockCreator = MOCK_CREATORS.find((c) => c.id === params.creatorId);
+    if (mockCreator) {
+      const inferred = inferRomanianGender(mockCreator.fullName);
+      if (inferred) return inferred;
+    }
+  }
+  return inferRomanianGender(params.creatorName);
+}
+
+const NICHE_VOICE_BY_GENDER: Record<CreatorGender, Record<Niche, PresetVoiceKey>> = {
+  female: {
+    music: "playful",
+    comedy: "playful",
+    gaming_tech: "playful",
+    fitness_sports: "editorial",
+    beauty_lifestyle: "calm",
+    food_street: "playful",
+  },
+  male: {
+    music: "energetic",
+    comedy: "narrator",
+    gaming_tech: "hype",
+    fitness_sports: "hype",
+    beauty_lifestyle: "narrator",
+    food_street: "energetic",
+  },
 };
+
+function styleToPresetKey(voiceStyle?: string): PresetVoiceKey {
+  const style = (voiceStyle ?? "").toLowerCase();
+  if (style.includes("calm") || style.includes("beauty") || style.includes("soft")) {
+    return "calm";
+  }
+  if (style.includes("hype") || style.includes("gaming") || style.includes("fast")) {
+    return "hype";
+  }
+  if (style.includes("editorial") || style.includes("brand")) {
+    return "editorial";
+  }
+  if (style.includes("playful") || style.includes("music") || style.includes("gen-z")) {
+    return "playful";
+  }
+  if (style.includes("narrator") || style.includes("street") || style.includes("comedy")) {
+    return "narrator";
+  }
+  return "energetic";
+}
 
 export function resolvePresetVoiceId(voiceId?: string, voiceStyle?: string): string {
   if (voiceId && ALLOWED_PRESET_IDS.has(voiceId)) {
     return voiceId;
   }
-  const style = (voiceStyle ?? "").toLowerCase();
-  if (style.includes("calm") || style.includes("beauty") || style.includes("soft")) {
-    return PRESET_VOICES.calm;
+  return PRESET_VOICES[styleToPresetKey(voiceStyle)];
+}
+
+export function getVoiceFallbackChain(
+  voiceId: string,
+  gender?: CreatorGender | null,
+): string[] {
+  const detectedGender =
+    gender ??
+    (Object.entries(PRESET_VOICES).find(([, id]) => id === voiceId)?.[0] as
+      | PresetVoiceKey
+      | undefined
+      ? VOICE_GENDER_BY_KEY[
+          Object.entries(PRESET_VOICES).find(([, id]) => id === voiceId)![0] as PresetVoiceKey
+        ]
+      : null);
+
+  if (!detectedGender) {
+    return voiceId === PRESET_VOICES.energetic
+      ? [voiceId]
+      : [voiceId, PRESET_VOICES.energetic];
   }
-  if (style.includes("hype") || style.includes("gaming") || style.includes("fast")) {
-    return PRESET_VOICES.hype;
-  }
-  if (style.includes("editorial") || style.includes("brand")) {
-    return PRESET_VOICES.editorial;
-  }
-  if (style.includes("playful") || style.includes("music") || style.includes("gen-z")) {
-    return PRESET_VOICES.playful;
-  }
-  if (style.includes("narrator") || style.includes("street") || style.includes("comedy")) {
-    return PRESET_VOICES.narrator;
-  }
-  return PRESET_VOICES.energetic;
+
+  const sameGenderPool = (
+    detectedGender === "female" ? FEMALE_VOICE_KEYS : MALE_VOICE_KEYS
+  ).map((k) => PRESET_VOICES[k]);
+
+  return [voiceId, ...sameGenderPool.filter((id) => id !== voiceId)];
 }
 
 export function resolveVoiceForCreator(params: {
   voiceId?: string;
   voiceStyle?: string;
   creatorId?: string;
+  creatorName?: string;
+  niche?: Niche;
 }): string {
   if (params.voiceId && ALLOWED_PRESET_IDS.has(params.voiceId)) {
     return params.voiceId;
   }
-  if (params.voiceStyle) {
-    return resolvePresetVoiceId(undefined, params.voiceStyle);
-  }
+
+  const gender = resolveCreatorGender({
+    creatorId: params.creatorId,
+    creatorName: params.creatorName,
+  });
+
   if (params.creatorId) {
-    const direct = CREATOR_VOICE_BY_ID[params.creatorId];
-    if (direct) {
-      return PRESET_VOICES[direct];
+    const directKey = CREATOR_VOICE_BY_ID[params.creatorId];
+    if (directKey) {
+      if (params.voiceStyle) {
+        const styleKey = styleToPresetKey(params.voiceStyle);
+        if (VOICE_GENDER_BY_KEY[styleKey] === VOICE_GENDER_BY_KEY[directKey]) {
+          return PRESET_VOICES[styleKey];
+        }
+      }
+      return PRESET_VOICES[directKey];
     }
-    const creator = MOCK_CREATORS.find((c) => c.id === params.creatorId);
-    if (creator) {
-      return PRESET_VOICES[NICHE_VOICE_MAP[creator.niche]];
+
+    const mockCreator = MOCK_CREATORS.find((c) => c.id === params.creatorId);
+    const resolvedNiche = params.niche ?? mockCreator?.niche;
+    if (gender && resolvedNiche) {
+      return PRESET_VOICES[NICHE_VOICE_BY_GENDER[gender][resolvedNiche]];
     }
+
+    if (gender) {
+      const pool = gender === "female" ? FEMALE_VOICE_KEYS : MALE_VOICE_KEYS;
+      const hash = createHash("sha256").update(params.creatorId).digest();
+      const index = hash.readUInt32BE(0) % pool.length;
+      return PRESET_VOICES[pool[index]];
+    }
+
+    if (params.voiceStyle) {
+      return resolvePresetVoiceId(undefined, params.voiceStyle);
+    }
+
     const presetPool = Object.values(PRESET_VOICES);
     const hash = createHash("sha256").update(params.creatorId).digest();
     const index = hash.readUInt32BE(0) % presetPool.length;
     return presetPool[index];
   }
+
+  if (gender) {
+    if (params.niche) {
+      return PRESET_VOICES[NICHE_VOICE_BY_GENDER[gender][params.niche]];
+    }
+    const pool = gender === "female" ? FEMALE_VOICE_KEYS : MALE_VOICE_KEYS;
+    return PRESET_VOICES[pool[0]];
+  }
+
+  if (params.voiceStyle) {
+    return resolvePresetVoiceId(undefined, params.voiceStyle);
+  }
+
   return PRESET_VOICES.energetic;
 }
 
@@ -255,6 +457,22 @@ export async function uploadVoiceoverToStorage(
   }
 }
 
+const conceptRowUpdateQueue = new Map<string, Promise<void>>();
+
+export function enqueueConceptRowUpdate(
+  key: string,
+  task: () => Promise<void>,
+): Promise<void> {
+  const prev = conceptRowUpdateQueue.get(key) ?? Promise.resolve();
+  const next = prev.catch(() => undefined).then(task);
+  conceptRowUpdateQueue.set(key, next);
+  return next.finally(() => {
+    if (conceptRowUpdateQueue.get(key) === next) {
+      conceptRowUpdateQueue.delete(key);
+    }
+  });
+}
+
 export async function syncConceptAudioUrl(
   campaignId: string | undefined,
   creatorId: string | undefined,
@@ -265,75 +483,284 @@ export async function syncConceptAudioUrl(
   const db = getSupabaseWriteClient();
   if (!db) return;
 
+  await enqueueConceptRowUpdate(`${campaignId}:${creatorId}`, async () => {
+    try {
+      const { data, error } = await db
+        .from("campaign_creators")
+        .select("id, concepts_json")
+        .eq("campaign_id", campaignId)
+        .eq("creator_id", creatorId)
+        .maybeSingle();
+
+      if (error || !data || !Array.isArray(data.concepts_json)) return;
+
+      let changed = false;
+      const updatedConcepts = data.concepts_json.map((item) => {
+        if (
+          item &&
+          typeof item === "object" &&
+          "id" in item &&
+          (item as { id?: unknown }).id === conceptId
+        ) {
+          changed = true;
+          return { ...(item as Record<string, unknown>), audioUrl };
+        }
+        return item;
+      });
+
+      if (changed) {
+        await db
+          .from("campaign_creators")
+          .update({ concepts_json: updatedConcepts })
+          .eq("id", data.id);
+      }
+    } catch {
+    }
+  });
+}
+
+type SeedVoiceoverEntry = {
+  conceptId: string;
+  creatorId: string;
+  rawText: string;
+};
+
+function buildSeedVoiceoverMap(): Map<string, SeedVoiceoverEntry> {
+  const entries = new Map<string, SeedVoiceoverEntry>();
+  const allSeeded: TikTokConcept[] = [
+    ...MOCK_CONCEPTS_VOLTZ,
+    ...MOCK_CONCEPTS_LUMINA,
+    ...MOCK_CONCEPTS_TROTIX,
+  ];
+  for (const concept of allSeeded) {
+    entries.set(concept.id, {
+      conceptId: concept.id,
+      creatorId: concept.creatorId,
+      rawText: `${concept.hook0to3s} ${concept.scriptBeats.map((b) => b.voiceover).join(" ")}`,
+    });
+  }
+
+  const pitchFallbacks: SeedVoiceoverEntry[] = [
+    {
+      conceptId: "concept-voltz-mara-1",
+      creatorId: "c0000000-0000-4000-8000-000000000001",
+      rawText: HUMANIZED_CONCEPT_SCRIPTS["concept-voltz-mara-1"],
+    },
+    {
+      conceptId: "concept-voltz-tudor-1",
+      creatorId: "c0000000-0000-4000-8000-000000000002",
+      rawText: HUMANIZED_CONCEPT_SCRIPTS["concept-voltz-tudor-1"],
+    },
+    {
+      conceptId: "concept-voltz-anca-1",
+      creatorId: "c0000000-0000-4000-8000-000000000003",
+      rawText: HUMANIZED_CONCEPT_SCRIPTS["concept-voltz-anca-1"],
+    },
+    {
+      conceptId: "concept-voltz-rares-1",
+      creatorId: "c0000000-0000-4000-8000-000000000004",
+      rawText: HUMANIZED_CONCEPT_SCRIPTS["concept-voltz-rares-1"],
+    },
+  ];
+  for (const fallbackEntry of pitchFallbacks) {
+    entries.set(fallbackEntry.conceptId, fallbackEntry);
+  }
+  return entries;
+}
+
+const SEED_VOICEOVER_BY_CONCEPT_ID = buildSeedVoiceoverMap();
+
+export async function getPrewarmedFallbackVoiceoverUrl(
+  _creatorId?: string,
+  conceptId?: string,
+): Promise<string> {
+  if (!conceptId) return "";
+  const seeded = SEED_VOICEOVER_BY_CONCEPT_ID.get(conceptId);
+  if (!seeded) return "";
+
+  const cleanText = truncateVoiceoverText(
+    prepareTextForSpeech(seeded.rawText, seeded.conceptId),
+    450,
+  );
+  const voiceId = resolveVoiceForCreator({ creatorId: seeded.creatorId });
+  const storagePath = buildVoiceoverStoragePath(seeded.conceptId, voiceId, cleanText);
+  const url = await checkVoiceoverCache(storagePath);
+  return url ?? "";
+}
+
+async function lookupCreatorMetaFromDb(
+  creatorId: string,
+): Promise<{ fullName?: string; niche?: Niche } | null> {
+  if (!isValidUuid(creatorId) || CREATOR_VOICE_BY_ID[creatorId]) {
+    return null;
+  }
+  const cached = creatorMetaCache.get(creatorId);
+  if (cached) return cached;
+
+  const db = getSupabaseReadClient();
+  if (!db) return null;
+
   try {
     const { data, error } = await db
-      .from("campaign_creators")
-      .select("id, concepts_json")
-      .eq("campaign_id", campaignId)
-      .eq("creator_id", creatorId)
+      .from("creators")
+      .select("full_name, niche")
+      .eq("id", creatorId)
       .maybeSingle();
-
-    if (error || !data || !Array.isArray(data.concepts_json)) return;
-
-    let changed = false;
-    const updatedConcepts = data.concepts_json.map((item) => {
-      if (
-        item &&
-        typeof item === "object" &&
-        "id" in item &&
-        (item as { id?: unknown }).id === conceptId
-      ) {
-        changed = true;
-        return { ...(item as Record<string, unknown>), audioUrl };
-      }
-      return item;
-    });
-
-    if (changed) {
-      await db
-        .from("campaign_creators")
-        .update({ concepts_json: updatedConcepts })
-        .eq("id", data.id);
-    }
+    if (error || !data) return null;
+    const meta = {
+      fullName: typeof data.full_name === "string" ? data.full_name : undefined,
+      niche: typeof data.niche === "string" ? (data.niche as Niche) : undefined,
+    };
+    creatorMetaCache.set(creatorId, meta);
+    return meta;
   } catch {
+    return null;
   }
 }
 
-export async function getPrewarmedFallbackVoiceoverUrl(
-  creatorId?: string,
-  conceptId?: string,
-): Promise<string> {
-  const allSeeded = [...MOCK_CONCEPTS_VOLTZ, ...MOCK_CONCEPTS_LUMINA];
-  const candidates: TikTokConcept[] = [];
-  const seenIds = new Set<string>();
-
-  const pushCandidate = (concept: TikTokConcept | undefined) => {
-    if (!concept || seenIds.has(concept.id)) return;
-    seenIds.add(concept.id);
-    candidates.push(concept);
-  };
-
-  if (conceptId) {
-    pushCandidate(allSeeded.find((c) => c.id === conceptId));
-  }
-  if (creatorId) {
-    pushCandidate(allSeeded.find((c) => c.creatorId === creatorId));
-  }
-  pushCandidate(allSeeded[0]);
-
-  for (const candidate of candidates.slice(0, 3)) {
-    const rawText = `${candidate.hook0to3s} ${candidate.scriptBeats.map((b) => b.voiceover).join(" ")}`;
-    const cleanText = truncateVoiceoverText(
-      prepareTextForSpeech(rawText, candidate.id),
-      450,
-    );
-    const voiceId = resolveVoiceForCreator({ creatorId: candidate.creatorId });
-    const storagePath = buildVoiceoverStoragePath(candidate.id, voiceId, cleanText);
-    const url = await checkVoiceoverCache(storagePath);
-    if (url) {
-      return url;
+export async function synthesizeAndCacheVoiceover(params: {
+  conceptId: string;
+  text: string;
+  campaignId?: string;
+  creatorId?: string;
+  creatorName?: string;
+  niche?: Niche;
+  industry?: string;
+  voiceId?: string;
+  voiceStyle?: string;
+  allowLive: boolean;
+}): Promise<{
+  audioUrl: string;
+  cached: boolean;
+  source: "live" | "cache";
+  voiceId: string;
+}> {
+  let creatorName = params.creatorName;
+  let niche = params.niche;
+  if (params.creatorId && (!creatorName || !niche) && !CREATOR_VOICE_BY_ID[params.creatorId]) {
+    const dbMeta = await lookupCreatorMetaFromDb(params.creatorId);
+    if (dbMeta) {
+      creatorName = creatorName ?? dbMeta.fullName;
+      niche = niche ?? dbMeta.niche;
     }
   }
 
-  return "";
+  const voiceId = resolveVoiceForCreator({
+    voiceId: params.voiceId,
+    voiceStyle: params.voiceStyle,
+    creatorId: params.creatorId,
+    creatorName,
+    niche,
+  });
+
+  const cleanText = truncateVoiceoverText(
+    prepareTextForSpeech(params.text, params.conceptId),
+    450,
+  );
+  const storagePath = buildVoiceoverStoragePath(params.conceptId, voiceId, cleanText);
+
+  const cachedUrl = await checkVoiceoverCache(storagePath);
+  if (cachedUrl) {
+    if (params.campaignId && params.creatorId) {
+      await syncConceptAudioUrl(
+        params.campaignId,
+        params.creatorId,
+        params.conceptId,
+        cachedUrl,
+      );
+    }
+    return {
+      audioUrl: cachedUrl,
+      cached: true,
+      source: "cache",
+      voiceId,
+    };
+  }
+
+  const elevenLabs = getElevenLabsClient();
+  if (!params.allowLive || !elevenLabs) {
+    const fallbackUrl = await getPrewarmedFallbackVoiceoverUrl(
+      params.creatorId,
+      params.conceptId,
+    );
+    return {
+      audioUrl: fallbackUrl,
+      cached: Boolean(fallbackUrl),
+      source: "cache",
+      voiceId,
+    };
+  }
+
+  const gender = resolveCreatorGender({
+    creatorId: params.creatorId,
+    creatorName,
+  });
+  const voiceCandidates = getVoiceFallbackChain(voiceId, gender);
+  const voiceSettings = resolveVoiceSettingsForConcept(
+    params.conceptId,
+    params.voiceStyle,
+    niche,
+    params.industry,
+  );
+  const modelCandidates = [VOICEOVER_MODEL_ID, VOICEOVER_FALLBACK_MODEL_ID];
+
+  let audioUrl = "";
+  let source: "live" | "cache" = "live";
+
+  outer: for (const activeModelId of modelCandidates) {
+    for (const activeVoiceId of voiceCandidates) {
+      try {
+        const audioStream = await withTimeout(
+          elevenLabs.textToSpeech.convert(activeVoiceId, {
+            text: cleanText,
+            modelId: activeModelId,
+            languageCode: VOICEOVER_LANGUAGE_CODE,
+            outputFormat: VOICEOVER_OUTPUT_FORMAT,
+            voiceSettings:
+              activeModelId === VOICEOVER_MODEL_ID
+                ? voiceSettings
+                : VOICEOVER_EDITORIAL_SETTINGS,
+          }),
+          14_000,
+          `elevenlabs-tts-${activeModelId}`,
+        );
+
+        const audioBuffer = await streamToBuffer(audioStream);
+        const activePath =
+          activeVoiceId === voiceId
+            ? storagePath
+            : buildVoiceoverStoragePath(params.conceptId, activeVoiceId, cleanText);
+        const uploadedUrl = await uploadVoiceoverToStorage(activePath, audioBuffer);
+
+        if (uploadedUrl) {
+          audioUrl = uploadedUrl;
+          await syncConceptAudioUrl(
+            params.campaignId,
+            params.creatorId,
+            params.conceptId,
+            uploadedUrl,
+          );
+        } else {
+          audioUrl = `data:audio/mpeg;base64,${audioBuffer.toString("base64")}`;
+        }
+        source = "live";
+        break outer;
+      } catch {
+        audioUrl = "";
+        source = "cache";
+      }
+    }
+  }
+
+  if (!audioUrl) {
+    audioUrl = await getPrewarmedFallbackVoiceoverUrl(params.creatorId, params.conceptId);
+    source = "cache";
+  }
+
+  return {
+    audioUrl,
+    cached: source === "cache" && Boolean(audioUrl),
+    source,
+    voiceId,
+  };
 }
