@@ -96,7 +96,7 @@ export function OverlapGraph({ graph, brandName, activeIds }: { graph: OverlapGr
           source: e.source,
           target: e.target,
           type: "straight",
-          style: on ? { stroke: color, strokeWidth: 1.5 + e.overlapPct * 10 } : { stroke: "rgba(255,255,255,0.12)", strokeWidth: 1 },
+          style: on ? { stroke: color, strokeWidth: 2.5 + e.overlapPct * 10 } : { stroke: "rgba(255,255,255,0.22)", strokeWidth: 1.25 },
           label: on ? formatPct(e.overlapPct) : undefined,
           labelStyle: { fill: color, fontFamily: "var(--font-ls-mono)", fontSize: 11, fontWeight: 600 },
           labelBgStyle: { fill: "#0B0C10" },
@@ -112,7 +112,7 @@ export function OverlapGraph({ graph, brandName, activeIds }: { graph: OverlapGr
         target: n.id,
         type: "straight",
         animated: true,
-        style: { stroke: "var(--brand)", strokeOpacity: 0.35, strokeWidth: 1 },
+        style: { stroke: "var(--brand)", strokeOpacity: 0.7, strokeWidth: 1.5 },
       }));
     return [...spokes, ...overlap];
   }, [graph.edges, graph.nodes, active]);
@@ -125,13 +125,13 @@ export function OverlapGraph({ graph, brandName, activeIds }: { graph: OverlapGr
         nodeTypes={nodeTypes}
         className="dark"
         fitView
-        fitViewOptions={{ padding: 0.12 }}
+        fitViewOptions={{ padding: 0.2 }}
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable={false}
         zoomOnScroll={false}
         preventScrolling={false}
-        minZoom={0.5}
+        minZoom={0.25}
         maxZoom={1.5}
       >
         <Background gap={24} size={1} color="rgba(255,255,255,0.07)" />
