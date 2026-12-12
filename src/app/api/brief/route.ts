@@ -15,6 +15,7 @@ import {
   type BriefResponse,
   type RiskSource,
 } from "@/types/schema";
+import { createCampaign, UnknownAgencyError } from "../campaigns/create-campaign";
 
 type DemoKey = NonNullable<BriefRequest["demoKey"]>;
 
@@ -37,7 +38,8 @@ function badRequest(error: string, details?: unknown) {
  * POST /api/brief
  * - multipart { file: PDF, agencyId, url?, demoKey? }
  * - JSON { agencyId, url?, demoKey? }
- * Demo Safe Mode, or a demoKey with nothing else, answers from the cached presets (meta.source "cache").
+ * Demo Safe Mode, or a demoKey with nothing else, answers from the cached presets and their seeded campaigns
+ * (meta.source "cache"). Otherwise Gemini and Exa read the brief live and it is saved as a new draft campaign.
  */
 export async function POST(request: NextRequest) {
   const started = Date.now();
@@ -97,9 +99,9 @@ export async function POST(request: NextRequest) {
     });
   }
 
+  let brief: BriefExtracted;
+  let risk: BrandRiskReport;
   try {
-    let brief: BriefExtracted;
-    let risk: BrandRiskReport;
     if (req.url) {
       // With a URL the reputation search can start from the domain while Gemini reads the brief.
       // assessRisk settles its own failures and never rejects, so a failed extraction answers at once.
@@ -112,11 +114,35 @@ export async function POST(request: NextRequest) {
       brief = await extractBrief({ file });
       risk = await assessRisk(brief.brandName, brief.brandUrl);
     }
-    return NextResponse.json<BriefResponse>({ brief, risk, meta: { source: "live", ms: Date.now() - started } });
   } catch (err) {
     console.error("[api/brief] live analysis failed", { agencyId: req.agencyId, url: req.url, file: file?.name, err });
     const error = err instanceof BriefError ? err.message : "Couldn't analyse the brief. Try again or use a demo brief.";
     return NextResponse.json<ApiError>({ error }, { status: 502 });
+  }
+
+  // The agency UI opens the campaign next, so a brief that can't be saved is an error, not a 200 without campaignId.
+  try {
+    const campaign = await createCampaign({
+      agencyId: req.agencyId,
+      brandName: brief.brandName,
+      brandUrl: brief.brandUrl,
+      budgetEur: brief.budgetEur,
+      brief,
+      risk,
+    });
+    return NextResponse.json<BriefResponse>({
+      brief,
+      risk,
+      campaignId: campaign.id,
+      meta: { source: "live", ms: Date.now() - started },
+    });
+  } catch (err) {
+    if (err instanceof UnknownAgencyError) return badRequest("Unknown agency");
+    console.error("[api/brief] failed to save the campaign", { agencyId: req.agencyId, brand: brief.brandName, err });
+    return NextResponse.json<ApiError>(
+      { error: "The brief was read but the campaign couldn't be saved. Try again." },
+      { status: 502 },
+    );
   }
 }
 
