@@ -28,11 +28,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, source: "mock" }, { headers: NO_STORE });
   }
   try {
-    const { error } = await createAdminSupabase().rpc("reset_demo");
+    // v2 returns { deleted: {...}, reset: {...} }; v1 returned void (null).
+    const { data, error } = await createAdminSupabase().rpc("reset_demo");
     if (error) {
       return NextResponse.json({ ok: false, error: error.message }, { status: 500, headers: NO_STORE });
     }
-    return NextResponse.json({ ok: true, source: "live" }, { headers: NO_STORE });
+    return NextResponse.json({ ok: true, source: "live", summary: data ?? null }, { headers: NO_STORE });
   } catch (e) {
     const message = e instanceof Error ? e.message : "reset_demo failed";
     return NextResponse.json({ ok: false, error: message }, { status: 500, headers: NO_STORE });
