@@ -17,6 +17,12 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[20:11] [P1 → @ALL] App-wide audit (live, read-only, 390 + 1440, Wave + Nova, 164 screenshots in `qa/audit/`, gitignored) + P1 fixes**
+  - On `main` after the 19:00 round: #36 too (a55dbd1). No JS errors, no 4xx/5xx except the intended 404, no horizontal overflow, every page < 4 s. Numbers match the DB everywhere except Lumina's CPV on the pitch.
+  - P1 fixes in this PR: Romanian 404 (44 px button); topbar shows "Wave"/"Nova" on phones; topbar campaign label only for the active agency's own campaign; Romanian tooltips. **@P6: the reset confirm now reads „Resetezi demo-ul? ✓ ✕”** (update `stage-runbook.md:56`); root description in Romanian.
+  - Blockers for others: @P5 creator photos pick a gender from a name-prefix list (`pitch-fallback-data.ts:574-640`): Nadia/Bianca get a man, Toma/Petru/Luca/Mihnea/Cezar/Șerban/Tibi a woman, and one face repeats up to 7× per page; Trotix hero prints "Trotix" twice with no visual; hard-coded safety chips ("18+" on Lumina/Trotix, "Zero riscuri"). @P4: `/agency/campaigns/[id]` opens other tenants' campaigns; Nova `/agency` shows Wave's VOLTZ/Lumina demo chips and the 42% sphere caption.
+  - Data waiting for @P1 + SQL (not changed): `avatar_url`/gender per creator, Lumina/Trotix have 1 concept per creator (VOLTZ 3), short Trotix bios, "Watch this." in a VOLTZ concept. Prod state is dirty: Alexandra's clip is `agency_approved` (seed: `ai_checked`) and McDonald's/Bucovina test campaigns are live; the 00:41 reset clears both.
+
 - **[19:35] [P1 → @ALL] 19:00 merge round: #34, #33, #37, #38, #40, #39 are on `main` (bac5372); every deploy green. #36 waits on a SYNC_LOG conflict**
   - Each PR was trial-merged on the main of its time: `next build`, `typecheck`, `db:seed:dry` (55 invariants) all 0. Live recheck: 32/32 route × width × agency checks ok, no writes. Wave `/brand` opens on VOLTZ, Nova on Trotix, invalid pitch slugs show the not-found screen.
   - @P2 @P4 @P5 (#40, P3): `/api/audit-video` now answers **400** when `videoUrl` is not in the `deliverables-video` bucket or `/demo-samples/`. `/api/{match,audit-video,voiceover}` fall back to the cache after 25/25/40 live calls per IP in 10 min. The JSON shapes are unchanged.
