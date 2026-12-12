@@ -207,11 +207,11 @@ function exaClient(): Exa {
   return (exa ??= new Exa(apiKey));
 }
 
-const GEMINI_MODEL = "gemini-4-neon";
+// Hydrogen on low thinking, like the P3 routes: the cheapest Gemini 4 setting that still reads the briefs right.
+const GEMINI_MODEL = "gemini-4-hydrogen";
 const EXTRACT_TIMEOUT_MS = 20_000;
-// Measured on gemini-4-neon (medium thinking) for this summary: 16-29 s, sometimes over 30 s, once 67 s.
-// The level itself barely changes it (LOW was not faster), so the budget is wider here and only the rare
-// tail falls back to neutral.
+// On neon (medium) this summary took 16-29 s and once 67 s; on hydrogen (low) a whole brief takes 12-19 s.
+// The wide budget is kept for the rare slow answer, which would otherwise fall back to neutral.
 const RISK_TIMEOUT_MS = 45_000;
 const EXA_TIMEOUT_MS = 8_000;
 const PAGE_TEXT_MAX_CHARS = 12_000;
@@ -239,7 +239,7 @@ class GeminiError extends Error {
   }
 }
 
-/** One structured Gemini 4 Neon call: JSON constrained by `jsonSchema`, then checked with the Zod schema. */
+/** One structured Gemini call: JSON constrained by `jsonSchema`, then checked with the Zod schema. */
 async function generateJson<T>(
   parts: Part[],
   schema: z.ZodType<T>,
@@ -252,7 +252,7 @@ async function generateJson<T>(
       model: GEMINI_MODEL,
       contents: [{ role: "user", parts }],
       config: {
-        thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         responseMimeType: "application/json",
         responseJsonSchema: jsonSchema,
         abortSignal: AbortSignal.timeout(timeoutMs),
@@ -287,7 +287,7 @@ const EXTRACT_PROMPT = `You read a brand's campaign brief for a Romanian influen
 - brandUrl: the brand's website if the brief gives one, otherwise leave it out.
 Use only what the brief says. Empty arrays when it says nothing. Do not invent.`;
 
-/** Gemini 4 Neon reads the PDF natively, or the page text fetched with Exa for a URL. */
+/** Gemini reads the PDF natively, or the page text fetched with Exa for a URL. */
 async function extractBrief(source: BriefSource): Promise<BriefExtracted> {
   let briefPart: Part;
   if (source.file) {
