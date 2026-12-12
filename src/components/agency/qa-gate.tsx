@@ -188,7 +188,7 @@ export function QaGate({
   creators: CampaignCreator[];
   live: boolean;
   freshIds: string[];
-  onSetStatus: (id: string, status: DeliverableStatus) => Promise<boolean>;
+  onSetStatus: (id: string, status: DeliverableStatus) => Promise<{ ok: boolean; error: string | null }>;
 }) {
   const [notice, setNotice] = useState<string | null>(null);
   const handleOf = (creatorId: string) =>
@@ -199,8 +199,9 @@ export function QaGate({
   const history = items.filter((d) => !TO_REVIEW.includes(d.status)).sort(byDate);
 
   const decide = (id: string) => async (status: DeliverableStatus) => {
-    const ok = await onSetStatus(id, status);
-    setNotice(ok ? null : "Nu am putut salva decizia (clipul s-a schimbat între timp sau serverul nu răspunde). Reîncarcă și încearcă din nou.");
+    const { ok, error } = await onSetStatus(id, status);
+    // P2's message when it gave one (e.g. 409 "reîncarcă pagina"), ours when the server didn't answer
+    setNotice(ok ? null : (error ?? "Nu am putut salva decizia (serverul nu răspunde). Reîncarcă și încearcă din nou."));
   };
 
   const section = (title: string, list: DeliverableItem[], empty: string) => (

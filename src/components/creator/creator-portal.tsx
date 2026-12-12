@@ -56,6 +56,11 @@ export function CreatorPortal({ campaign, offer: initialOffer }: { campaign: Cam
       <aside className="contents lg:sticky lg:top-24 lg:flex lg:flex-col lg:gap-6">
 
       {campaign.creators.length > 1 && (
+        <p className="-mb-2 font-[family-name:var(--font-ls-mono)] text-[11px] tracking-[0.04em] text-white/45 uppercase lg:mb-0">
+          Demo · alt creator
+        </p>
+      )}
+      {campaign.creators.length > 1 && (
         <nav aria-label="Schimbă creatorul (demo)" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
           {campaign.creators.map((c) => (
             <Link
