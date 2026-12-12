@@ -17,18 +17,17 @@ const UuidSchema = z.string().uuid();
 /**
  * GET /api/campaigns/:id, or by pitch slug for the brand microsite:
  * /api/campaigns/:slug or /api/campaigns/_?slug=:slug.
+ * A uuid is always an id, also in ?slug=, because pitch links may carry either.
  */
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/campaigns/[id]">) {
   const { id } = await ctx.params;
-  const slug = request.nextUrl.searchParams.get("slug") || (UuidSchema.safeParse(id).success ? null : id);
+  const key = request.nextUrl.searchParams.get("slug") || id;
+  const byId = UuidSchema.safeParse(key).success;
 
   try {
     const supabase = createAdminSupabase();
     const campaignQuery = supabase.from("campaigns").select("*");
-    const { data: campaignRow, error } = await (slug
-      ? campaignQuery.eq("pitch_slug", slug)
-      : campaignQuery.eq("id", id)
-    ).maybeSingle();
+    const { data: campaignRow, error } = await campaignQuery.eq(byId ? "id" : "pitch_slug", key).maybeSingle();
     if (error) throw error;
     if (!campaignRow) {
       return NextResponse.json<ApiError>({ error: "Campaign not found" }, { status: 404 });
@@ -59,7 +58,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/campaign
       },
     });
   } catch (err) {
-    console.error("[api/campaigns/:id] failed to load campaign", { id, slug, err });
+    console.error("[api/campaigns/:id] failed to load campaign", { key, err });
     return NextResponse.json<ApiError>({ error: "Could not load campaign" }, { status: 502 });
   }
 }
