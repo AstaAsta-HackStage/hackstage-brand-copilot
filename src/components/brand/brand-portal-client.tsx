@@ -111,30 +111,31 @@ export function BrandPortalClient({
   const slug = activeDetail.pitchSlug ?? activeDetail.id;
 
   return (
-    <div className="min-h-screen bg-[#F8F7F4] text-[#09090B]">
-      {/* Executive Brand Summary Bar */}
-      <section className="border-b border-[#E4E4E7] bg-[#070B14] py-9 text-[#F4EFE6]">
-        <div className="mx-auto flex max-w-6xl flex-col justify-between gap-6 px-4 sm:px-8 lg:flex-row lg:items-center">
+    <div className="min-h-screen bg-black text-white">
+      {/* Studio Noir Brand Portal Header */}
+      <section className="border-b border-white/[0.08] bg-black py-12">
+        <div className="mx-auto flex max-w-6xl flex-col justify-between gap-6 px-4 sm:px-8 lg:flex-row lg:items-end">
           <div>
-            <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-[#C6A87D]">
+            <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.04em] text-white/55">
               <AgencyWordmark slug={agency.slug} name={agency.name} className="h-6 w-auto" />
-              <span className="opacity-40">/</span>
+              <span>•</span>
               <span>Portal Client</span>
-              <span className="opacity-40">/</span>
-              <span className="text-[#86EFAC]">
+              <span>•</span>
+              <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/15 px-2.5 py-0.5 text-[10px] text-[#4ADE80]">
                 {formatCampaignStatusRo(activeDetail.status)}
               </span>
               {live && (
-                <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.08em] text-[#86EFAC]">
-                  <span className="size-1.5 animate-pulse rounded-full bg-[#16A34A]" />
+                <span className="inline-flex items-center gap-1.5 text-[10px] text-[#4ADE80]">
+                  <span className="size-1.5 animate-pulse rounded-full bg-[#4ADE80]" />
                   Live
                 </span>
               )}
             </div>
-            <h1 className="mt-2 font-serif text-3xl font-medium sm:text-4xl">
-              {activeDetail.brandName} — Delivery Room &amp; Pitch
+            <h1 className="mt-3 text-[clamp(32px,4.2vw,56px)] font-medium leading-[0.95] tracking-[-0.04em]">
+              {activeDetail.brandName}{" "}
+              <span className="text-white/35">Delivery Room</span>
             </h1>
-            <p className="mt-1.5 text-sm text-[#9BA3B4]">
+            <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-white/65">
               Aprobi exclusiv clipurile verificate ANPC de agenție sau deschizi microsite-ul interactiv cu QR.
             </p>
           </div>
@@ -144,10 +145,10 @@ export function BrandPortalClient({
               aria-label="Selectează campania"
               value={activeDetail.id}
               onChange={(e) => setSelectedId(e.target.value)}
-              className="min-h-11 rounded-[2px] border border-[#F4EFE6]/20 bg-[#0D1322] px-3 py-2 font-mono text-xs text-[#F4EFE6]"
+              className="min-h-[44px] rounded-full border border-white/15 bg-[#15161C] px-4 py-2 font-mono text-xs text-white outline-none focus:border-white/40"
             >
               {campaignList.map((c) => (
-                <option key={c.id} value={c.id}>
+                <option key={c.id} value={c.id} className="bg-[#0B0C10] text-white">
                   {c.brandName} ({c.budgetEur.toLocaleString("ro-RO")} €)
                 </option>
               ))}
@@ -155,19 +156,19 @@ export function BrandPortalClient({
 
             <Link
               href="/brand/showcase"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-[2px] border border-[#F4EFE6]/20 px-4 py-2.5 font-mono text-xs text-[#F4EFE6] hover:bg-[#F4EFE6]/10"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#15161C] px-5 py-2.5 font-mono text-xs text-white transition-colors hover:bg-white hover:text-black"
             >
-              <Globe className="size-3.5 text-[#C6A87D]" />
+              <Globe className="size-3.5" style={{ color: accentColor }} />
               Vitrină Publică
             </Link>
 
             <Link
               href={`${ROUTES.pitch(slug)}?budget=${activeDetail.budgetEur}`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-[2px] bg-[#F4EFE6] px-5 py-2.5 font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[#070B14] transition-opacity hover:opacity-90"
+              className="group inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-medium text-black transition-opacity hover:opacity-90"
             >
               <QrCode className="size-4" />
-              Deschide Pitch + QR
-              <ArrowUpRight className="size-3.5" />
+              <span>Deschide Pitch + QR</span>
+              <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:rotate-45" />
             </Link>
           </div>
         </div>
