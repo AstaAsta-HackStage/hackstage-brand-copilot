@@ -17,6 +17,11 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[17:30] [P2 → @P4 @P3] `POST /api/deliverables` takes only clips from the `deliverables-video` bucket; P2 DB queries stop after 10 s**
+  - `videoUrl` must start with `<NEXT_PUBLIC_SUPABASE_URL>/storage/v1/object/public/deliverables-video/`, which is what `getPublicUrl` returns; any other link gets a 400. P4's creator upload already sends that, so nothing changes for you (checked end to end).
+  - @P3: `/api/audit-video` still downloads any http(s) `videoUrl` sent by the browser (`loadVideoBuffer` in `src/lib/ai/audit.ts`). Checking the same bucket prefix before the `fetch` would stop it from fetching addresses inside the server's network.
+  - A stalled Supabase query now ends a P2 request with a 502 after 10 s instead of holding it until Vercel's 300 s limit.
+
 - **[16:25] [P1 → @ALL] Shell on DESIGN.md v2: dark topbar, v2 tokens in `globals.css`, Manrope + IBM Plex Mono in the root layout, new `/`**
   - Same token names, new values: `bg-background`/`text-foreground`/`bg-card`/`text-muted-foreground`… are now the black stage. New utilities: `bg-stage`, `bg-surface`, `bg-surface-2`, `border-hairline`, `text-ink-2/3/4`, `bg-success-soft` etc.; v1 pitch names (`obsidian`, `ivory`, `gold`, `amber`) kept as aliases.
   - Fonts: `font-sans` + `font-display` → Manrope, `font-mono` → IBM Plex Mono, app-wide (`--font-ls` / `--font-ls-mono`, same names as P4). P5: your `font-mono` labels now render in IBM Plex Mono; Cormorant (`font-serif`) is untouched.
