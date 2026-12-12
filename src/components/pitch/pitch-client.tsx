@@ -218,7 +218,11 @@ export function PitchClient({ slug, isClientQrView, agencySlug }: PitchClientPro
             brief={campaign.brief}
             accentColor={accentColor}
           />
-          <ConceptsStudio creators={campaign.creators} accentColor={accentColor} />
+          <ConceptsStudio
+            campaignId={campaign.id}
+            creators={campaign.creators}
+            accentColor={accentColor}
+          />
           <PitchQrFooter
             campaign={campaign}
             budget={budget}
