@@ -167,8 +167,8 @@ export function Topbar({
     setSigningOut(true);
     try {
       await createBrowserSupabase().auth.signOut();
-      router.push(ROUTES.login);
-      router.refresh();
+      // A full load, so no page rendered for the signed-in account stays in the router's cache.
+      window.location.assign(ROUTES.login);
     } finally {
       setSigningOut(false);
     }
