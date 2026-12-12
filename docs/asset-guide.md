@@ -29,3 +29,14 @@ Stivuiește `hero-voltz-bg.svg` (jos), `hero-voltz-can.svg` (poziționat peste, 
 
 ## Fonturi (doar pentru SVG-urile v1)
 Aplicația folosește acum Manrope + IBM Plex Mono. SVG-urile vechi cer `Cormorant Garamond`, `Space Grotesk`, `Space Mono`; dacă nu sunt încărcate, fac fallback la Georgia/Helvetica/Courier. Pentru randare exactă, folosește-le inline în pagină (nu prin `<img>`), sau exportă PNG.
+
+## Poze creatori, Trotix și postere (12 dec, seara)
+
+Toate sunt generate cu AI (Gemini / Nano Banana) sau decupate din clipurile AI. Persoanele nu există, deci afișați eticheta `AI-Assisted · EU AI Act`.
+
+| Fișier | Folosire |
+|---|---|
+| `assets/creators/<handle>.jpg` (512×512) | avatar per creator, numit după handle fără `@`: `mara.beats`, `vlad.nocturn`, `ioana.zice`, `tudor.glumeste`, `radu.respawn`, `bianca.bytes`, `alex.lifts.cluj`, `sorin.sprint`, `eliza.glowup`, `daria.skinnotes`, `mici.si.covrigi`, `iasi.food.hunter`, `nadia.vocals`, `edi.drillro`, `toma.vinyl` + `anca.runs` (fallback pitch). Mara, Radu, Alexandra, Eliza sunt decupate din clipurile lor, ca să semene cu persoana din video. → `creator.avatarUrl = "/assets/creators/<handle>.jpg"` (P1, mock-data + DB) |
+| `assets/trotix-hero.jpg` (1920×1080) | hero pitch Trotix: student cu cască pe trotinetă verde, spațiu liber în stânga pentru titlu |
+| `assets/pitch-media/story-trotix-1..4.jpg` (720×1280) | storyboard Trotix: 1 deblocare cu QR · 2 casca pe cap · 3 pe pista de biciclete, telefonul în buzunar · 4 parcare în zona marcată |
+| `demo-samples/<clip>.jpg` (720×1280) | poster 9:16 pentru fiecare clip, același nume ca `.mp4` (ex. `voltz-pass-mara.jpg`) → `<video poster="/demo-samples/voltz-pass-mara.jpg">` |
