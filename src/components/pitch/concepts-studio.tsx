@@ -5,11 +5,12 @@ import { Pause, Play, Smartphone, Volume2 } from "lucide-react";
 import { AI_LABEL, type CampaignCreator, type TikTokConcept } from "@/types/schema";
 
 interface ConceptsStudioProps {
+  campaignId?: string;
   creators: CampaignCreator[];
   accentColor: string;
 }
 
-export function ConceptsStudio({ creators, accentColor }: ConceptsStudioProps) {
+export function ConceptsStudio({ campaignId, creators, accentColor }: ConceptsStudioProps) {
   const concepts: { concept: TikTokConcept; creatorHandle: string; creatorName: string }[] = [];
   for (const cc of creators) {
     for (const concept of cc.concepts) {
@@ -82,7 +83,12 @@ export function ConceptsStudio({ creators, accentColor }: ConceptsStudioProps) {
       const res = await fetch("/api/voiceover", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ conceptId: concept.id, text: fullLine }),
+        body: JSON.stringify({
+          conceptId: concept.id,
+          text: fullLine,
+          campaignId,
+          creatorId: concept.creatorId,
+        }),
       });
 
       if (res.ok) {
