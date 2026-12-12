@@ -35,6 +35,15 @@ type RequestLike = Request & {
   cookies?: { get(name: string): { value: string } | undefined };
 };
 
+export function readCookieFromRequest(
+  req: RequestLike,
+  name: string,
+): string | undefined {
+  const fromNext = req.cookies?.get(name)?.value;
+  if (fromNext) return fromNext;
+  return readCookieValue(req.headers?.get("cookie") ?? null, name);
+}
+
 export function isP3DemoSafe(req: RequestLike): boolean {
   if (process.env.DEMO_SAFE_MODE === "true" || process.env.DEMO_SAFE_MODE === "1") {
     return true;
@@ -67,7 +76,8 @@ export const MatchRouteInputSchema = z.object({
   agencyId: z
     .string()
     .min(1)
-    .refine(isKnownAgencyInput, "agencyId must be a valid UUID or agency slug"),
+    .refine(isKnownAgencyInput, "agencyId must be a valid UUID or agency slug")
+    .optional(),
   campaignId: z.string().optional(),
   brief: BriefExtractedSchema,
   budgetEur: z.number().finite().positive(),

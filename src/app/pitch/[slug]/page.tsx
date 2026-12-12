@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { cookies } from "next/headers";
+import { AGENCY_COOKIE } from "@/lib/routes";
 import { PitchClient } from "@/components/pitch/pitch-client";
 
 interface PitchPageProps {
@@ -9,11 +11,12 @@ interface PitchPageProps {
 async function PitchRouteLoader({ params, searchParams }: PitchPageProps) {
   const { slug } = await params;
   const sp = await searchParams;
+  const cookieAgency = (await cookies()).get(AGENCY_COOKIE)?.value;
   return (
     <PitchClient
       slug={slug}
       isClientQrView={sp.view === "client"}
-      agencySlug={sp.agency}
+      agencySlug={sp.agency ?? cookieAgency}
     />
   );
 }

@@ -17,6 +17,14 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[13:38] [P1 → @ALL] Demo data rules + who made the test drafts?**
+  - **db:seed resets the demo campaigns: P1 announces it in Discord before running it.** (VOLTZ → `sent_to_creators`, Lumina → `sent_to_brand`, their creators/deliverables back to the seed.)
+  - Who created the test drafts `voltz-energy-ade057` and `lumina-skin-f2bb31`? They were already deleted when P1 checked at 13:38; if that was you, say so in Discord. At the 17:00 round P1 cleans up test data so the agency list shows only VOLTZ + Lumina for the judges.
+  - Cached fail audit (`MOCK_AUDIT_FAIL`, live DB): RedPeak at 7s, responsible-consumption warning at 17s (clip is ~18s).
+
+- **[13:15] [P1 → @ALL] Vercel is on a Pro team, and every merge to main auto-deploys via GitHub Actions.**
+  - Workflow `Deploy Production to Vercel` (`.github/workflows/deploy.yml`, now owned by P1) → https://hackstage-brand-copilot.vercel.app. Vercel's own Git integration stays off (one deploy per push). A red run = nothing deployed: tell P1.
+
 - **[12:50] [P1 → @ALL] Active agency cookie `hs_agency` + server-side theme**
   - Topbar writes `hs_agency=<slug>` (30 days) on agency switch or `?agency=` links; the server reads it so `--brand` / `--agency-accent` render without a flash. Precedence: `?agency` > cookie > Wave.
   - P2: route handlers may use `cookies().get("hs_agency")` (`AGENCY_COOKIE` in `src/lib/routes.ts`) as a tenant fallback via `resolveAgencyId()`.

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 96" role="img" aria-label="Nova Records (logo fictiv)">
+  <circle cx="52" cy="48" r="27" fill="none" stroke="#09090B" stroke-width="4"/>
+  <circle cx="52" cy="48" r="16" fill="none" stroke="#09090B" stroke-width="1.5" opacity=".35"/>
+  <circle cx="52" cy="48" r="7" fill="#E11D48"/>
+  <path d="M52 17 L58 48 L52 79 L46 48 Z" fill="#E11D48"/>
+  <text x="98" y="48" font-family="'Space Grotesk', Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#09090B" letter-spacing="-0.8">Nova</text>
+  <text x="99" y="72" font-family="'Space Mono', 'Courier New', monospace" font-size="12" fill="#52525B" letter-spacing="4.2">RECORDS</text>
+</svg>

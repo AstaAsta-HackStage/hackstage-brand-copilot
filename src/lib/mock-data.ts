@@ -769,7 +769,7 @@ export const MOCK_CONCEPTS_LUMINA: TikTokConcept[] = [
 export const MOCK_AUDIT_FAIL: VideoAuditReport = {
   overallStatus: "fail",
   anpcCompliant: false,
-  competitorsDetected: ["Thunder Rush"],
+  competitorsDetected: ["RedPeak"],
   briefScore: 54,
   markers: [
     {
@@ -781,11 +781,11 @@ export const MOCK_AUDIT_FAIL: VideoAuditReport = {
         "Add an on-screen overlay „#ad #parteneriat VOLTZ” from 0s to at least 3s and start the caption with #ad #parteneriat (ANPC influencer-marketing guidance).",
     },
     {
-      timestampSec: 7.5,
+      timestampSec: 7,
       category: "competitor",
       severity: "fail",
-      label: "Thunder Rush can visible on the desk (6.8s–9.2s)",
-      fixSuggestion: "Re-shoot 6–10s without the Thunder Rush can (or crop/blur it) and keep the VOLTZ Zero can with the logo facing the camera instead.",
+      label: "RedPeak can visible in frame (7s–11s)",
+      fixSuggestion: "Re-shoot 7–11s without the RedPeak can (or crop/blur it) and keep the VOLTZ Zero can with the logo facing the camera instead.",
     },
     {
       timestampSec: 11,
@@ -802,7 +802,7 @@ export const MOCK_AUDIT_FAIL: VideoAuditReport = {
       fixSuggestion: "Say the line in the voiceover (or add it as a caption) before the final clutch at ~15s.",
     },
     {
-      timestampSec: 19,
+      timestampSec: 17,
       category: "brief",
       severity: "warning",
       label: "Responsible-consumption line missing (18+, pregnancy, caffeine sensitivity)",

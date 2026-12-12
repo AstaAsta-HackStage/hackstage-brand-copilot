@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 96" role="img" aria-label="Wave Talent Lab (logo fictiv)">
+  <path d="M16 54 C28 22, 44 22, 56 54 S84 86, 96 54" fill="none" stroke="#2563EB" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="96" cy="54" r="6.5" fill="#09090B"/>
+  <text x="118" y="48" font-family="'Space Grotesk', Helvetica, Arial, sans-serif" font-size="28" font-weight="700" fill="#09090B" letter-spacing="-0.6">Wave</text>
+  <text x="119" y="72" font-family="'Space Mono', 'Courier New', monospace" font-size="12" fill="#52525B" letter-spacing="3.6">TALENT LAB</text>
+</svg>

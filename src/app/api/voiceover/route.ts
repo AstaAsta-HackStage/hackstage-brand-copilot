@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import {
+  PRESET_VOICES,
   VOICEOVER_MODEL_ID,
   VOICEOVER_OUTPUT_FORMAT,
+  VOICEOVER_VOICE_SETTINGS,
   buildVoiceoverStoragePath,
   checkVoiceoverCache,
-  resolvePresetVoiceId,
+  resolveVoiceForCreator,
   streamToBuffer,
   syncConceptAudioUrl,
   truncateVoiceoverText,
@@ -41,7 +43,11 @@ export async function POST(req: Request) {
   }
 
   const input = parsed.data;
-  const voiceId = resolvePresetVoiceId(input.voiceId, input.voiceStyle);
+  const voiceId = resolveVoiceForCreator({
+    voiceId: input.voiceId,
+    voiceStyle: input.voiceStyle,
+    creatorId: input.creatorId,
+  });
   const cleanText = truncateVoiceoverText(input.text, 450);
   const storagePath = buildVoiceoverStoragePath(input.conceptId, voiceId, cleanText);
 
@@ -50,6 +56,7 @@ export async function POST(req: Request) {
     const ms = Date.now() - startedAt;
     logP3("voiceover", {
       conceptId: input.conceptId,
+      voiceId,
       cached: true,
       durationMs: ms,
       mode: "cache",
@@ -71,6 +78,7 @@ export async function POST(req: Request) {
     const ms = Date.now() - startedAt;
     logP3("voiceover", {
       conceptId: input.conceptId,
+      voiceId,
       cached: false,
       durationMs: ms,
       mode: "cache",
@@ -87,40 +95,54 @@ export async function POST(req: Request) {
 
   let audioUrl = "";
   let source: ResponseMeta["source"] = "live";
+  const voiceCandidates =
+    voiceId === PRESET_VOICES.energetic
+      ? [voiceId]
+      : [voiceId, PRESET_VOICES.energetic];
 
-  try {
-    const audioStream = await withTimeout(
-      elevenLabs.textToSpeech.convert(voiceId, {
-        text: cleanText,
-        modelId: VOICEOVER_MODEL_ID,
-        outputFormat: VOICEOVER_OUTPUT_FORMAT,
-      }),
-      14_000,
-      "elevenlabs-tts",
-    );
-
-    const audioBuffer = await streamToBuffer(audioStream);
-    const uploadedUrl = await uploadVoiceoverToStorage(storagePath, audioBuffer);
-
-    if (uploadedUrl) {
-      audioUrl = uploadedUrl;
-      await syncConceptAudioUrl(
-        input.campaignId,
-        input.creatorId,
-        input.conceptId,
-        uploadedUrl,
+  for (const activeVoiceId of voiceCandidates) {
+    try {
+      const audioStream = await withTimeout(
+        elevenLabs.textToSpeech.convert(activeVoiceId, {
+          text: cleanText,
+          modelId: VOICEOVER_MODEL_ID,
+          outputFormat: VOICEOVER_OUTPUT_FORMAT,
+          voiceSettings: VOICEOVER_VOICE_SETTINGS,
+        }),
+        14_000,
+        "elevenlabs-tts",
       );
-    } else {
-      audioUrl = `data:audio/mpeg;base64,${audioBuffer.toString("base64")}`;
+
+      const audioBuffer = await streamToBuffer(audioStream);
+      const activePath =
+        activeVoiceId === voiceId
+          ? storagePath
+          : buildVoiceoverStoragePath(input.conceptId, activeVoiceId, cleanText);
+      const uploadedUrl = await uploadVoiceoverToStorage(activePath, audioBuffer);
+
+      if (uploadedUrl) {
+        audioUrl = uploadedUrl;
+        await syncConceptAudioUrl(
+          input.campaignId,
+          input.creatorId,
+          input.conceptId,
+          uploadedUrl,
+        );
+      } else {
+        audioUrl = `data:audio/mpeg;base64,${audioBuffer.toString("base64")}`;
+      }
+      source = "live";
+      break;
+    } catch {
+      audioUrl = "";
+      source = "cache";
     }
-  } catch {
-    audioUrl = "";
-    source = "cache";
   }
 
   const ms = Date.now() - startedAt;
   logP3("voiceover", {
     conceptId: input.conceptId,
+    voiceId,
     cached: false,
     durationMs: ms,
     mode: source,
