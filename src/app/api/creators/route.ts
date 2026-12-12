@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { AGENCY_COOKIE } from "@/lib/routes";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { CREATOR_SELECT, toCreatorProfile, type CreatorRow } from "@/lib/supabase/mappers";
+import { resolveAgencyId } from "@/lib/supabase/tenant";
 import { CreatorsQuerySchema, type ApiError, type CreatorsResponse } from "@/types/schema";
 
 export async function GET(request: NextRequest) {
@@ -9,6 +11,8 @@ export async function GET(request: NextRequest) {
   const params = Object.fromEntries(
     [...request.nextUrl.searchParams].filter(([, value]) => value !== ""),
   );
+  // Without agencyId, use the agency picked in the topbar (hs_agency cookie), then Wave. A wrong explicit id still fails.
+  params.agencyId ??= resolveAgencyId(request.cookies.get(AGENCY_COOKIE)?.value);
   const parsed = CreatorsQuerySchema.safeParse(params);
   if (!parsed.success) {
     return NextResponse.json<ApiError>(
