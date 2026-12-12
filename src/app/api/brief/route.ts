@@ -41,6 +41,8 @@ function badRequest(error: string, details?: unknown) {
  * - JSON { agencyId, url?, demoKey? }
  * Demo Safe Mode, or a demoKey with nothing else, answers from the cached presets and their seeded campaigns
  * (meta.source "cache"). Otherwise Gemini and Exa read the brief live and it is saved as a new draft campaign.
+ * A live brief that can't run (AI down, per-IP limit, save failed) also answers from the cache, so the stage
+ * never sees a 502; only a bad request is an error.
  */
 export async function POST(request: NextRequest) {
   const started = Date.now();
@@ -92,16 +94,12 @@ export async function POST(request: NextRequest) {
     return badRequest("The link must start with http:// or https://");
   }
 
-  const demoSafe = isDemoSafe(request);
-  if (demoSafe || (req.demoKey && !file && !req.url)) {
-    const demoKey = req.demoKey ?? guessDemoKey(file?.name ?? req.url);
-    const { brief, risk } = MOCK_BRIEF_BY_DEMO_KEY[demoKey];
-    return NextResponse.json<BriefResponse>({
-      brief,
-      risk,
-      campaignId: DEMO_CAMPAIGN_IDS[demoKey],
-      meta: { source: "cache", ms: Date.now() - started },
-    });
+  const demoKey = req.demoKey ?? guessDemoKey(file?.name ?? req.url);
+  if (isDemoSafe(request) || (req.demoKey && !file && !req.url)) return cachedBrief(demoKey, started);
+
+  if (!allowLiveBrief(clientIp(request))) {
+    console.warn("[api/brief] live brief limit reached, answering from the cache", { agencyId: req.agencyId });
+    return cachedBrief(demoKey, started);
   }
 
   let brief: BriefExtracted;
@@ -120,12 +118,16 @@ export async function POST(request: NextRequest) {
       risk = await assessRisk(brief);
     }
   } catch (err) {
-    console.error("[api/brief] live analysis failed", { agencyId: req.agencyId, url: req.url, file: file?.name, err });
-    const error = err instanceof BriefError ? err.message : "Couldn't analyse the brief. Try again or use a demo brief.";
-    return NextResponse.json<ApiError>({ error }, { status: 502 });
+    console.error("[api/brief] live analysis failed, answering from the cache", {
+      agencyId: req.agencyId,
+      url: req.url,
+      file: file?.name,
+      err,
+    });
+    return cachedBrief(demoKey, started);
   }
 
-  // The agency UI opens the campaign next, so a brief that can't be saved is an error, not a 200 without campaignId.
+  // The agency UI opens the campaign next, so a brief that can't be saved answers with the cached one and its campaign.
   try {
     const campaign = await createCampaign({
       agencyId: req.agencyId,
@@ -143,25 +145,52 @@ export async function POST(request: NextRequest) {
     });
   } catch (err) {
     if (err instanceof UnknownAgencyError) return badRequest("Unknown agency");
-    console.error("[api/brief] failed to save the campaign", { agencyId: req.agencyId, brand: brief.brandName, err });
-    return NextResponse.json<ApiError>(
-      { error: "The brief was read but the campaign couldn't be saved. Try again." },
-      { status: 502 },
-    );
+    console.error("[api/brief] failed to save the campaign, answering from the cache", {
+      agencyId: req.agencyId,
+      brand: brief.brandName,
+      err,
+    });
+    return cachedBrief(demoKey, started);
   }
+}
+
+/** A cached preset with its seeded campaign. The live brief isn't mixed in: the campaign page must match it. */
+function cachedBrief(demoKey: DemoKey, started: number) {
+  const { brief, risk } = MOCK_BRIEF_BY_DEMO_KEY[demoKey];
+  return NextResponse.json<BriefResponse>({
+    brief,
+    risk,
+    campaignId: DEMO_CAMPAIGN_IDS[demoKey],
+    meta: { source: "cache", ms: Date.now() - started },
+  });
+}
+
+// The route is public and every live brief pays for Gemini and Exa calls, so each IP gets a few per window
+// and then the cached answer.
+// The count lives in this instance's memory: Fluid Compute reuses instances, which stops a client stuck in a
+// loop, not a spread-out attack (that needs a Vercel Firewall rule). A venue's Wi-Fi puts a whole room behind
+// one IP, so the limit is generous.
+const LIVE_BRIEFS_PER_WINDOW = 10;
+const LIVE_BRIEF_WINDOW_MS = 10 * 60 * 1000;
+const liveBriefsByIp = new Map<string, number[]>();
+
+/** Vercel overwrites both headers with the caller's real IP, so a client can't choose its own. */
+function clientIp(request: NextRequest): string {
+  return request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
+}
+
+/** Counts the run when this IP may start a live brief now. */
+function allowLiveBrief(ip: string): boolean {
+  const now = Date.now();
+  const recent = (liveBriefsByIp.get(ip) ?? []).filter((t) => now - t < LIVE_BRIEF_WINDOW_MS);
+  const allowed = recent.length < LIVE_BRIEFS_PER_WINDOW;
+  liveBriefsByIp.set(ip, allowed ? [...recent, now] : recent);
+  return allowed;
 }
 
 /** In Demo Safe Mode an uploaded Lumina brief should still show Lumina, not the energy drink. */
 function guessDemoKey(hint: string | undefined): DemoKey {
   return hint && /lumina|skin/i.test(hint) ? "lumina_skin" : "energy_drink";
-}
-
-/** Thrown with a message that is safe and useful to show in the agency UI. */
-class BriefError extends Error {
-  constructor(message: string, options?: { cause?: unknown }) {
-    super(message, options);
-    this.name = "BriefError";
-  }
 }
 
 let gemini: GoogleGenAI | undefined;
@@ -178,11 +207,11 @@ function exaClient(): Exa {
   return (exa ??= new Exa(apiKey));
 }
 
-const GEMINI_MODEL = "gemini-4-neon";
+// Hydrogen on low thinking, like the P3 routes: the cheapest Gemini 4 setting that still reads the briefs right.
+const GEMINI_MODEL = "gemini-4-hydrogen";
 const EXTRACT_TIMEOUT_MS = 20_000;
-// Measured on gemini-4-neon (medium thinking) for this summary: 16-29 s, sometimes over 30 s, once 67 s.
-// The level itself barely changes it (LOW was not faster), so the budget is wider here and only the rare
-// tail falls back to neutral.
+// On neon (medium) this summary took 16-29 s and once 67 s; on hydrogen (low) a whole brief takes 12-19 s.
+// The wide budget is kept for the rare slow answer, which would otherwise fall back to neutral.
 const RISK_TIMEOUT_MS = 45_000;
 const EXA_TIMEOUT_MS = 8_000;
 const PAGE_TEXT_MAX_CHARS = 12_000;
@@ -210,7 +239,7 @@ class GeminiError extends Error {
   }
 }
 
-/** One structured Gemini 4 Neon call: JSON constrained by `jsonSchema`, then checked with the Zod schema. */
+/** One structured Gemini call: JSON constrained by `jsonSchema`, then checked with the Zod schema. */
 async function generateJson<T>(
   parts: Part[],
   schema: z.ZodType<T>,
@@ -223,7 +252,7 @@ async function generateJson<T>(
       model: GEMINI_MODEL,
       contents: [{ role: "user", parts }],
       config: {
-        thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         responseMimeType: "application/json",
         responseJsonSchema: jsonSchema,
         abortSignal: AbortSignal.timeout(timeoutMs),
@@ -258,13 +287,7 @@ const EXTRACT_PROMPT = `You read a brand's campaign brief for a Romanian influen
 - brandUrl: the brand's website if the brief gives one, otherwise leave it out.
 Use only what the brief says. Empty arrays when it says nothing. Do not invent.`;
 
-const EXTRACT_ERRORS: Record<GeminiError["kind"], string> = {
-  timeout: "The AI didn't answer in time. Try again or use a demo brief.",
-  failed: "The AI service failed. Try again or use a demo brief.",
-  invalid: "The AI couldn't read all the fields of this brief. Try again or use a demo brief.",
-};
-
-/** Gemini 4 Neon reads the PDF natively, or the page text fetched with Exa for a URL. */
+/** Gemini reads the PDF natively, or the page text fetched with Exa for a URL. */
 async function extractBrief(source: BriefSource): Promise<BriefExtracted> {
   let briefPart: Part;
   if (source.file) {
@@ -273,21 +296,16 @@ async function extractBrief(source: BriefSource): Promise<BriefExtracted> {
   } else if (source.url) {
     briefPart = { text: `Brand page ${source.url}:\n\n${await fetchPageText(source.url)}` };
   } else {
-    throw new BriefError("Send a PDF brief or a brand URL");
+    throw new Error("extractBrief needs a PDF or a URL");
   }
 
-  try {
-    const brief = await generateJson(
-      [briefPart, { text: EXTRACT_PROMPT }],
-      BriefExtractedSchema,
-      BRIEF_JSON_SCHEMA,
-      EXTRACT_TIMEOUT_MS,
-    );
-    return { ...brief, brandUrl: brief.brandUrl ?? source.url };
-  } catch (err) {
-    if (err instanceof GeminiError) throw new BriefError(EXTRACT_ERRORS[err.kind], { cause: err });
-    throw err;
-  }
+  const brief = await generateJson(
+    [briefPart, { text: EXTRACT_PROMPT }],
+    BriefExtractedSchema,
+    BRIEF_JSON_SCHEMA,
+    EXTRACT_TIMEOUT_MS,
+  );
+  return { ...brief, brandUrl: brief.brandUrl ?? source.url };
 }
 
 async function fetchPageText(url: string): Promise<string> {
@@ -300,11 +318,9 @@ async function fetchPageText(url: string): Promise<string> {
     );
     pageText = results[0]?.text;
   } catch (err) {
-    throw new BriefError("Couldn't open that page. Check the link or upload the PDF brief.", { cause: err });
+    throw new Error(`Exa couldn't fetch ${url}`, { cause: err });
   }
-  if (!pageText?.trim()) {
-    throw new BriefError("That page has no readable text. Upload the PDF brief instead.");
-  }
+  if (!pageText?.trim()) throw new Error(`${url} has no readable text`);
   return pageText;
 }
 

@@ -106,7 +106,9 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
   const match = useAutoMatch(campaign);
   const graph = match.graph;
   const mix = useMemo(() => (graph ? simulateMix(graph, campaign.budgetEur, budget) : null), [graph, campaign.budgetEur, budget]);
-  const shownIds = view === "naive" ? (graph?.naiveMix.creatorIds ?? []) : (mix?.creatorIds ?? []);
+  // the Clasic/Optimizat toggle drives the KPIs, the graph and the creator list together
+  const shown = view === "naive" ? (graph?.naiveMix ?? null) : mix;
+  const shownIds = shown?.creatorIds ?? [];
   const qa = useQaDeliverables(campaign.id, campaign.deliverables, (c) => setStatus(c.status));
   const toReview = qa.items.filter((d) => d.status === "uploaded" || d.status === "ai_checked").length;
 
@@ -126,19 +128,19 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-6 px-8 py-6">
+    <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-6 px-4 py-6 sm:px-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <Link href={withAgency("/agency", agencySlug)} className="inline-flex items-center gap-1 text-xs text-[#71717A] hover:text-[#09090B]">
+          <Link href={withAgency("/agency", agencySlug)} className="inline-flex items-center gap-1 text-xs text-white/55 hover:text-white">
             <ArrowLeft className="size-3.5" /> Campanii
           </Link>
           <div className="flex items-center gap-3">
             <h1 className={cn(display, "text-3xl font-semibold")}>{campaign.brandName}</h1>
             <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", STATUS_TONE[status])}>{STATUS_LABEL[status]}</span>
           </div>
-          {campaign.brief && <p className="max-w-2xl text-sm text-[#52525B]">{campaign.brief.objective}</p>}
+          {campaign.brief && <p className="max-w-2xl text-sm text-white/70">{campaign.brief.objective}</p>}
         </div>
-        <nav className="flex gap-1 rounded-lg bg-[#EFEDE8] p-1 text-sm" aria-label="Secțiuni campanie">
+        <nav className="flex gap-1 rounded-lg bg-[#15161C] p-1 text-sm" aria-label="Secțiuni campanie">
           {TABS.map((t) => (
             <button
               key={t}
@@ -146,12 +148,12 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
               onClick={() => setTab(t)}
               className={cn(
                 "flex items-center gap-2 rounded-md px-3 py-1.5 transition-colors",
-                tab === t ? "bg-white font-medium shadow-sm" : "text-[#52525B] hover:text-[#09090B]",
+                tab === t ? "bg-white/95 font-medium text-black" : "text-white/70 hover:text-white",
               )}
             >
               {t === "deal" ? "Deal & Overlap" : "QA Gate"}
               {t === "qa" && toReview > 0 && (
-                <span className="rounded-full bg-brand px-1.5 font-mono text-[10px] text-brand-foreground tabular-nums">{toReview}</span>
+                <span className="rounded-full bg-brand px-1.5 font-[family-name:var(--font-ls-mono)] text-[10px] text-brand-foreground tabular-nums">{toReview}</span>
               )}
             </button>
           ))}
@@ -161,19 +163,19 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
       {tab === "qa" ? (
         <QaGate items={qa.items} creators={campaign.creators} live={qa.live} freshIds={qa.freshIds} onSetStatus={qa.setStatus} />
       ) : !graph || !mix ? (
-        <section className={cn(card, "flex items-center gap-3 p-8 text-sm text-[#52525B]")}>
+        <section className={cn(card, "flex items-center gap-3 p-8 text-sm text-white/70")}>
           {!campaign.brief ? (
             "Campania nu are încă un brief."
           ) : match.error ? (
             <>
-              <span className="text-[#DC2626]">{match.error}</span>
-              <button type="button" onClick={match.retry} className="text-brand hover:underline">
+              <span className="text-[#F87171]">{match.error}</span>
+              <button type="button" onClick={match.retry} className="text-[color-mix(in_oklab,var(--brand),white_45%)] hover:underline">
                 Reîncearcă
               </button>
             </>
           ) : (
             <>
-              <Loader2 className="size-4 animate-spin text-brand" /> Calculăm mixul de creatori fără audiență dublată… (~30 s)
+              <Loader2 className="size-4 animate-spin text-[color-mix(in_oklab,var(--brand),white_45%)]" /> Calculăm mixul de creatori fără audiență dublată… (~30 s)
             </>
           )}
         </section>
@@ -181,13 +183,13 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[62fr_38fr]">
           {/* ---------- Left: KPI + graph + budget ---------- */}
           <section className={cn(card, "flex flex-col gap-4 p-5")}>
-            <KpiStrip mix={mix} naive={graph.naiveMix} />
+            <KpiStrip mix={shown ?? mix} naive={graph.naiveMix} />
             {/* Budget simulator sits right under the KPIs it drives, so it stays above the fold at 1440×900 */}
-            <div className="flex items-center gap-4 rounded-lg bg-[#FAFAF9] px-3 py-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[20px] bg-[#15161C] px-3 py-2">
               <label htmlFor="budget" className={cn(eyebrow, "shrink-0")}>
                 Simulare buget live
               </label>
-              <span className="w-16 shrink-0 text-right font-mono text-[11px] tabular-nums text-[#9BA3B4]">{formatEur(minBudget)}</span>
+              <span className="hidden w-16 shrink-0 text-right font-[family-name:var(--font-ls-mono)] text-[11px] tabular-nums text-white/55 sm:inline">{formatEur(minBudget)}</span>
               <input
                 id="budget"
                 type="range"
@@ -199,27 +201,27 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
                   setBudget(Number(e.target.value));
                   setView("optimized");
                 }}
-                className="h-8 min-w-0 flex-1 accent-[var(--brand)]"
+                className="h-8 min-w-[140px] flex-1 accent-[var(--brand)]"
               />
-              <span className="w-16 shrink-0 font-mono text-[11px] tabular-nums text-[#9BA3B4]">{formatEur(maxBudget)}</span>
-              <span className="w-24 shrink-0 text-right font-mono text-sm font-medium tabular-nums">{formatEur(budget)}</span>
+              <span className="hidden w-16 shrink-0 font-[family-name:var(--font-ls-mono)] text-[11px] tabular-nums text-white/55 sm:inline">{formatEur(maxBudget)}</span>
+              <span className="w-24 shrink-0 text-right font-[family-name:var(--font-ls-mono)] text-sm font-medium tabular-nums">{formatEur(budget)}</span>
               {budget !== campaign.budgetEur && (
-                <button type="button" onClick={() => setBudget(campaign.budgetEur)} className="shrink-0 text-xs text-brand hover:underline">
+                <button type="button" onClick={() => setBudget(campaign.budgetEur)} className="shrink-0 text-xs text-[color-mix(in_oklab,var(--brand),white_45%)] hover:underline">
                   resetează
                 </button>
               )}
             </div>
 
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className={eyebrow}>Suprapunere audiență între creatori</p>
-              <div className="flex gap-1 rounded-lg bg-[#F4F4F5] p-0.5 text-xs" role="group" aria-label="Mix afișat">
+              <div className="flex gap-1 rounded-lg bg-white/[0.06] p-0.5 text-xs" role="group" aria-label="Mix afișat">
                 {(["naive", "optimized"] as const).map((v) => (
                   <button
                     key={v}
                     type="button"
                     aria-pressed={view === v}
                     onClick={() => setView(v)}
-                    className={cn("rounded-md px-2.5 py-1", view === v ? "bg-white font-medium shadow-sm" : "text-[#71717A]")}
+                    className={cn("rounded-md px-2.5 py-1", view === v ? "bg-white/95 font-medium text-black" : "text-white/55")}
                   >
                     {v === "naive" ? "Clasic · cei mai mari" : "Optimizat · reach unic"}
                   </button>
@@ -238,57 +240,57 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
             <section className={cn(card, "flex flex-col gap-3 p-4")}>
               <div className="flex items-baseline justify-between">
                 <p className={eyebrow}>Creatori selectați</p>
-                <span className="font-mono text-xs tabular-nums text-[#71717A]">
-                  {formatEur(mix.totalCostEur)} / {formatEur(budget)}
+                <span className="font-[family-name:var(--font-ls-mono)] text-xs tabular-nums text-white/55">
+                  {formatEur((shown ?? mix).totalCostEur)} / {formatEur(budget)}
                 </span>
               </div>
-              <ul className="flex flex-col divide-y divide-[#F4F4F5]">
-                {mix.creatorIds.map((id) => {
+              <ul className="flex flex-col divide-y divide-white/[0.06]">
+                {shownIds.map((id) => {
                   const c = graph.nodes.find((n) => n.id === id);
                   if (!c) return null;
                   return (
                     <li key={id} className="flex items-center gap-3 py-2.5">
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[11px] font-semibold text-brand">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[11px] font-semibold text-[color-mix(in_oklab,var(--brand),white_45%)]">
                         {initials(c.label)}
                       </span>
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className={cn(display, "truncate text-sm font-medium")}>{c.label}</span>
-                        <span className="text-xs text-[#71717A]">{NICHE_LABEL[c.niche]}</span>
+                        <span className="text-xs text-white/55">{NICHE_LABEL[c.niche]}</span>
                       </span>
                       <span className="flex flex-col items-end">
-                        <span className="font-mono text-sm tabular-nums">{formatEur(c.rateEur)}</span>
-                        <span className="font-mono text-[11px] tabular-nums text-[#71717A]">
-                          {formatCompact(graphCreatorReach(graph, id, mix.creatorIds))} unici
+                        <span className="font-[family-name:var(--font-ls-mono)] text-sm tabular-nums">{formatEur(c.rateEur)}</span>
+                        <span className="font-[family-name:var(--font-ls-mono)] text-[11px] tabular-nums text-white/55">
+                          {formatCompact(graphCreatorReach(graph, id, shownIds))} unici
                         </span>
                       </span>
                     </li>
                   );
                 })}
-                {mix.creatorIds.length === 0 && <li className="py-3 text-sm text-[#71717A]">Bugetul nu acoperă niciun creator.</li>}
+                {shownIds.length === 0 && <li className="py-3 text-sm text-white/55">Bugetul nu acoperă niciun creator.</li>}
               </ul>
             </section>
 
             {/* Sticky so the single CTA stays on screen on 800px-tall laptops */}
-            <div className="sticky bottom-4 z-10 rounded-xl bg-[#F8F7F4] shadow-[0_-12px_16px_-8px_#F8F7F4]">
+            <div className="sticky bottom-4 z-10 rounded-[20px] bg-black shadow-[0_-12px_16px_-8px_#000]">
               {status === "draft" ? (
               <div className="flex flex-col gap-2">
                 <button
                   type="button"
                   onClick={onSend}
                   disabled={sending || mix.creatorIds.length === 0}
-                  className="flex h-12 items-center justify-center gap-2 rounded-lg bg-brand text-[15px] font-medium text-brand-foreground transition-opacity disabled:opacity-50"
+                  className="flex h-12 items-center justify-center gap-2 rounded-full bg-brand text-[15px] font-medium text-brand-foreground transition-opacity disabled:opacity-50"
                 >
                   {sending && <Loader2 className="size-4 animate-spin" />}
                   Generează Pitch & Trimite către Brand
                 </button>
-                {sendError && <p className="text-sm text-[#DC2626]">{sendError}</p>}
+                {sendError && <p className="text-sm text-[#F87171]">{sendError}</p>}
               </div>
             ) : (
               campaign.pitchSlug && (
                 <Link
                   href={`/pitch/${campaign.pitchSlug}`}
                   target="_blank"
-                  className="flex h-12 items-center justify-center gap-2 rounded-lg bg-brand text-[15px] font-medium text-brand-foreground"
+                  className="flex h-12 items-center justify-center gap-2 rounded-full bg-brand text-[15px] font-medium text-brand-foreground"
                 >
                   Deschide pagina de pitch <ExternalLink className="size-4" />
                 </Link>
