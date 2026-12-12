@@ -273,18 +273,15 @@ function buildAuditPrompt(brief: BriefExtracted): string {
 }
 
 function buildAuditThinkingConfig(model: string): ThinkingConfig | undefined {
-  if (model.includes("gemini-4-neon")) {
-    return { thinkingLevel: ThinkingLevel.MEDIUM };
-  }
-  if (model.includes("gemini-4-hydrogen")) {
+  if (model.includes("gemini-4")) {
     return { thinkingLevel: ThinkingLevel.LOW };
   }
   return undefined;
 }
 
 function getAuditTimeoutMs(model: string): number {
-  if (model.includes("neon")) return 26_000;
-  if (model.includes("hydrogen")) return 16_000;
+  if (model.includes("neon")) return 24_000;
+  if (model.includes("hydrogen")) return 18_000;
   return 10_000;
 }
 

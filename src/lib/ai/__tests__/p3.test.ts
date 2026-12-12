@@ -89,12 +89,10 @@ function findCommentLines(source: string): number[] {
 async function runTests() {
   {
     assert.deepEqual(getAuditModelChain(), [
-      "gemini-4-neon",
       "gemini-4-hydrogen",
       "gemini-3.5-flash-lite",
     ]);
     assert.deepEqual(getConceptsModelChain(), [
-      "gemini-4-neon",
       "gemini-4-hydrogen",
       "gemini-3.5-flash-lite",
     ]);
@@ -103,7 +101,6 @@ async function runTests() {
     process.env.GEMINI_AUDIT_MODEL = "gemini-3.8-flash";
     assert.deepEqual(getAuditModelChain(), [
       "gemini-3.8-flash",
-      "gemini-4-neon",
       "gemini-4-hydrogen",
       "gemini-3.5-flash-lite",
     ]);
@@ -200,7 +197,7 @@ async function runTests() {
     assert.equal(badRes.status, 400);
 
     const failRes = await auditVideoPost(
-      new Request("http://localhost:3000/api/audit-video", {
+      new Request("http://localhost:3000/api/audit-video?demoSafe=1", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -258,7 +255,7 @@ async function runTests() {
     form.append("file", new File([new Uint8Array([0, 1, 2, 3])], "clip-pass.mp4", { type: "video/mp4" }));
     form.append("campaignId", "demo-voltz");
     const formRes = await auditVideoPost(
-      new Request("http://localhost:3000/api/audit-video", {
+      new Request("http://localhost:3000/api/audit-video?demoSafe=1", {
         method: "POST",
         body: form,
       }),
