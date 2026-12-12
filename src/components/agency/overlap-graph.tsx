@@ -83,7 +83,11 @@ type OverlapEdgeType = Edge<OverlapEdgeData, "overlap">;
 
 /** Straight edge whose % label is an HTML chip in React Flow's label layer, lifted above the node cards. */
 function OverlapEdge({ sourceX, sourceY, targetX, targetY, style, data }: EdgeProps<OverlapEdgeType>) {
-  const [path, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY });
+  const [path, midX, midY] = getStraightPath({ sourceX, sourceY, targetX, targetY });
+  // Edges between opposite creators cross the brand badge (centred on 0,0): slide their label to 30 % of the line.
+  const crossesBrand = Math.hypot(midX, midY) < 64;
+  const labelX = crossesBrand ? sourceX + (targetX - sourceX) * 0.3 : midX;
+  const labelY = crossesBrand ? sourceY + (targetY - sourceY) * 0.3 : midY;
   return (
     <>
       <BaseEdge path={path} style={style} />
