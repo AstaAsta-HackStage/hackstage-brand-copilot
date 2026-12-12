@@ -2,17 +2,22 @@ import { createHash } from "node:crypto";
 import { getSupabaseWriteClient } from "@/lib/ai/client";
 import { SimpleLruCache } from "@/lib/ai/optimizer";
 import { isValidUuid } from "@/lib/ai/schemas";
-import { MOCK_CREATORS } from "@/lib/mock-data";
-import { BUCKETS, type Niche } from "@/types/schema";
+import { prepareTextForSpeech } from "@/lib/ai/speech";
+import {
+  MOCK_CONCEPTS_LUMINA,
+  MOCK_CONCEPTS_VOLTZ,
+  MOCK_CREATORS,
+} from "@/lib/mock-data";
+import { BUCKETS, type Niche, type TikTokConcept } from "@/types/schema";
 
-export const VOICEOVER_MODEL_ID = "eleven_multilingual_v2";
+export const VOICEOVER_MODEL_ID = "eleven_v3";
+export const VOICEOVER_FALLBACK_MODEL_ID = "eleven_multilingual_v2";
+export const VOICEOVER_LANGUAGE_CODE = "ro";
 export const VOICEOVER_OUTPUT_FORMAT = "mp3_44100_192" as const;
 
 export const VOICEOVER_VOICE_SETTINGS = {
-  stability: 0.42,
-  similarityBoost: 0.78,
-  style: 0.35,
-  useSpeakerBoost: true,
+  stability: 0.5,
+  similarityBoost: 0.75,
 } as const;
 
 export const PRESET_VOICES = {
@@ -94,6 +99,10 @@ export function resolveVoiceForCreator(params: {
     if (creator) {
       return PRESET_VOICES[NICHE_VOICE_MAP[creator.niche]];
     }
+    const presetPool = Object.values(PRESET_VOICES);
+    const hash = createHash("sha256").update(params.creatorId).digest();
+    const index = hash.readUInt32BE(0) % presetPool.length;
+    return presetPool[index];
   }
   return PRESET_VOICES.energetic;
 }
@@ -257,4 +266,43 @@ export async function syncConceptAudioUrl(
     }
   } catch {
   }
+}
+
+export async function getPrewarmedFallbackVoiceoverUrl(
+  creatorId?: string,
+  conceptId?: string,
+): Promise<string> {
+  const allSeeded = [...MOCK_CONCEPTS_VOLTZ, ...MOCK_CONCEPTS_LUMINA];
+  const candidates: TikTokConcept[] = [];
+  const seenIds = new Set<string>();
+
+  const pushCandidate = (concept: TikTokConcept | undefined) => {
+    if (!concept || seenIds.has(concept.id)) return;
+    seenIds.add(concept.id);
+    candidates.push(concept);
+  };
+
+  if (conceptId) {
+    pushCandidate(allSeeded.find((c) => c.id === conceptId));
+  }
+  if (creatorId) {
+    pushCandidate(allSeeded.find((c) => c.creatorId === creatorId));
+  }
+  pushCandidate(allSeeded[0]);
+
+  for (const candidate of candidates.slice(0, 3)) {
+    const rawText = `${candidate.hook0to3s} ${candidate.scriptBeats.map((b) => b.voiceover).join(" ")}`;
+    const cleanText = truncateVoiceoverText(
+      prepareTextForSpeech(rawText, candidate.id),
+      450,
+    );
+    const voiceId = resolveVoiceForCreator({ creatorId: candidate.creatorId });
+    const storagePath = buildVoiceoverStoragePath(candidate.id, voiceId, cleanText);
+    const url = await checkVoiceoverCache(storagePath);
+    if (url) {
+      return url;
+    }
+  }
+
+  return "";
 }

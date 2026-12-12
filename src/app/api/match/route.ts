@@ -200,8 +200,8 @@ async function generateCreatorConceptsWithModel(params: {
       tone: creator.tone,
       bioSummary: creator.bioSummary ?? "",
     })}`,
-    "Generează EXACT 3 concepte scurte TikTok/Reels în limba română (cu slang Gen-Z natural unde se potrivește), folosind exact creatorId-ul de mai sus.",
-    "Reguli stricte: hook0to3s captivant în primele 3 secunde; 3-4 scriptBeats cu câmpurile sec, action, voiceover (voiceover scurt și natural pentru TTS); cta care include obligatoriu '#ad #parteneriat'; zero mențiuni ale brandurilor concurente.",
+    "Generează EXACT 3 concepte scurte TikTok/Reels în limba română vorbită natural, exact cum vorbește un creator real în fața camerei.",
+    "Reguli stricte de scriere umană & audio TTS: hook0to3s trebuie să fie natural și direct; 3-4 scriptBeats cu sec, action, voiceover; NU repeta hook0to3s în scriptBeats[0].voiceover (continuă ideea firesc, ca să nu se dubleze când citește vocea TTS); scrie voiceover-ul fluid fără linii lungi (—/–), fără hashtaguri în voiceover, fără simboluri de tipul 'POV:', '18+', 'Watch this', 'Gg', fără clișee AI ('Momentul adevărului', 'Misiune îndeplinită'), fără contraste artificiale 'nu X, ci Y' și fără enumerări forțate de 3 elemente; păstrează '#ad #parteneriat' strict în cta și în action; zero mențiuni ale brandurilor concurente.",
   ].join("\n");
 
   const response = await withTimeout(
@@ -374,10 +374,34 @@ async function persistMatchData(params: {
 
     const rowsToUpsert = optimizedCreators.map((creator) => {
       const prev = existingByCreator.get(creator.id);
+      const prevAudioByConceptId = new Map<string, string>();
+      if (Array.isArray(prev?.conceptsJson)) {
+        for (const item of prev.conceptsJson) {
+          if (
+            item &&
+            typeof item === "object" &&
+            "id" in item &&
+            "audioUrl" in item &&
+            typeof (item as { id?: unknown }).id === "string" &&
+            typeof (item as { audioUrl?: unknown }).audioUrl === "string" &&
+            (item as { audioUrl: string }).audioUrl.trim().length > 0
+          ) {
+            prevAudioByConceptId.set(
+              (item as { id: string }).id,
+              (item as { audioUrl: string }).audioUrl,
+            );
+          }
+        }
+      }
       const nextConcepts = conceptsByCreator.get(creator.id);
+      const mergedConcepts = nextConcepts?.map((c) => {
+        if (c.audioUrl && c.audioUrl.trim().length > 0) return c;
+        const existingAudio = prevAudioByConceptId.get(c.id);
+        return existingAudio ? { ...c, audioUrl: existingAudio } : c;
+      });
       const conceptsJson =
-        nextConcepts && nextConcepts.length > 0
-          ? nextConcepts
+        mergedConcepts && mergedConcepts.length > 0
+          ? mergedConcepts
           : Array.isArray(prev?.conceptsJson)
             ? prev.conceptsJson
             : [];
