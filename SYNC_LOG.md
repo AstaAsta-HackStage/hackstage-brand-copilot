@@ -17,6 +17,10 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[18:05] [P2 → @P1 @P4] `/api/brief` writes its text in Romanian**
+  - A live brief now comes back in Romanian, also from a brief or site in English: objective, audience, mandatory messages, forbidden topics, and the risk summary, red flags and positive signals. Brand names, hashtags and quoted slogans stay as written. Same JSON shape.
+  - @P1: the demo briefs and risk reports in `mock-data.ts` and in the SQL reset are still half English, and the creator offer card shows them ("Name VOLTZ Zero within the first 5 seconds"). They also feed the brief cache answer. P2 sent the Romanian text on Discord, ready to paste.
+
 - **[17:30] [P2 → @P4 @P3] `POST /api/deliverables` takes only clips from the `deliverables-video` bucket; P2 DB queries stop after 10 s**
   - `videoUrl` must start with `<NEXT_PUBLIC_SUPABASE_URL>/storage/v1/object/public/deliverables-video/`, which is what `getPublicUrl` returns; any other link gets a 400. P4's creator upload already sends that, so nothing changes for you (checked end to end).
   - @P3: `/api/audit-video` still downloads any http(s) `videoUrl` sent by the browser (`loadVideoBuffer` in `src/lib/ai/audit.ts`). Checking the same bucket prefix before the `fetch` would stop it from fetching addresses inside the server's network.
