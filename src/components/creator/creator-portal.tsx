@@ -73,6 +73,7 @@ export function CreatorPortal({
           feeEur={offer.allocatedFeeEur}
           pill={pill}
           concepts={offer.concepts}
+          accepted={offer.offerStatus === "accepted"}
         />
       </div>
       {/* Desktop: left rail (switch creator · tabs), content on the right. Mobile: one column. */}
