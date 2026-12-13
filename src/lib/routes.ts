@@ -17,7 +17,7 @@ export const ROUTES = {
 } as const;
 
 /** Signed-in account roles (Supabase `app_metadata.role`). Client-safe: the login page and the topbar use them. */
-export const ACCOUNT_ROLES = ["creator", "agency_admin", "super_admin"] as const;
+export const ACCOUNT_ROLES = ["creator", "agency_admin", "super_admin", "brand"] as const;
 export type AccountRole = (typeof ACCOUNT_ROLES)[number];
 
 /** Where each role lands after login, and where the proxy sends an account that opened another role's page. */
@@ -25,6 +25,7 @@ export const ROLE_HOME: Record<AccountRole, string> = {
   creator: "/creator",
   agency_admin: "/agency",
   super_admin: "/admin",
+  brand: "/brand",
 };
 
 /** Pages that need an account, and the roles allowed on each (the agency can preview the creator page). */
