@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { canActAsBrand, canManageAgency, denyUnless, requireAgencyAccess, requireBrandAccess } from "@/lib/auth";
 import { createAdminSupabase } from "@/lib/supabase/admin";
+import { isMissingBrandStatus } from "@/lib/supabase/brand-status";
 import { toCampaign, type CampaignRow } from "@/lib/supabase/mappers";
 import {
   CAMPAIGN_TRANSITIONS,
@@ -98,18 +99,24 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/campai
         .eq("campaign_id", id)
         .eq("brand_status", "pending")
         .abortSignal(dbDeadline());
-      if (creatorsError) console.error("[api/campaigns/:id/status] creators stayed pending", { id, creatorsError });
+      if (creatorsError && !isMissingBrandStatus(creatorsError)) {
+        console.error("[api/campaigns/:id/status] creators stayed pending", { id, creatorsError });
+      }
     }
 
     if (next === "sent_to_creators") {
-      // Only the creators the brand approved get the offer; it moves from pending to sent.
-      const { error: offersError } = await supabase
-        .from("campaign_creators")
-        .update({ offer_status: "sent" })
-        .eq("campaign_id", id)
-        .eq("offer_status", "pending")
-        .eq("brand_status", "approved")
-        .abortSignal(dbDeadline());
+      // Only the creators the brand approved get the offer; it moves from pending to sent. Without the
+      // brand_status column the brand approved the whole campaign, so every pending offer goes out.
+      const sendOffers = (onlyApproved: boolean) => {
+        const query = supabase
+          .from("campaign_creators")
+          .update({ offer_status: "sent" })
+          .eq("campaign_id", id)
+          .eq("offer_status", "pending");
+        return (onlyApproved ? query.eq("brand_status", "approved") : query).abortSignal(dbDeadline());
+      };
+      let { error: offersError } = await sendOffers(true);
+      if (isMissingBrandStatus(offersError)) ({ error: offersError } = await sendOffers(false));
       if (offersError) console.error("[api/campaigns/:id/status] offers stayed pending", { id, offersError });
     }
 
