@@ -30,13 +30,13 @@
 - Theme tokens: use `bg-brand`/`text-brand` for the agency color; never hard-code hex.
 - Package installs: ask P2 (package.json/lockfile owner) to avoid lockfile conflicts.
 - Need a contract change? Ask P2 (owner of `schema.ts` since Dec 13).
-- Auth: Supabase Auth email + password, accounts from `scripts/create-demo-accounts.mjs`. Role in the JWT `app_metadata` (`creator` | `agency_admin` | `super_admin`). Server code uses `getSessionUser()`, `requireAgencyAccess()` and `requireCreatorOrAgency()` from `src/lib/auth.ts`; never trust an `agencyId` or `creatorId` from the browser alone. Pitch and `/brand` stay public.
+- Auth: Supabase Auth email + password, accounts from `scripts/create-demo-accounts.mjs`. Role in the JWT `app_metadata` (`creator` | `agency_admin` | `super_admin` | `brand`; a brand also carries the `campaign_ids` it decides on). Server code uses `getSessionUser()`, `requireAgencyAccess()`, `requireCreatorOrAgency()` and `requireBrandAccess()` from `src/lib/auth.ts`; never trust an `agencyId`, `creatorId` or `campaignId` from the browser alone. Pitch and `/brand` stay public to read; the brand's decisions (creators, campaign, clips) need that campaign's brand account.
 
 ## Workflow
 - One branch per role: `P2` … `P5`. Work on your own branch, open a PR into `main`. Whoever has merge rights merges; the plan in `docs/PLAN.md` sets the order.
 - Stay current: `git checkout PN && git pull origin main` after every merge round.
 - Before pushing: `npm run typecheck`.
-- Supabase is live; the migrations are applied; ask P2 for schema or `schema.ts` changes.
+- Supabase is live; the migrations are applied except `20261213020000` and `20261213020100` (round 2, pending; the code works without them, see `SYNC_LOG.md`); ask P2 for schema or `schema.ts` changes.
 - Additive contracts first: when adding fields to `src/types/schema.ts` or `/api/*` payloads, prefer optional fields (`field?: type`) so teammates are never broken mid-sprint.
 - Cross-agent sync (`@SYNC_LOG.md`): whenever modifying `src/types/schema.ts`, `/api/*` payload shapes, or `DESIGN.md`, append a 1-line tagged note in `SYNC_LOG.md` (`[HH:MM] [PN → @PX] ...`).
 - After every `git pull origin main`, read `@SYNC_LOG.md` and run `npm run typecheck` to reconcile cross-role updates cleanly.
