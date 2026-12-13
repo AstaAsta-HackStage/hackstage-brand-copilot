@@ -53,7 +53,7 @@ const readSeen = (): Set<string> => {
 };
 const offerKey = (o: OfferItem) => `${o.offer.creatorId}:${o.campaign.id}`;
 
-export function MyOffers({ openCampaignId }: { openCampaignId?: string }) {
+export function MyOffers({ openCampaignId, previewCampaignId }: { openCampaignId?: string; previewCampaignId?: string }) {
   const router = useRouter();
   const [offers, setOffers] = useState<OfferItem[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -100,6 +100,8 @@ export function MyOffers({ openCampaignId }: { openCampaignId?: string }) {
     await load();
     setRetrying(false);
   };
+  // the page's one h1: the studio hero's when a campaign is open below, else this list's
+  const Heading = openCampaignId ? "h2" : "h1";
   const freshCount = offers?.filter((o) => fresh.has(offerKey(o)) && viewOf(o).canAnswer).length ?? 0;
 
   const answered = (campaignId: string, offer: CampaignCreator) =>
@@ -108,9 +110,9 @@ export function MyOffers({ openCampaignId }: { openCampaignId?: string }) {
   return (
     <section aria-labelledby="my-offers" className="flex flex-col gap-4 px-4 pt-6 lg:px-8 lg:pt-12">
       <div className="flex items-baseline justify-between gap-4">
-        <h1 id="my-offers" className={cn(display, "text-[clamp(30px,3.6vw,48px)] leading-[0.95] font-medium tracking-[-0.04em]")}>
+        <Heading id="my-offers" className={cn(display, "text-[clamp(30px,3.6vw,48px)] leading-[0.95] font-medium tracking-[-0.04em]")}>
           Ofertele mele
-        </h1>
+        </Heading>
         {offers && (
           <span className="font-[family-name:var(--font-ls-mono)] text-[11px] tracking-[0.04em] text-white/50 uppercase tabular-nums">
             {freshCount > 0 && <span className="mr-2 text-brand">{freshCount === 1 ? "1 nouă" : `${freshCount} noi`}</span>}(
@@ -156,7 +158,8 @@ export function MyOffers({ openCampaignId }: { openCampaignId?: string }) {
             <OfferRow
               key={item.campaign.id}
               item={item}
-              open={item.campaign.id === openCampaignId}
+              open={item.campaign.id === openCampaignId || item.campaign.id === previewCampaignId}
+              previewed={item.campaign.id === previewCampaignId}
               isNew={fresh.has(offerKey(item)) && viewOf(item).canAnswer}
               onAnswered={(offer, decision) => {
                 answered(item.campaign.id, offer);
@@ -175,11 +178,13 @@ function OfferRow({
   item,
   open,
   isNew,
+  previewed,
   onAnswered,
 }: {
   item: OfferItem;
   open: boolean;
   isNew: boolean;
+  previewed: boolean;
   onAnswered: (offer: CampaignCreator, d: Decision) => void;
 }) {
   const { campaign, offer } = item;
@@ -240,6 +245,12 @@ function OfferRow({
           </Link>
         )}
         {offer.offerStatus === "accepted" && open && <span className="text-sm text-white/60">Deschisă mai jos</span>}
+        {view.canAnswer && !previewed && (
+          <Link href={`/creator?campaign=${campaign.id}`} scroll={false} className="inline-flex min-h-11 items-center text-sm text-white/70 underline-offset-4 hover:text-white hover:underline">
+            Vezi detaliile
+          </Link>
+        )}
+        {view.canAnswer && previewed && <span className="text-sm text-white/60">Detaliile, mai jos</span>}
       </div>
 
       {view.canAnswer && (

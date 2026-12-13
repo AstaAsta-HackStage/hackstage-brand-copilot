@@ -5,6 +5,7 @@ import { IntroLoader, LineReveal, Reveal, RollingCounter } from "@/components/ag
 import { RecentCampaigns } from "@/components/agency/recent-campaigns";
 import { loadCampaigns } from "@/components/agency/live-data";
 import { resolveActiveAgency } from "@/components/agency/active-agency";
+import { DEMO_CAMPAIGN_ID } from "@/lib/mock-data";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -26,7 +27,8 @@ async function AgencyHomeContent({ searchParams }: { searchParams: SearchParams 
   const { campaigns } = await loadCampaigns(agency.id);
   // Hero spheres show this agency's own numbers: the newest campaign that has a match (sent ones first)
   const matched = campaigns.filter((c) => c.matchSummary);
-  const ref = (matched.find((c) => c.status !== "draft") ?? matched[0])?.matchSummary;
+  // the demo campaign first (the pitch tells its "42% → 8%" story), else the newest one sent past draft
+  const ref = (matched.find((c) => c.id === DEMO_CAMPAIGN_ID) ?? matched.find((c) => c.status !== "draft") ?? matched[0])?.matchSummary;
 
   const label = "font-[family-name:var(--font-ls-mono)] text-[11px] tracking-[0.04em] uppercase";
   return (
