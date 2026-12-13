@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useEffect, useMemo, useState } from "react";
 import { cn, formatCompact, formatEur } from "@/lib/utils";
-import type { CampaignDetail, CampaignStatus, MatchResponse, OfferStatus, OverlapGraphData } from "@/types/schema";
+import type { CampaignDetail, BrandStatus, CampaignStatus, MatchResponse, OfferStatus, OverlapGraphData } from "@/types/schema";
 import { KpiStrip } from "./kpi-strip";
 import { AiBadge } from "./ai-badge";
 import { NICHE_LABEL, STATUS_LABEL, STATUS_TONE, card, display, eyebrow, creatorInitials, withAgency } from "./labels";
@@ -105,6 +105,13 @@ const OFFER_BADGE: Partial<Record<OfferStatus, { text: string; tone: string }>> 
   sent: { text: "Trimis", tone: "border-white/[0.12] bg-white/[0.05] text-white/70" },
   accepted: { text: "Acceptat", tone: "border-[#16A34A]/30 bg-[#16A34A]/15 text-[#4ADE80]" },
   declined: { text: "Refuzat", tone: "border-[#DC2626]/30 bg-[#DC2626]/15 text-[#F87171]" },
+};
+
+/** The brand's call on each proposed creator (pitch, Round 2); shown once the campaign has gone to the brand. */
+const BRAND_BADGE: Record<BrandStatus, { text: string; tone: string }> = {
+  pending: { text: "Brand: de decis", tone: "border-[#D97706]/30 bg-[#D97706]/15 text-[#FBBF24]" },
+  approved: { text: "Brand: acceptat", tone: "border-[#16A34A]/30 bg-[#16A34A]/15 text-[#4ADE80]" },
+  rejected: { text: "Brand: refuzat", tone: "border-[#DC2626]/30 bg-[#DC2626]/15 text-[#F87171]" },
 };
 
 export function CampaignWorkspace({ campaign, agencySlug }: { campaign: CampaignDetail; agencySlug?: string }) {
@@ -265,8 +272,9 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
                 {shownIds.map((id) => {
                   const c = graph.nodes.find((n) => n.id === id);
                   if (!c) return null;
-                  const offerStatus = campaign.creators.find((cc) => cc.creatorId === id)?.offerStatus;
-                  const badge = offerStatus && OFFER_BADGE[offerStatus];
+                  const proposed = campaign.creators.find((cc) => cc.creatorId === id);
+                  const badge = proposed && OFFER_BADGE[proposed.offerStatus];
+                  const brandBadge = proposed && campaign.status !== "draft" ? BRAND_BADGE[proposed.brandStatus ?? "pending"] : null;
                   return (
                     <li key={id} className="flex items-center gap-3 py-2.5">
                       <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[11px] font-semibold text-[color-mix(in_oklab,var(--brand),white_45%)]">
@@ -274,8 +282,11 @@ export function CampaignWorkspace({ campaign, agencySlug }: { campaign: Campaign
                       </span>
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className={cn(display, "truncate text-sm font-medium")}>{c.label}</span>
-                        <span className="flex items-center gap-2 text-xs text-white/55">
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/55">
                           {NICHE_LABEL[c.niche]}
+                          {brandBadge && (
+                            <span className={cn("whitespace-nowrap rounded-full border px-2 py-px text-[11px] font-medium", brandBadge.tone)}>{brandBadge.text}</span>
+                          )}
                           {badge && (
                             <span className={cn("whitespace-nowrap rounded-full border px-2 py-px text-[11px] font-medium", badge.tone)}>{badge.text}</span>
                           )}
