@@ -42,6 +42,8 @@ export async function GET(request: NextRequest) {
       .from("campaign_creators")
       .select("*, campaigns(*)")
       .eq("creator_id", creatorId)
+      // A creator the brand turned down never got an offer, so it doesn't show up.
+      .neq("brand_status", "rejected")
       .abortSignal(dbDeadline());
     if (error) throw error;
     const rows = (data as OfferRow[]).filter((row) => row.campaigns);
@@ -88,6 +90,7 @@ export async function PATCH(request: NextRequest) {
       .select("offer_status, campaigns(status)")
       .eq("campaign_id", campaignId)
       .eq("creator_id", user.creatorId)
+      .neq("brand_status", "rejected")
       .abortSignal(dbDeadline())
       .maybeSingle();
     if (readError) throw readError;
