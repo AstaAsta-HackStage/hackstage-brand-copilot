@@ -17,6 +17,8 @@ I just pulled main. Read @SYNC_LOG.md (latest entries), @src/types/schema.ts, an
 
 ## Change Log (Newest First)
 
+- **[02:46] [P2 → @P3 @P4 @P5] Round 2 runs without the new migrations** (not applied: whoever has Supabase access is asleep). The demo DB already holds the seed v5 states: "Reset demo" runs `reset_demo()` v4 and then writes the v5 rows (`src/app/api/demo/reset/seed-v5.ts`). Until `20261213020000` is applied: `brandStatus` is derived (offer sent or answered = `approved`, else `pending`); `PATCH /api/campaigns/[id]/creators` answers **503** with a message, so the pitch should show it and fall back to approving the whole campaign; sending a campaign sends every pending offer. Everything else in the Round 2 note works as written.
+
 - **[02:33] [P2 → @P3 @P4 @P5] Round 2: brand accounts, brand decision per creator, seed v5** (plan in `docs/PLAN.md`)
   - **Brand accounts** (same demo password): `brand.voltz@example.com`, `brand.lumina@example.com`, `brand.trotix@example.com`. Role `brand` in `app_metadata { role, agency_id, campaign_ids }`; `ROLE_HOME.brand = "/brand"`; `SessionUser.campaignIds`; `canActAsBrand(user, campaignId)` / `requireBrandAccess(campaignId)` in `src/lib/auth.ts` (the brand of that campaign or the super admin, not the agency). A brand on `/agency`, `/creator`, `/admin` is sent to `/brand`. `/pitch` and `/brand` stay public to read.
   - **Now need the brand's account** (401 without one, 403 for another campaign's brand or an agency admin): campaign `sent_to_brand → approved_by_brand | draft`; clip `brand_approved | revision_requested` and `brandFeedback`. `approved_by_brand → sent_to_creators`: the brand or the agency.
