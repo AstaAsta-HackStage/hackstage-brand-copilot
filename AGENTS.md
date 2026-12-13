@@ -36,7 +36,7 @@
 - One branch per role: `P2` … `P5`. Work on your own branch, open a PR into `main`. Whoever has merge rights merges; the plan in `docs/PLAN.md` sets the order.
 - Stay current: `git checkout PN && git pull origin main` after every merge round.
 - Before pushing: `npm run typecheck`.
-- Supabase is live; the migrations are applied; ask P2 for schema or `schema.ts` changes.
+- Supabase is live; the migrations are applied except `20261213020000` and `20261213020100` (round 2, pending; the code works without them, see `SYNC_LOG.md`); ask P2 for schema or `schema.ts` changes.
 - Additive contracts first: when adding fields to `src/types/schema.ts` or `/api/*` payloads, prefer optional fields (`field?: type`) so teammates are never broken mid-sprint.
 - Cross-agent sync (`@SYNC_LOG.md`): whenever modifying `src/types/schema.ts`, `/api/*` payload shapes, or `DESIGN.md`, append a 1-line tagged note in `SYNC_LOG.md` (`[HH:MM] [PN → @PX] ...`).
 - After every `git pull origin main`, read `@SYNC_LOG.md` and run `npm run typecheck` to reconcile cross-role updates cleanly.
