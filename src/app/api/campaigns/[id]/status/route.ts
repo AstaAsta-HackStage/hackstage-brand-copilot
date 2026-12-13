@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { requireAgencyAccess } from "@/lib/auth";
+import { canActAsBrand, canManageAgency, denyUnless, requireAgencyAccess, requireBrandAccess } from "@/lib/auth";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { toCampaign, type CampaignRow } from "@/lib/supabase/mappers";
 import {
@@ -14,9 +14,10 @@ import { dbDeadline } from "../../db-deadline";
 
 const UuidSchema = z.string().uuid();
 
-// Moves made from the public pitch, without an account: the brand approves or sends the campaign back, and the
-// pitch footer (P5) then sends the approved campaign to the creators. Every other move needs the agency.
-const BRAND_MOVES = new Set(["sent_to_brand>approved_by_brand", "sent_to_brand>draft", "approved_by_brand>sent_to_creators"]);
+// The brand's account approves the campaign or sends it back from the pitch. Sending the approved campaign to the
+// creators is done by the pitch footer (P5) or by the agency. Every other move needs the agency.
+const BRAND_MOVES = new Set(["sent_to_brand>approved_by_brand", "sent_to_brand>draft"]);
+const SEND_MOVE = "approved_by_brand>sent_to_creators";
 
 export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/campaigns/[id]/status">) {
   const { id } = await ctx.params;
@@ -64,10 +65,13 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/campai
       );
     }
 
-    if (!BRAND_MOVES.has(`${from}>${next}`)) {
-      const denied = await requireAgencyAccess(current.agency_id);
-      if (denied) return denied;
-    }
+    const move = `${from}>${next}`;
+    const denied = BRAND_MOVES.has(move)
+      ? await requireBrandAccess(id)
+      : move === SEND_MOVE
+        ? await denyUnless((u) => canActAsBrand(u, id) || canManageAgency(u, current.agency_id))
+        : await requireAgencyAccess(current.agency_id);
+    if (denied) return denied;
 
     // Matching on the old status too means two people clicking at once can't both win.
     const { data: updated, error: updateError } = await supabase
@@ -86,13 +90,25 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/campai
       );
     }
 
+    if (next === "approved_by_brand") {
+      // Approving the campaign approves every creator the brand didn't decide on one by one.
+      const { error: creatorsError } = await supabase
+        .from("campaign_creators")
+        .update({ brand_status: "approved" })
+        .eq("campaign_id", id)
+        .eq("brand_status", "pending")
+        .abortSignal(dbDeadline());
+      if (creatorsError) console.error("[api/campaigns/:id/status] creators stayed pending", { id, creatorsError });
+    }
+
     if (next === "sent_to_creators") {
-      // The creators can answer from now on: their offers move from pending to sent.
+      // Only the creators the brand approved get the offer; it moves from pending to sent.
       const { error: offersError } = await supabase
         .from("campaign_creators")
         .update({ offer_status: "sent" })
         .eq("campaign_id", id)
         .eq("offer_status", "pending")
+        .eq("brand_status", "approved")
         .abortSignal(dbDeadline());
       if (offersError) console.error("[api/campaigns/:id/status] offers stayed pending", { id, offersError });
     }

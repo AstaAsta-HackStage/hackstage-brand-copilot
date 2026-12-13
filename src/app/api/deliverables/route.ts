@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { requireAgencyAccess, requireCreatorOrAgency } from "@/lib/auth";
+import { requireAgencyAccess, requireBrandAccess, requireCreatorOrAgency } from "@/lib/auth";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { fromUpdateDeliverable, toDeliverableItem, type DeliverableRow } from "@/lib/supabase/mappers";
 import {
@@ -39,7 +39,7 @@ const DurationFieldSchema = z.coerce.number().positive().optional();
 
 /**
  * Who may make a change: the agency decides on clips, the clip's creator (or the agency) saves the AI check and
- * re-uploads, and the brand approves or asks for a revision from the public Delivery Room, without an account.
+ * re-uploads, and the brand's account approves or asks for a revision (and leaves feedback) in the Delivery Room.
  */
 function actorFor(req: UpdateDeliverableRequest, from: DeliverableStatus): "agency" | "creator" | "brand" {
   const to = req.status && req.status !== from ? req.status : undefined;
@@ -185,7 +185,7 @@ export async function PATCH(request: NextRequest) {
     const supabase = createAdminSupabase();
     const { data: current, error: readError } = await supabase
       .from("deliverables")
-      .select("status, creator_id, campaigns(agency_id)")
+      .select("status, campaign_id, creator_id, campaigns(agency_id)")
       .eq("id", req.id)
       .abortSignal(dbDeadline())
       .maybeSingle();
@@ -206,13 +206,13 @@ export async function PATCH(request: NextRequest) {
     }
 
     const actor = actorFor(req, from);
-    if (actor !== "brand") {
-      const denied =
-        actor === "agency"
-          ? await requireAgencyAccess(agencyOf(current))
-          : await requireCreatorOrAgency(current.creator_id, agencyOf(current));
-      if (denied) return denied;
-    }
+    const denied =
+      actor === "agency"
+        ? await requireAgencyAccess(agencyOf(current))
+        : actor === "creator"
+          ? await requireCreatorOrAgency(current.creator_id, agencyOf(current))
+          : await requireBrandAccess(current.campaign_id);
+    if (denied) return denied;
 
     // Matching on the old status too means a concurrent decision can't be silently overwritten.
     const { data: updated, error: updateError } = await supabase
