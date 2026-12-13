@@ -1,4 +1,5 @@
 import {
+  MOCK_AUDIT_LUMINA_PASS,
   MOCK_BRIEF_LUMINA,
   MOCK_BRIEF_TROTIX,
   MOCK_BRIEF_VOLTZ,
@@ -309,6 +310,9 @@ export const CALIBRATED_AUDIT_CLIP_B: VideoAuditReport = VideoAuditReportSchema.
 
 export function getFallbackAudit(videoHint?: string): VideoAuditReport {
   const hint = (videoHint ?? "").toLowerCase();
+  if ((hint.includes("lumina") || hint.includes("eliza")) && !hint.includes("fail")) {
+    return MOCK_AUDIT_LUMINA_PASS;
+  }
   if (
     hint.includes("pass") ||
     hint.includes("clip_b") ||

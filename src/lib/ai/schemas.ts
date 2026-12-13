@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, type SessionUser } from "@/lib/auth";
 import { isDemoSafe as isSharedDemoSafe } from "@/lib/demo";
 import { DEMO_AGENCIES } from "@/lib/supabase/tenant";
 import {
@@ -249,13 +249,23 @@ const liveAiWindows = new Map<string, { count: number; resetAt: number }>();
 const lastCallTimestamps = new Map<string, number>();
 const activeLiveSlots = new Map<AiBucket, number>();
 
-export async function getOptionalSessionUserId(): Promise<string | null> {
+export function toGeminiJsonSchema(schema: z.ZodType): Record<string, unknown> {
+  const jsonSchema = z.toJSONSchema(schema) as Record<string, unknown>;
+  delete jsonSchema.$schema;
+  return jsonSchema;
+}
+
+export async function getOptionalSessionUser(): Promise<SessionUser | null> {
   try {
-    const user = await getSessionUser();
-    return user?.id ?? null;
+    return await getSessionUser();
   } catch {
     return null;
   }
+}
+
+export async function getOptionalSessionUserId(): Promise<string | null> {
+  const user = await getOptionalSessionUser();
+  return user?.id ?? null;
 }
 
 function setBoundedMapEntry<K, V>(map: Map<K, V>, key: K, value: V, maxEntries = 500): void {

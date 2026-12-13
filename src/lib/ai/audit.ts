@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ThinkingLevel, type ThinkingConfig } from "@google/genai";
-import { z } from "zod";
 import { getAuditModelChain, getGeminiClient } from "@/lib/ai/client";
 import { SimpleLruCache } from "@/lib/ai/optimizer";
 import {
   RawAuditModelOutputSchema,
+  toGeminiJsonSchema,
   withTimeout,
   type RawAuditModelOutput,
 } from "@/lib/ai/schemas";
@@ -286,6 +286,9 @@ export function validateAllowedVideoUrl(rawUrl: string): ValidatedVideoSource | 
   if (target.username !== "" || target.password !== "") {
     return null;
   }
+  if (target.search !== "" || target.hash !== "") {
+    return null;
+  }
 
   const requiredPrefix = `/storage/v1/object/public/${BUCKETS.deliverables}/`;
   if (
@@ -319,7 +322,7 @@ async function readResponseWithLimit(
   if (!response.body) {
     const buffer = Buffer.from(await response.arrayBuffer());
     if (buffer.byteLength > maxBytes) {
-      throw new PayloadTooLargeError("Video exceeds 30 MB limit");
+      throw new PayloadTooLargeError("Videoclipul depășește limita de 30 MB.");
     }
     return buffer;
   }
@@ -335,7 +338,7 @@ async function readResponseWithLimit(
     totalBytes += value.byteLength;
     if (totalBytes > maxBytes) {
       await reader.cancel().catch(() => undefined);
-      throw new PayloadTooLargeError("Video exceeds 30 MB limit");
+      throw new PayloadTooLargeError("Videoclipul depășește limita de 30 MB.");
     }
     chunks.push(Buffer.from(value));
   }
@@ -349,7 +352,7 @@ export async function loadVideoBuffer(
   const validated = validateAllowedVideoUrl(videoUrl);
   if (!validated) {
     throw new InvalidVideoUrlError(
-      `videoUrl must be a file uploaded to the ${BUCKETS.deliverables} bucket or /demo-samples/`,
+      `URL-ul video trebuie să fie din bucket-ul ${BUCKETS.deliverables} sau /demo-samples/.`,
     );
   }
 
@@ -366,7 +369,7 @@ export async function loadVideoBuffer(
         return null;
       }
       if (buffer.byteLength > MAX_VIDEO_BYTES) {
-        throw new PayloadTooLargeError("Video exceeds 30 MB limit");
+        throw new PayloadTooLargeError("Videoclipul depășește limita de 30 MB.");
       }
       return {
         buffer,
@@ -488,7 +491,7 @@ export async function runGeminiVideoAudit(params: {
   }
 
   const prompt = buildAuditPrompt(brief);
-  const responseJsonSchema = z.toJSONSchema(RawAuditModelOutputSchema);
+  const responseJsonSchema = toGeminiJsonSchema(RawAuditModelOutputSchema);
   const models = getAuditModelChain();
 
   if (buffer.byteLength <= INLINE_VIDEO_LIMIT_BYTES) {

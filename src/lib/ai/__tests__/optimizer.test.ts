@@ -5,8 +5,11 @@ loadEnv({ path: ".env.local", quiet: true });
 
 import { getFallbackConcepts } from "../fallback";
 import {
+  buildOverlapLookup,
   clearAiCaches,
   computeCreatorUniqueReach,
+  computeMixMetrics,
+  mixForBrandChoice,
   optimizeCreatorMix,
 } from "../optimizer";
 import { MatchRouteInputSchema } from "../schemas";
@@ -16,6 +19,7 @@ import {
   LUMINA_OPTIMIZED_IDS,
   MOCK_BRIEF_LUMINA,
   MOCK_BRIEF_VOLTZ,
+  MOCK_CAMPAIGNS,
   MOCK_CREATORS,
   MOCK_OVERLAPS,
   VOLTZ_NAIVE_IDS,
@@ -24,6 +28,7 @@ import {
 import { SEED_CREATORS, SEED_OVERLAPS } from "../../../../supabase/seed/data";
 import {
   AI_LABEL,
+  MixMetricsSchema,
   OverlapGraphDataSchema,
   TikTokConceptSchema,
   type CreatorProfile,
@@ -232,6 +237,93 @@ async function runTests() {
     }
     console.log(
       "[PASS] Test 7: MatchRouteInputSchema validation & deterministic Demo Safe 12 concepts",
+    );
+  }
+
+  {
+    for (const camp of MOCK_CAMPAIGNS) {
+      const expected = camp.matchSummary!.optimizedMix;
+      const computed = mixForBrandChoice(camp);
+      MixMetricsSchema.parse(computed);
+      assert.deepEqual(computed.creatorIds, expected.creatorIds);
+      assert.equal(computed.totalCostEur, expected.totalCostEur);
+      assert.equal(computed.totalReach, expected.totalReach);
+      assert.equal(computed.uniqueReach, expected.uniqueReach);
+      assert.equal(computed.avgOverlapPct, expected.avgOverlapPct);
+      assert.equal(computed.estViews, expected.estViews);
+      assert.equal(computed.cpvEur, expected.cpvEur);
+    }
+
+    const trotix = MOCK_CAMPAIGNS[2];
+    const rejectedId = trotix.creators[0].creatorId;
+    const oneRejected = {
+      ...trotix,
+      creators: trotix.creators.map((cc, idx) =>
+        idx === 0 ? { ...cc, brandStatus: "rejected" as const } : cc,
+      ),
+    };
+    const resOneRejected = mixForBrandChoice(oneRejected);
+    MixMetricsSchema.parse(resOneRejected);
+    assert.equal(resOneRejected.creatorIds.length, 3);
+    assert.equal(resOneRejected.creatorIds.includes(rejectedId), false);
+    const origOpt = trotix.matchSummary!.optimizedMix;
+    assert.ok(resOneRejected.totalCostEur < origOpt.totalCostEur);
+    assert.ok(resOneRejected.uniqueReach < origOpt.uniqueReach);
+
+    const remainingProfiles = oneRejected.creators
+      .filter((cc) => cc.brandStatus !== "rejected")
+      .map((cc) => cc.creator!);
+    const { overlapOf } = buildOverlapLookup(trotix.matchSummary!.edges, remainingProfiles);
+    const expectedReduced = computeMixMetrics(remainingProfiles, overlapOf);
+    assert.deepEqual(resOneRejected, expectedReduced);
+
+    const allRejected = {
+      ...trotix,
+      creators: trotix.creators.map((cc) => ({
+        ...cc,
+        brandStatus: "rejected" as const,
+      })),
+    };
+    const resAllRejected = mixForBrandChoice(allRejected);
+    assert.deepEqual(resAllRejected, {
+      creatorIds: [],
+      totalCostEur: 0,
+      totalReach: 0,
+      uniqueReach: 0,
+      avgOverlapPct: 0,
+      estViews: 0,
+      cpvEur: 0,
+    });
+    assert.equal(Number.isFinite(resAllRejected.cpvEur), true);
+
+    const undefinedStatuses = {
+      ...trotix,
+      creators: trotix.creators.map((cc) => ({
+        ...cc,
+        brandStatus: undefined,
+      })),
+    };
+    assert.equal(mixForBrandChoice(undefinedStatuses).creatorIds.length, 4);
+
+    const missingCreatorObject = {
+      ...trotix,
+      creators: trotix.creators.map((cc, idx) =>
+        idx === 0 ? { ...cc, creator: undefined } : cc,
+      ),
+    };
+    const resFallbackNode = mixForBrandChoice(missingCreatorObject);
+    MixMetricsSchema.parse(resFallbackNode);
+    assert.equal(resFallbackNode.creatorIds.length, 4);
+    assert.equal(resFallbackNode.totalReach, origOpt.totalReach);
+    assert.equal(resFallbackNode.totalCostEur, origOpt.totalCostEur);
+
+    assert.equal(
+      trotix.creators.every((cc) => cc.brandStatus === "pending"),
+      true,
+    );
+
+    console.log(
+      "[PASS] Test 8: mixForBrandChoice matches seed, handles rejected/empty/undefined/node-fallback & preserves immutability",
     );
   }
 }

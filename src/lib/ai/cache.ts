@@ -629,6 +629,8 @@ export async function synthesizeAndCacheVoiceover(params: {
   voiceId?: string;
   voiceStyle?: string;
   allowLive: boolean;
+  syncDb?: boolean;
+  acquireLiveSlot?: () => (() => void) | null;
 }): Promise<{
   audioUrl: string;
   cached: boolean;
@@ -658,10 +660,11 @@ export async function synthesizeAndCacheVoiceover(params: {
     450,
   );
   const storagePath = buildVoiceoverStoragePath(params.conceptId, voiceId, cleanText);
+  const shouldSyncDb = params.syncDb !== false;
 
   const cachedUrl = await checkVoiceoverCache(storagePath);
   if (cachedUrl) {
-    if (params.campaignId && params.creatorId) {
+    if (shouldSyncDb && params.campaignId && params.creatorId) {
       await syncConceptAudioUrl(
         params.campaignId,
         params.creatorId,
@@ -678,7 +681,14 @@ export async function synthesizeAndCacheVoiceover(params: {
   }
 
   const elevenLabs = getElevenLabsClient();
-  if (!params.allowLive || !elevenLabs) {
+  const releaseSlot =
+    params.allowLive && elevenLabs
+      ? params.acquireLiveSlot
+        ? params.acquireLiveSlot()
+        : () => undefined
+      : null;
+
+  if (!releaseSlot || !elevenLabs) {
     const fallbackUrl = await getPrewarmedFallbackVoiceoverUrl(
       params.creatorId,
       params.conceptId,
@@ -707,49 +717,55 @@ export async function synthesizeAndCacheVoiceover(params: {
   let audioUrl = "";
   let source: "live" | "cache" = "live";
 
-  outer: for (const activeModelId of modelCandidates) {
-    for (const activeVoiceId of voiceCandidates) {
-      try {
-        const audioStream = await withTimeout(
-          elevenLabs.textToSpeech.convert(activeVoiceId, {
-            text: cleanText,
-            modelId: activeModelId,
-            languageCode: VOICEOVER_LANGUAGE_CODE,
-            outputFormat: VOICEOVER_OUTPUT_FORMAT,
-            voiceSettings:
-              activeModelId === VOICEOVER_MODEL_ID
-                ? voiceSettings
-                : VOICEOVER_EDITORIAL_SETTINGS,
-          }),
-          14_000,
-          `elevenlabs-tts-${activeModelId}`,
-        );
-
-        const audioBuffer = await streamToBuffer(audioStream);
-        const activePath =
-          activeVoiceId === voiceId
-            ? storagePath
-            : buildVoiceoverStoragePath(params.conceptId, activeVoiceId, cleanText);
-        const uploadedUrl = await uploadVoiceoverToStorage(activePath, audioBuffer);
-
-        if (uploadedUrl) {
-          audioUrl = uploadedUrl;
-          await syncConceptAudioUrl(
-            params.campaignId,
-            params.creatorId,
-            params.conceptId,
-            uploadedUrl,
+  try {
+    outer: for (const activeModelId of modelCandidates) {
+      for (const activeVoiceId of voiceCandidates) {
+        try {
+          const audioStream = await withTimeout(
+            elevenLabs.textToSpeech.convert(activeVoiceId, {
+              text: cleanText,
+              modelId: activeModelId,
+              languageCode: VOICEOVER_LANGUAGE_CODE,
+              outputFormat: VOICEOVER_OUTPUT_FORMAT,
+              voiceSettings:
+                activeModelId === VOICEOVER_MODEL_ID
+                  ? voiceSettings
+                  : VOICEOVER_EDITORIAL_SETTINGS,
+            }),
+            14_000,
+            `elevenlabs-tts-${activeModelId}`,
           );
-        } else {
-          audioUrl = `data:audio/mpeg;base64,${audioBuffer.toString("base64")}`;
+
+          const audioBuffer = await streamToBuffer(audioStream);
+          const activePath =
+            activeVoiceId === voiceId
+              ? storagePath
+              : buildVoiceoverStoragePath(params.conceptId, activeVoiceId, cleanText);
+          const uploadedUrl = await uploadVoiceoverToStorage(activePath, audioBuffer);
+
+          if (uploadedUrl) {
+            audioUrl = uploadedUrl;
+            if (shouldSyncDb) {
+              await syncConceptAudioUrl(
+                params.campaignId,
+                params.creatorId,
+                params.conceptId,
+                uploadedUrl,
+              );
+            }
+          } else {
+            audioUrl = `data:audio/mpeg;base64,${audioBuffer.toString("base64")}`;
+          }
+          source = "live";
+          break outer;
+        } catch {
+          audioUrl = "";
+          source = "cache";
         }
-        source = "live";
-        break outer;
-      } catch {
-        audioUrl = "";
-        source = "cache";
       }
     }
+  } finally {
+    releaseSlot();
   }
 
   if (!audioUrl) {
