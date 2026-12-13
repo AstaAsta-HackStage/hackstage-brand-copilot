@@ -2,12 +2,14 @@
 
 import { useRef, useState } from "react";
 import Image from "next/image";
-import { Check, Clock, Film, MessageSquareWarning, Play } from "lucide-react";
+import Link from "next/link";
+import { Check, Clock, Film, LogIn, MessageSquareWarning, Play } from "lucide-react";
 import { AI_LABEL, type CampaignCreator, type DeliverableItem, type DeliverableStatus } from "@/types/schema";
 
 interface DeliveryRoomProps {
   deliverables: DeliverableItem[];
   creators: CampaignCreator[];
+  campaignId?: string;
   campaignSlug?: string | null;
   brandName?: string;
   accentColor: string;
@@ -37,6 +39,7 @@ function getClipPosterSrc(videoUrl: string, fallbackPoster: string): string {
 export function DeliveryRoom({
   deliverables,
   creators,
+  campaignId,
   campaignSlug,
   brandName,
   accentColor,
@@ -47,6 +50,7 @@ export function DeliveryRoom({
   const [revisionTimestamp, setRevisionTimestamp] = useState("00:00");
   const [savingId, setSavingId] = useState<string | null>(null);
   const [actionErrorById, setActionErrorById] = useState<Record<string, string | null>>({});
+  const [authRequiredById, setAuthRequiredById] = useState<Record<string, boolean>>({});
   const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved">("all");
   const [brokenVideos, setBrokenVideos] = useState<Record<string, boolean>>({});
   const [loadedDurations, setLoadedDurations] = useState<Record<string, number>>({});
@@ -104,6 +108,7 @@ export function DeliveryRoom({
     const previousItem = items.find((d) => d.id === id);
     setSavingId(id);
     setActionErrorById((prev) => ({ ...prev, [id]: null }));
+    setAuthRequiredById((prev) => ({ ...prev, [id]: false }));
     setItems((prev) =>
       prev.map((d) =>
         d.id === id ? { ...d, status, brandFeedback: brandFeedback ?? d.brandFeedback } : d,
@@ -120,6 +125,9 @@ export function DeliveryRoom({
         const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
         if (previousItem) {
           setItems((prev) => prev.map((d) => (d.id === id ? previousItem : d)));
+        }
+        if (res.status === 401) {
+          setAuthRequiredById((prev) => ({ ...prev, [id]: true }));
         }
         setActionErrorById((prev) => ({
           ...prev,
@@ -446,8 +454,17 @@ export function DeliveryRoom({
                     )}
 
                     {actionErrorById[item.id] && (
-                      <div className="mt-3 rounded-[16px] border border-[#DC2626]/30 bg-[#DC2626]/15 px-3.5 py-2.5 text-xs text-[#F87171]">
-                        {actionErrorById[item.id]}
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#DC2626]/30 bg-[#DC2626]/15 px-3.5 py-2.5 text-xs text-[#F87171]">
+                        <span>{actionErrorById[item.id]}</span>
+                        {authRequiredById[item.id] && (
+                          <Link
+                            href={`/login?next=${encodeURIComponent(campaignId ? `/brand?campaign=${campaignId}` : "/brand")}`}
+                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-white px-4 py-1.5 font-mono text-xs font-medium text-black transition-opacity hover:opacity-90"
+                          >
+                            <LogIn className="size-3.5" />
+                            <span>Intră ca brand</span>
+                          </Link>
+                        )}
                       </div>
                     )}
                   </div>

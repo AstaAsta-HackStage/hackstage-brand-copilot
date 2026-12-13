@@ -7,8 +7,8 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { ArrowLeft, CheckCircle2, Film, Layers, RotateCw } from "lucide-react";
-import type { CampaignDetail, CampaignStatus } from "@/types/schema";
-import { ROUTES } from "@/lib/routes";
+import type { CampaignCreator, CampaignDetail, CampaignStatus } from "@/types/schema";
+import { ROUTES, type AccountRole } from "@/lib/routes";
 import {
   findCampaignClient,
   getExtendedCampaignCreators,
@@ -21,6 +21,7 @@ import { BudgetSimulator } from "./budget-simulator";
 import { CreatorRoster } from "./creator-roster";
 import { BrandSafetyProof } from "./brand-safety-proof";
 import { ConceptsStudio } from "./concepts-studio";
+import { DeliveredClipsSection } from "./delivered-clips-section";
 import { PitchQrFooter } from "./pitch-qr-footer";
 import { DeliveryRoom } from "../brand/delivery-room";
 import { useCampaignRealtime } from "@/lib/realtime";
@@ -28,12 +29,13 @@ import { useCampaignRealtime } from "@/lib/realtime";
 interface PitchClientProps {
   slug: string;
   isClientQrView: boolean;
+  sessionUser?: { role: AccountRole; campaignIds: string[] } | null;
 }
 
 const TABS = ["proposal", "deliverables"] as const;
 const RETRY_DELAYS_MS = [400, 900] as const;
 
-export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
+export function PitchClient({ slug, isClientQrView, sessionUser = null }: PitchClientProps) {
   const [campaign, setCampaign] = useState<CampaignDetail | null>(() => findCampaignClient(slug));
   const [loadState, setLoadState] = useState<"ready" | "loading" | "not_found" | "error">(() =>
     findCampaignClient(slug) ? "ready" : "loading",
@@ -245,6 +247,20 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
     ["agency_approved", "brand_approved", "revision_requested"].includes(d.status),
   ).length;
 
+  const handleCreatorUpdated = (updated: CampaignCreator) => {
+    setCampaign((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        creators: prev.creators.map((cc) =>
+          cc.creatorId === updated.creatorId
+            ? { ...updated, creator: updated.creator ?? cc.creator }
+            : cc,
+        ),
+      };
+    });
+  };
+
   return (
     <div
       ref={scrollContainerRef}
@@ -356,10 +372,14 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
           />
           <CreatorRoster
             campaign={campaign}
+            effectiveStatus={effectiveStatus}
+            pitchSlug={slug}
+            sessionUser={sessionUser}
             creators={extendedCreators}
             baseCreatorIds={baseCreatorIds}
             selectedIds={simulation.selectedCreatorIds}
             accentColor={accentColor}
+            onCreatorUpdated={handleCreatorUpdated}
           />
           <BrandSafetyProof
             brandName={campaign.brandName}
@@ -373,6 +393,13 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
             brandName={campaign.brandName}
             pitchSlug={campaign.pitchSlug}
             creators={campaign.creators}
+            accentColor={accentColor}
+          />
+          <DeliveredClipsSection
+            deliverables={campaign.deliverables}
+            creators={campaign.creators}
+            brandName={campaign.brandName}
+            campaignSlug={campaign.pitchSlug}
             accentColor={accentColor}
           />
           <PitchQrFooter
@@ -389,6 +416,7 @@ export function PitchClient({ slug, isClientQrView }: PitchClientProps) {
             key={`${campaign.id}-${campaign.deliverables.length}`}
             deliverables={campaign.deliverables}
             creators={campaign.creators}
+            campaignId={campaign.id}
             campaignSlug={campaign.pitchSlug}
             brandName={campaign.brandName}
             accentColor={accentColor}

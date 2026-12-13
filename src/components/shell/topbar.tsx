@@ -68,6 +68,7 @@ const subscribeDemoSafe = (l: () => void) => {
 
 function getVisibleNavKeys(role?: AccountRole | null): NavKey[] {
   if (role === "creator") return ["creator"];
+  if (role === "brand") return ["brand"];
   if (role === "agency_admin") return ["agency", "brand"];
   if (role === "super_admin") return ["admin", "agency", "creator", "brand"];
   return ["agency", "creator", "brand"];
