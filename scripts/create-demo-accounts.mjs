@@ -6,6 +6,8 @@
  * - one account per creator: `<handle without @>@example.com`, role `creator`
  * - one admin per agency: `admin.<first word of the slug>@example.com`, role `agency_admin`
  * - `superadmin@example.com`, role `super_admin`
+ * - one brand per seeded campaign: `brand.<first word of the brand>@example.com`, role `brand`, with the
+ *   campaign in `campaign_ids` (the brand accepts creators and clips only there)
  *
  * The role lives in `app_metadata`, which only the service role can write, so a user cannot promote
  * themselves. Every account gets DEMO_ACCOUNT_PASSWORD and a confirmed email, so no email is ever sent.
@@ -23,11 +25,14 @@ if (!url || !serviceKey || !password) {
 
 const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
-const [agencies, creators] = await Promise.all([
+const [agencies, creators, campaigns] = await Promise.all([
   db.from("agencies").select("id, slug").order("slug"),
   db.from("creators").select("id, agency_id, handle").order("handle"),
+  db.from("campaigns").select("id, agency_id, brand_name").order("brand_name"),
 ]);
-if (agencies.error || creators.error) throw agencies.error ?? creators.error;
+if (agencies.error || creators.error || campaigns.error) throw agencies.error ?? creators.error ?? campaigns.error;
+// Seeded demo campaigns have fixed ids d0000000-…; briefs analysed live get random ids and no brand account.
+const seededCampaigns = campaigns.data.filter((c) => c.id.startsWith("d0000000-"));
 
 const emailLocal = (text) => text.toLowerCase().replace(/^@/, "").replace(/[^a-z0-9._-]/g, "");
 
@@ -36,6 +41,10 @@ const wanted = [
   ...agencies.data.map((a) => ({
     email: `admin.${emailLocal(a.slug.split("-")[0])}@example.com`,
     app_metadata: { role: "agency_admin", agency_id: a.id },
+  })),
+  ...seededCampaigns.map((c) => ({
+    email: `brand.${emailLocal(c.brand_name.split(" ")[0])}@example.com`,
+    app_metadata: { role: "brand", agency_id: c.agency_id, campaign_ids: [c.id] },
   })),
   ...creators.data.map((c) => ({
     email: `${emailLocal(c.handle)}@example.com`,

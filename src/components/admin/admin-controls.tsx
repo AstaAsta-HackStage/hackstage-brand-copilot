@@ -8,6 +8,7 @@ import type { AdminAccount, AdminAccountsResponse } from "@/types/schema";
 const ROLE_LABELS: Record<AdminAccount["role"], string> = {
   super_admin: "Super Admin",
   agency_admin: "Admin Agenție",
+  brand: "Brand",
   creator: "Creator",
 };
 

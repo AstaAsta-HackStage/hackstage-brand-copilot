@@ -85,6 +85,7 @@ export const toCampaignCreatorRow = (cc: Omit<CampaignCreator, "creator">): Camp
   unique_reach_est: cc.uniqueReachEst,
   concepts_json: cc.concepts,
   offer_status: cc.offerStatus,
+  brand_status: cc.brandStatus ?? "pending",
 });
 
 /** `fallbackCreatedAt` keeps the row deterministic when a deliverable has no createdAt. */
