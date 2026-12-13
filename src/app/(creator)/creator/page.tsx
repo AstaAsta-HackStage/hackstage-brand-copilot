@@ -4,7 +4,8 @@ import { Suspense } from "react";
 import { resolveActiveAgency } from "@/components/agency/active-agency";
 import { CreatorPortal } from "@/components/creator/creator-portal";
 import { MyOffers } from "@/components/creator/my-offers";
-import { loadCampaignDetail, loadCampaigns } from "@/components/agency/live-data";
+import { loadCampaignDetail, loadCampaigns, loadCreatorProfile, loadLatestAcceptedCampaignId } from "@/components/agency/live-data";
+import { MyProfile } from "@/components/creator/my-profile";
 import { canManageAgency } from "@/lib/auth";
 import { DEMO_CAMPAIGN_ID, DEMO_CREATOR_ID } from "@/lib/mock-data";
 import type { CampaignDetail } from "@/types/schema";
@@ -37,12 +38,19 @@ async function CreatorContent({ searchParams }: { searchParams: SearchParams }) 
   /* A creator sees only their own offers; ?creator= is ignored. The studio opens once an offer is accepted. */
   if (user.role === "creator") {
     if (!user.creatorId) return <MyOffers />;
-    const detail = requestedCampaign ? (await loadCampaignDetail(requestedCampaign)).campaign : null;
+    // No ?campaign: open the newest accepted offer straight away (the list stays on top for the others)
+    const [campaignId, profile] = await Promise.all([
+      requestedCampaign ?? loadLatestAcceptedCampaignId(user.creatorId),
+      loadCreatorProfile(user.creatorId),
+    ]);
+    const detail = campaignId ? (await loadCampaignDetail(campaignId)).campaign : null;
     const offer = detail?.creators.find((c) => c.creatorId === user.creatorId);
+    const open = detail && offer?.offerStatus === "accepted" ? { campaign: detail, offer } : null;
     return (
       <>
-        <MyOffers openCampaignId={offer?.offerStatus === "accepted" ? detail!.id : undefined} />
-        {detail && offer?.offerStatus === "accepted" && <CreatorPortal campaign={detail} offer={offer} canSwitch={false} />}
+        <MyOffers openCampaignId={open?.campaign.id} />
+        {open && <CreatorPortal campaign={open.campaign} offer={open.offer} canSwitch={false} />}
+        {profile && <MyProfile creator={profile} />}
       </>
     );
   }

@@ -46,6 +46,7 @@ export function CreatorHero({
   feeEur,
   pill,
   concepts,
+  accepted = false,
 }: {
   firstName: string;
   handle: string;
@@ -54,6 +55,8 @@ export function CreatorHero({
   feeEur: number;
   pill: { text: string; tone: "ok" | "warn" | "bad" };
   concepts: TikTokConcept[];
+  /** The creator already accepted: "Lucrezi cu VOLTZ" instead of "Ai o ofertă de la VOLTZ". */
+  accepted?: boolean;
 }) {
   const [shown, setShown] = useState(false);
   useEffect(() => {
@@ -79,7 +82,11 @@ export function CreatorHero({
               <Swap key="l1" k={firstName} className="block">
                 Salut, {firstName}.
               </Swap>,
-              "Ai o ofertă", <span key="l3" className="text-white/40">de la {brandName}.</span>]}
+              <Swap key="l2" k={accepted ? "a" : "o"} className="block">
+                {accepted ? "Lucrezi cu" : "Ai o ofertă"}
+              </Swap>,
+              <span key="l3" className="text-white/40">{accepted ? `${brandName}.` : `de la ${brandName}.`}</span>,
+            ]}
           />
         </h1>
         <div className="flex flex-wrap items-end gap-x-6 gap-y-2 border-t border-white/10 pt-5">
