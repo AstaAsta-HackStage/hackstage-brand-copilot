@@ -39,10 +39,10 @@ const VOLTZ_CREATORS: CreatorProfile[] = [
     avatarUrl: null,
   },
   {
-    id: "c0000000-0000-4000-8000-000000000002",
+    id: "c0000000-0000-4000-8000-000000000005",
     agencyId: "11111111-1111-4111-8111-111111111111",
-    handle: "@tudor.fps",
-    fullName: "Tudor Marinescu",
+    handle: "@radu.respawn",
+    fullName: "Radu Stoica",
     niche: "gaming_tech",
     tone: "rapid-fire, hardware geek, umor sec",
     followers: 390000,
@@ -338,9 +338,9 @@ export const FALLBACK_CAMPAIGNS: CampaignDetail[] = [
       {
         id: "dd000000-0000-4000-8000-000000000002",
         campaignId: "d0000000-0000-4000-8000-000000000001",
-        creatorId: VOLTZ_CREATORS[2].id,
-        videoUrl: "/demo-samples/voltz-pass-anca.mp4",
-        durationSec: 15,
+        creatorId: VOLTZ_CREATORS[1].id,
+        videoUrl: "/demo-samples/voltz-pass.mp4",
+        durationSec: 10,
         status: "brand_approved",
         createdAt: "2026-12-12T09:35:00Z",
         audit: {
@@ -358,8 +358,8 @@ export const FALLBACK_CAMPAIGNS: CampaignDetail[] = [
         id: "dd000000-0000-4000-8000-000000000003",
         campaignId: "d0000000-0000-4000-8000-000000000001",
         creatorId: VOLTZ_CREATORS[1].id,
-        videoUrl: "/demo-samples/voltz-fail-tudor.mp4",
-        durationSec: 18,
+        videoUrl: "/demo-samples/voltz-fail.mp4",
+        durationSec: 10,
         status: "ai_checked",
         createdAt: "2026-12-12T09:50:00Z",
         audit: {
