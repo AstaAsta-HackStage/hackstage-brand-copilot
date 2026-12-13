@@ -6,19 +6,21 @@
  */
 import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
-import { getCampaign, getCampaignsByAgency } from "@/lib/mock-data";
+import { MOCK_CAMPAIGNS, getCampaign, getCampaignsByAgency, getCreator } from "@/lib/mock-data";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
   CREATOR_SELECT,
   toCampaign,
   toCampaignCreator,
+  toCreatorProfile,
   toDeliverableItem,
   type CampaignCreatorRow,
   type CampaignRow,
+  type CreatorRow,
   type DeliverableRow,
 } from "@/lib/supabase/mappers";
 import { createServerSupabase } from "@/lib/supabase/server";
-import type { Campaign, CampaignDetail } from "@/types/schema";
+import type { Campaign, CampaignDetail, CreatorProfile } from "@/types/schema";
 
 export type DataSource = "live" | "mock";
 
@@ -81,4 +83,45 @@ export async function loadCampaignDetail(id: string): Promise<{ campaign: Campai
     }
   }
   return { campaign: getCampaign(id) ?? null, source: "mock" };
+}
+
+/** One creator's profile (the signed-in creator's own page). Live row, else the seed. */
+export async function loadCreatorProfile(creatorId: string): Promise<CreatorProfile | null> {
+  await connection();
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = await createServerSupabase();
+      const { data, error } = await supabase.from("creators").select("*").eq("id", creatorId).maybeSingle();
+      if (error) throw error;
+      if (data) return toCreatorProfile(data as CreatorRow);
+    } catch (err) {
+      unstable_rethrow(err);
+      console.warn("[p4/live-data] creator fell back to mock:", err instanceof Error ? err.message : JSON.stringify(err));
+    }
+  }
+  return getCreator(creatorId) ?? null;
+}
+
+/** The campaign of the creator's most recent accepted offer, so /creator opens straight into its studio. */
+export async function loadLatestAcceptedCampaignId(creatorId: string): Promise<string | null> {
+  await connection();
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = await createServerSupabase();
+      const { data, error } = await supabase
+        .from("campaign_creators")
+        .select("campaign_id, campaigns(created_at)")
+        .eq("creator_id", creatorId)
+        .eq("offer_status", "accepted");
+      if (error) throw error;
+      const rows = (data ?? []) as unknown as { campaign_id: string; campaigns: { created_at: string } | null }[];
+      rows.sort((a, b) => (b.campaigns?.created_at ?? "").localeCompare(a.campaigns?.created_at ?? ""));
+      return rows[0]?.campaign_id ?? null;
+    } catch (err) {
+      unstable_rethrow(err);
+      console.warn("[p4/live-data] accepted offers fell back to mock:", err instanceof Error ? err.message : JSON.stringify(err));
+    }
+  }
+  const mine = MOCK_CAMPAIGNS.filter((c) => c.creators.some((cc) => cc.creatorId === creatorId && cc.offerStatus === "accepted"));
+  return [...mine].sort(byNewest)[0]?.id ?? null;
 }
