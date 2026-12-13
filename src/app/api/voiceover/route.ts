@@ -5,13 +5,14 @@ import {
   VoiceoverRouteInputSchema,
   acquireLiveAiSlot,
   checkLiveAiLimit,
-  getOptionalSessionUserId,
+  getOptionalSessionUser,
   isP3DemoSafe,
   isValidUuid,
   logP3,
 } from "@/lib/ai/schemas";
 import { buildConceptVoiceoverText } from "@/lib/ai/speech";
-import { AI_LABEL, type Niche, type VoiceoverResponse } from "@/types/schema";
+import { canActAsBrand, canActAsCreator, canManageAgency } from "@/lib/auth";
+import { AI_LABEL, type CampaignStatus, type Niche, type VoiceoverResponse } from "@/types/schema";
 
 export const maxDuration = 60;
 
@@ -22,6 +23,8 @@ async function hydrateVoiceoverConceptFromDb(params: {
   creatorId?: string;
   conceptId: string;
 }): Promise<{
+  agencyId?: string;
+  campaignStatus?: CampaignStatus;
   existingAudioUrl?: string;
   concept?: { hook0to3s: string; scriptBeats: { voiceover: string }[] };
   creatorId?: string;
@@ -37,7 +40,7 @@ async function hydrateVoiceoverConceptFromDb(params: {
     const [campRes, ccRes] = await Promise.all([
       db
         .from("campaigns")
-        .select("brief_json")
+        .select("agency_id, status, brief_json")
         .eq("id", params.campaignId)
         .maybeSingle(),
       db
@@ -45,6 +48,15 @@ async function hydrateVoiceoverConceptFromDb(params: {
         .select("creator_id, concepts_json, creators(id, full_name, niche)")
         .eq("campaign_id", params.campaignId),
     ]);
+
+    const agencyId =
+      !campRes.error && typeof campRes.data?.agency_id === "string"
+        ? campRes.data.agency_id
+        : undefined;
+    const campaignStatus =
+      !campRes.error && typeof campRes.data?.status === "string"
+        ? (campRes.data.status as CampaignStatus)
+        : undefined;
 
     const industry =
       !campRes.error &&
@@ -56,7 +68,7 @@ async function hydrateVoiceoverConceptFromDb(params: {
         : undefined;
 
     if (ccRes.error || !Array.isArray(ccRes.data)) {
-      return { industry };
+      return { agencyId, campaignStatus, industry };
     }
 
     for (const row of ccRes.data as {
@@ -87,17 +99,18 @@ async function hydrateVoiceoverConceptFromDb(params: {
           : undefined;
       const hook0to3s = typeof matched.hook0to3s === "string" ? matched.hook0to3s : "";
       const scriptBeats = Array.isArray(matched.scriptBeats)
-        ? matched.scriptBeats
-            .filter(
-              (b): b is { voiceover: string } =>
-                Boolean(b) &&
-                typeof b === "object" &&
-                "voiceover" in b &&
-                typeof (b as { voiceover?: unknown }).voiceover === "string",
-            )
+        ? matched.scriptBeats.filter(
+            (b): b is { voiceover: string } =>
+              Boolean(b) &&
+              typeof b === "object" &&
+              "voiceover" in b &&
+              typeof (b as { voiceover?: unknown }).voiceover === "string",
+          )
         : [];
 
       return {
+        agencyId,
+        campaignStatus,
         existingAudioUrl,
         concept: hook0to3s || scriptBeats.length > 0 ? { hook0to3s, scriptBeats } : undefined,
         creatorId: row.creator_id ?? params.creatorId,
@@ -107,7 +120,7 @@ async function hydrateVoiceoverConceptFromDb(params: {
       };
     }
 
-    return { industry };
+    return { agencyId, campaignStatus, industry };
   } catch {
     return {};
   }
@@ -119,19 +132,19 @@ export async function POST(req: Request) {
   try {
     rawBody = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    return NextResponse.json({ error: "Corpul cererii nu este JSON valid." }, { status: 400 });
   }
 
   const parsed = VoiceoverRouteInputSchema.safeParse(rawBody);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Invalid voiceover payload", details: parsed.error.flatten() },
+      { error: "Date invalide pentru generarea audio.", details: parsed.error.flatten() },
       { status: 400 },
     );
   }
 
   const input = parsed.data;
-  const userId = await getOptionalSessionUserId();
+  const sessionUser = await getOptionalSessionUser();
   const hydrated = isValidUuid(input.campaignId)
     ? await hydrateVoiceoverConceptFromDb({
         campaignId: input.campaignId,
@@ -139,6 +152,38 @@ export async function POST(req: Request) {
         conceptId: input.conceptId,
       })
     : {};
+
+  const resolvedCreatorId = hydrated.creatorId ?? input.creatorId;
+  const hasDbConcept = Boolean(hydrated.concept);
+  const isAgencyOrCreator = Boolean(
+    sessionUser &&
+      hydrated.agencyId &&
+      (canManageAgency(sessionUser, hydrated.agencyId) ||
+        (resolvedCreatorId &&
+          canActAsCreator(sessionUser, resolvedCreatorId, hydrated.agencyId))),
+  );
+  const isAuthorizedForCampaign = Boolean(
+    isAgencyOrCreator ||
+      (sessionUser &&
+        input.campaignId &&
+        isValidUuid(input.campaignId) &&
+        canActAsBrand(sessionUser, input.campaignId)),
+  );
+
+  if (hydrated.agencyId) {
+    if (hydrated.campaignStatus === "draft" && !isAgencyOrCreator) {
+      return NextResponse.json(
+        { error: "Contul tău nu are acces aici." },
+        { status: 403 },
+      );
+    }
+    if (!hasDbConcept && sessionUser && !isAuthorizedForCampaign) {
+      return NextResponse.json(
+        { error: "Contul tău nu are acces aici." },
+        { status: 403 },
+      );
+    }
+  }
 
   if (hydrated.existingAudioUrl) {
     const ms = Date.now() - startedAt;
@@ -158,34 +203,40 @@ export async function POST(req: Request) {
     return NextResponse.json(payload, { status: 200 });
   }
 
+  const isAgencyAdmin = Boolean(
+    sessionUser &&
+      (sessionUser.role === "super_admin" || sessionUser.role === "agency_admin") &&
+      (!hydrated.agencyId || canManageAgency(sessionUser, hydrated.agencyId)),
+  );
+
   const demoSafe = isP3DemoSafe(req);
-  const canCallLive = Boolean(userId || hydrated.concept);
-  const shouldTryLive =
-    !demoSafe && canCallLive && checkLiveAiLimit(req, "voiceover", userId);
-  const releaseSlot = shouldTryLive ? acquireLiveAiSlot("voiceover") : null;
-  const allowLive = Boolean(releaseSlot);
+  const canCallLive = hasDbConcept || isAgencyAdmin;
+  const userId = sessionUser?.id ?? null;
 
   const authoritativeText = hydrated.concept
     ? buildConceptVoiceoverText(hydrated.concept)
     : input.text;
 
-  let result;
-  try {
-    result = await synthesizeAndCacheVoiceover({
-      conceptId: input.conceptId,
-      text: authoritativeText,
-      campaignId: input.campaignId,
-      creatorId: hydrated.creatorId ?? input.creatorId,
-      creatorName: hydrated.creatorName,
-      niche: hydrated.niche,
-      industry: hydrated.industry,
-      voiceId: userId ? input.voiceId : undefined,
-      voiceStyle: userId ? input.voiceStyle : undefined,
-      allowLive,
-    });
-  } finally {
-    releaseSlot?.();
-  }
+  const result = await synthesizeAndCacheVoiceover({
+    conceptId: input.conceptId,
+    text: authoritativeText,
+    campaignId: input.campaignId,
+    creatorId: resolvedCreatorId,
+    creatorName: hydrated.creatorName,
+    niche: hydrated.niche,
+    industry: hydrated.industry,
+    voiceId: hasDbConcept && !isAgencyOrCreator ? undefined : input.voiceId,
+    voiceStyle: hasDbConcept && !isAgencyOrCreator ? undefined : input.voiceStyle,
+    allowLive: !demoSafe && canCallLive,
+    syncDb: hasDbConcept,
+    acquireLiveSlot:
+      !demoSafe && canCallLive
+        ? () =>
+            checkLiveAiLimit(req, "voiceover", userId)
+              ? acquireLiveAiSlot("voiceover")
+              : null
+        : undefined,
+  });
 
   const ms = Date.now() - startedAt;
   logP3("voiceover", {

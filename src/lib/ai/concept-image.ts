@@ -416,6 +416,8 @@ export async function generateAndCacheConceptImage(params: {
   creator?: ConceptImageCreatorInput;
   customPrompt?: string;
   allowLive: boolean;
+  syncDb?: boolean;
+  acquireLiveSlot?: () => (() => void) | null;
 }): Promise<{
   imageUrl: string;
   cached: boolean;
@@ -453,15 +455,18 @@ export async function generateAndCacheConceptImage(params: {
     params.conceptId,
     prompt,
   );
+  const shouldSyncDb = params.syncDb !== false;
 
   const cachedUrl = await checkConceptImageCache(storagePath);
   if (cachedUrl) {
-    await syncConceptImageUrl(
-      params.campaignId,
-      params.creatorId,
-      params.conceptId,
-      cachedUrl,
-    );
+    if (shouldSyncDb) {
+      await syncConceptImageUrl(
+        params.campaignId,
+        params.creatorId,
+        params.conceptId,
+        cachedUrl,
+      );
+    }
     return {
       imageUrl: cachedUrl,
       cached: true,
@@ -470,7 +475,14 @@ export async function generateAndCacheConceptImage(params: {
   }
 
   const gemini = getGeminiClient();
-  if (!params.allowLive || !gemini) {
+  const releaseSlot =
+    params.allowLive && gemini
+      ? params.acquireLiveSlot
+        ? params.acquireLiveSlot()
+        : () => undefined
+      : null;
+
+  if (!releaseSlot || !gemini) {
     const seedUrl = await getPrewarmedSeedConceptImageUrl(
       params.campaignId,
       params.conceptId,
@@ -520,12 +532,14 @@ export async function generateAndCacheConceptImage(params: {
     );
 
     if (uploadedUrl) {
-      await syncConceptImageUrl(
-        params.campaignId,
-        params.creatorId,
-        params.conceptId,
-        uploadedUrl,
-      );
+      if (shouldSyncDb) {
+        await syncConceptImageUrl(
+          params.campaignId,
+          params.creatorId,
+          params.conceptId,
+          uploadedUrl,
+        );
+      }
       return {
         imageUrl: uploadedUrl,
         cached: false,
@@ -533,6 +547,8 @@ export async function generateAndCacheConceptImage(params: {
       };
     }
   } catch {
+  } finally {
+    releaseSlot();
   }
 
   const seedUrl = await getPrewarmedSeedConceptImageUrl(
