@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { ArrowUpRight, Check, CheckCircle2, Copy, Printer } from "lucide-react";
+import { ROUTES } from "@/lib/routes";
 import type { CampaignDetail, CampaignStatus } from "@/types/schema";
 
 interface PitchQrFooterProps {
@@ -20,6 +22,7 @@ export function PitchQrFooter({
   accentColor = "#2563EB",
   onApproved,
 }: PitchQrFooterProps) {
+  const router = useRouter();
   const [copied, setCopied] = useState(false);
   const [approving, setApproving] = useState(false);
   const [approveError, setApproveError] = useState<string | null>(null);
@@ -57,6 +60,11 @@ export function PitchQrFooter({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "approved_by_brand" }),
       });
+      if (res.status === 401) {
+        router.push(`${ROUTES.login}?next=${encodeURIComponent(ROUTES.pitch(slug))}`);
+        return;
+      }
+
       if (!res.ok) {
         const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
         setApproveError(
@@ -120,7 +128,7 @@ export function PitchQrFooter({
             </div>
             <div>
               <p className="font-mono text-xs uppercase tracking-[0.04em] text-white/50">
-                Acces mobil instant • Fără parolă
+                Vizualizare mobilă instant • Aprobare cu cont de brand
               </p>
               <h3 className="mt-1.5 text-2xl font-medium tracking-[-0.03em]">
                 Scanează QR-ul pe telefon

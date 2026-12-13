@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { connection } from "next/server";
+import { getSessionUser } from "@/lib/auth";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { PitchClient } from "@/components/pitch/pitch-client";
 import {
@@ -99,9 +101,22 @@ export async function generateMetadata({ params }: PitchPageProps): Promise<Meta
 }
 
 async function PitchRouteLoader({ params, searchParams }: PitchPageProps) {
-  const { slug } = await params;
-  const sp = await searchParams;
-  return <PitchClient slug={slug} isClientQrView={sp.view === "client"} />;
+  await connection();
+  const [{ slug }, sp, user] = await Promise.all([params, searchParams, getSessionUser()]);
+  return (
+    <PitchClient
+      slug={slug}
+      isClientQrView={sp.view === "client"}
+      sessionUser={
+        user
+          ? {
+              role: user.role,
+              campaignIds: user.campaignIds,
+            }
+          : null
+      }
+    />
+  );
 }
 
 export default function PitchPage(props: PitchPageProps) {
