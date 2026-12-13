@@ -20,6 +20,7 @@ import {
   DELIVERABLE_STATUSES,
   NICHES,
   OFFER_STATUSES,
+  BRAND_STATUSES,
   OverlapGraphDataSchema,
   TikTokConceptSchema,
   VideoAuditReportSchema,
@@ -100,6 +101,7 @@ export type CampaignCreatorRow = {
   unique_reach_est: number | null; // int
   concepts_json: unknown; // jsonb not null default '[]'
   offer_status: string; // not null default 'pending', CHECK-constrained to OFFER_STATUSES
+  brand_status: string; // not null default 'pending', CHECK-constrained to BRAND_STATUSES
   created_at: string;
   /** Present when selected as `*, creators(<CREATOR_SELECT>)` (PostgREST embed). */
   creators?: CreatorRow | null;
@@ -240,6 +242,7 @@ export function toCampaignCreator(row: CampaignCreatorRow, creatorRow?: CreatorR
     uniqueReachEst: int(row.unique_reach_est),
     concepts: parseConcepts(row.concepts_json),
     offerStatus: oneOf(OFFER_STATUSES, row.offer_status, "pending"),
+    brandStatus: oneOf(BRAND_STATUSES, row.brand_status, "pending"),
     ...(joined ? { creator: toCreatorProfile(joined) } : {}),
   };
 }

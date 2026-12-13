@@ -459,10 +459,11 @@ export const SEED_CAMPAIGN_CREATORS: Omit<CampaignCreator, "creator">[] = MOCK_C
     uniqueReachEst: cc.uniqueReachEst,
     concepts: cc.concepts,
     offerStatus: cc.offerStatus,
+    brandStatus: cc.brandStatus,
   })),
 );
 
-/** deliverables rows e0000000-… (VOLTZ: one failing audit, one approved, one AI-checked warning waiting for the agency). */
+/** deliverables rows e0000000-… (VOLTZ: Radu rejected then approved, Alex waiting for the agency; Lumina: Eliza waiting for the brand). */
 export const SEED_DELIVERABLES: DeliverableItem[] = MOCK_CAMPAIGNS.flatMap((c) => c.deliverables);
 
 /* ================================================================== */
