@@ -30,7 +30,7 @@
 - Theme tokens: use `bg-brand`/`text-brand` for the agency color; never hard-code hex.
 - Package installs: ask P2 (package.json/lockfile owner) to avoid lockfile conflicts.
 - Need a contract change? Ask P2 (owner of `schema.ts` since Dec 13).
-- Auth: Supabase Auth email + password, accounts from `scripts/create-demo-accounts.mjs`. Role in the JWT `app_metadata` (`creator` | `agency_admin` | `super_admin`). Server code uses `getSessionUser()`, `requireAgencyAccess()` and `requireCreatorOrAgency()` from `src/lib/auth.ts`; never trust an `agencyId` or `creatorId` from the browser alone. Pitch and `/brand` stay public.
+- Auth: Supabase Auth email + password, accounts from `scripts/create-demo-accounts.mjs`. Role in the JWT `app_metadata` (`creator` | `agency_admin` | `super_admin` | `brand`; a brand also carries the `campaign_ids` it decides on). Server code uses `getSessionUser()`, `requireAgencyAccess()`, `requireCreatorOrAgency()` and `requireBrandAccess()` from `src/lib/auth.ts`; never trust an `agencyId`, `creatorId` or `campaignId` from the browser alone. Pitch and `/brand` stay public to read; the brand's decisions (creators, campaign, clips) need that campaign's brand account.
 
 ## Workflow
 - One branch per role: `P2` … `P5`. Work on your own branch, open a PR into `main`. Whoever has merge rights merges; the plan in `docs/PLAN.md` sets the order.
