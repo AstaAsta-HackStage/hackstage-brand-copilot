@@ -6,6 +6,7 @@
  *   creator       { role, agency_id, creator_id }   sees and answers its own offers, uploads its own clips
  *   agency_admin  { role, agency_id }               runs one agency
  *   super_admin   { role }                          sees every agency
+ *   brand         { role, agency_id, campaign_ids }  accepts creators and clips on its own campaigns
  */
 import { io } from "next/cache";
 import { NextResponse } from "next/server";
@@ -22,6 +23,8 @@ export interface SessionUser {
   role: AccountRole;
   agencyId: string | null;
   creatorId: string | null;
+  /** Brand accounts only: the campaigns this brand decides on. */
+  campaignIds: string[];
 }
 
 const text = (value: unknown) => (typeof value === "string" && value ? value : null);
@@ -45,11 +48,17 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     role,
     agencyId: text(meta.agency_id),
     creatorId: text(meta.creator_id),
+    campaignIds: Array.isArray(meta.campaign_ids) ? meta.campaign_ids.filter((id): id is string => typeof id === "string") : [],
   };
 }
 
 export function canManageAgency(user: SessionUser, agencyId: string): boolean {
   return user.role === "super_admin" || (user.role === "agency_admin" && user.agencyId === agencyId);
+}
+
+/** The brand the campaign was made for, or the super admin. The agency doesn't decide for its client. */
+export function canActAsBrand(user: SessionUser, campaignId: string): boolean {
+  return user.role === "super_admin" || (user.role === "brand" && user.campaignIds.includes(campaignId));
 }
 
 /** The creator itself, or whoever runs the creator's agency. */
@@ -89,5 +98,6 @@ export const isSuperAdmin = (user: SessionUser) => user.role === "super_admin";
 
 export const requireAgencyAccess = (agencyId: string) => denyUnless((u) => canManageAgency(u, agencyId));
 
+export const requireBrandAccess = (campaignId: string) => denyUnless((u) => canActAsBrand(u, campaignId));
 export const requireCreatorOrAgency = (creatorId: string, agencyId: string) =>
   denyUnless((u) => canActAsCreator(u, creatorId, agencyId));
