@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { requireBrandAccess } from "@/lib/auth";
 import { createAdminSupabase } from "@/lib/supabase/admin";
+import { isMissingBrandStatus } from "@/lib/supabase/brand-status";
 import { CREATOR_SELECT, toCampaignCreator, type CampaignCreatorRow } from "@/lib/supabase/mappers";
 import {
   BrandCreatorDecisionRequestSchema,
@@ -70,6 +71,12 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/campai
       .select(`*, creators(${CREATOR_SELECT})`)
       .abortSignal(dbDeadline())
       .maybeSingle();
+    if (isMissingBrandStatus(updateError)) {
+      return NextResponse.json<ApiError>(
+        { error: "Alegerea pe fiecare creator pornește după actualizarea bazei de date. Până atunci, aprobă campania întreagă." },
+        { status: 503 },
+      );
+    }
     if (updateError) throw updateError;
     if (!updated) {
       return NextResponse.json<ApiError>({ error: "Creatorul nu e propus în campania asta." }, { status: 404 });
