@@ -23,7 +23,6 @@ import {
   logP3,
 } from "@/lib/ai/schemas";
 import {
-  denyUnless,
   getSessionUser,
   requireAgencyAccess,
   requireCreatorOrAgency,
@@ -138,7 +137,7 @@ export async function POST(req: Request) {
     try {
       form = await req.formData();
     } catch {
-      return NextResponse.json({ error: "Invalid multipart form data" }, { status: 400 });
+      return NextResponse.json({ error: "Nu am putut citi fișierul încărcat." }, { status: 400 });
     }
 
     const fileEntry = form.get("file");
@@ -164,19 +163,19 @@ export async function POST(req: Request) {
         const parsedBrief = BriefExtractedSchema.safeParse(JSON.parse(formBrief));
         if (!parsedBrief.success) {
           return NextResponse.json(
-            { error: "Invalid brief payload", details: parsedBrief.error.flatten() },
+            { error: "Brief invalid pentru verificare.", details: parsedBrief.error.flatten() },
             { status: 400 },
           );
         }
         providedBrief = parsedBrief.data;
       } catch {
-        return NextResponse.json({ error: "Invalid brief JSON string" }, { status: 400 });
+        return NextResponse.json({ error: "Format JSON invalid pentru brief." }, { status: 400 });
       }
     }
 
     if (videoUrl && !validateAllowedVideoUrl(videoUrl)) {
       return NextResponse.json(
-        { error: "videoUrl must be a file uploaded to the deliverables-video bucket or /demo-samples/" },
+        { error: "URL-ul video trebuie să fie din bucket-ul deliverables-video sau /demo-samples/." },
         { status: 400 },
       );
     }
@@ -184,13 +183,13 @@ export async function POST(req: Request) {
     if (fileEntry && typeof fileEntry === "object" && "arrayBuffer" in fileEntry) {
       const file = fileEntry as File;
       if (file.size === 0) {
-        return NextResponse.json({ error: "Video file is empty" }, { status: 400 });
+        return NextResponse.json({ error: "Fișierul video este gol." }, { status: 400 });
       }
       if (file.size > MAX_VIDEO_BYTES) {
-        return NextResponse.json({ error: "Video exceeds 30 MB limit" }, { status: 413 });
+        return NextResponse.json({ error: "Videoclipul depășește limita de 30 MB." }, { status: 413 });
       }
       if (!isAllowedVideoFile(file.type, file.name)) {
-        return NextResponse.json({ error: "Only MP4 or MOV videos are accepted" }, { status: 400 });
+        return NextResponse.json({ error: "Sunt acceptate doar videoclipuri MP4 sau MOV." }, { status: 400 });
       }
       inlineFileBuffer = Buffer.from(await file.arrayBuffer());
       inlineFileMime = detectVideoMimeType(file.type, file.name);
@@ -199,7 +198,7 @@ export async function POST(req: Request) {
       }
     } else if (!videoUrl) {
       return NextResponse.json(
-        { error: "Provide either a video file or videoUrl" },
+        { error: "Trimite un fișier video sau un videoUrl valid." },
         { status: 400 },
       );
     }
@@ -208,13 +207,13 @@ export async function POST(req: Request) {
     try {
       rawBody = await req.json();
     } catch {
-      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+      return NextResponse.json({ error: "Corpul cererii nu este JSON valid." }, { status: 400 });
     }
 
     const parsed = AuditVideoRouteInputSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid audit-video payload", details: parsed.error.flatten() },
+        { error: "Date invalide pentru auditul video.", details: parsed.error.flatten() },
         { status: 400 },
       );
     }
@@ -227,7 +226,7 @@ export async function POST(req: Request) {
 
     if (!validateAllowedVideoUrl(videoUrl)) {
       return NextResponse.json(
-        { error: "videoUrl must be a file uploaded to the deliverables-video bucket or /demo-samples/" },
+        { error: "URL-ul video trebuie să fie din bucket-ul deliverables-video sau /demo-samples/." },
         { status: 400 },
       );
     }
@@ -322,33 +321,57 @@ export async function POST(req: Request) {
       if (denied) return denied;
     }
   } else {
+    if (inlineFileBuffer && sessionUser.role !== "super_admin") {
+      return NextResponse.json(
+        { error: "Trimite campaignId sau deliverableId pentru verificarea clipului." },
+        { status: 400 },
+      );
+    }
     const validatedSource = validateAllowedVideoUrl(videoUrl);
     if (validatedSource?.kind === "storage") {
       const db = getSupabaseReadClient();
-      if (db) {
-        const { data: matchedDeliv } = await db
-          .from("deliverables")
-          .select("creator_id, campaign_id")
-          .eq("video_url", validatedSource.normalizedUrl)
-          .maybeSingle();
-        if (matchedDeliv) {
-          const { data: campRow } = await db
-            .from("campaigns")
-            .select("agency_id")
-            .eq("id", matchedDeliv.campaign_id)
-            .maybeSingle();
-          if (campRow) {
-            const denied = await requireCreatorOrAgency(
-              matchedDeliv.creator_id,
-              campRow.agency_id,
-            );
-            if (denied) return denied;
-          }
-        }
+      if (!db) {
+        return NextResponse.json(
+          { error: "Baza de date nu este configurată." },
+          { status: 503 },
+        );
       }
+      const { data: matchedDeliv } = await db
+        .from("deliverables")
+        .select("creator_id, campaign_id")
+        .eq("video_url", validatedSource.normalizedUrl)
+        .maybeSingle();
+      if (!matchedDeliv) {
+        if (sessionUser.role !== "super_admin") {
+          return NextResponse.json(
+            { error: "Contul tău nu are acces aici." },
+            { status: 403 },
+          );
+        }
+      } else {
+        const { data: campRow } = await db
+          .from("campaigns")
+          .select("agency_id")
+          .eq("id", matchedDeliv.campaign_id)
+          .maybeSingle();
+        if (!campRow) {
+          return NextResponse.json(
+            { error: "Campania nu există." },
+            { status: 404 },
+          );
+        }
+        const denied = await requireCreatorOrAgency(
+          matchedDeliv.creator_id,
+          campRow.agency_id,
+        );
+        if (denied) return denied;
+      }
+    } else if (!validatedSource && sessionUser.role !== "super_admin") {
+      return NextResponse.json(
+        { error: "Trimite campaignId sau deliverableId pentru verificarea clipului." },
+        { status: 400 },
+      );
     }
-    const denied = await denyUnless(() => true);
-    if (denied) return denied;
   }
 
   const demoSafe = isP3DemoSafe(req);

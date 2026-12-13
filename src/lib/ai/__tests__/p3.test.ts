@@ -46,10 +46,12 @@ import {
   MatchRouteInputSchema,
   acquireLiveAiSlot,
   allowLiveAiCall,
+  toGeminiJsonSchema,
 } from "../schemas";
 import { POST as conceptImagePost } from "../../../app/api/concept-image/route";
 import { POST as voiceoverPost } from "../../../app/api/voiceover/route";
 import {
+  MOCK_AUDIT_LUMINA_PASS,
   MOCK_BRIEF_VOLTZ,
   MOCK_CAMPAIGN_IDS,
   MOCK_CONCEPTS_VOLTZ,
@@ -230,6 +232,16 @@ async function runTests() {
     assert.equal(getFallbackAudit("/demo-samples/voltz-pass.mp4").overallStatus, "pass");
     assert.equal(getFallbackAudit("/demo-samples/clip_b_pass_test.mp4").overallStatus, "pass");
 
+    const luminaAudit = getFallbackAudit("/demo-samples/lumina-pass-eliza.mp4");
+    VideoAuditReportSchema.parse(luminaAudit);
+    assert.deepEqual(luminaAudit, MOCK_AUDIT_LUMINA_PASS);
+    assert.equal(luminaAudit.overallStatus, "pass");
+    assert.equal(luminaAudit.briefScore, 90);
+    assert.ok(luminaAudit.markers.some((m) => m.label.includes("Lumina")));
+
+    const validatedLuminaDemo = validateAllowedVideoUrl("/demo-samples/lumina-pass-eliza.mp4");
+    assert.ok(validatedLuminaDemo && validatedLuminaDemo.kind === "demo");
+
     const supaBase = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim().replace(/\/+$/, "");
     assert.ok(supaBase.startsWith("https://"), "Expected NEXT_PUBLIC_SUPABASE_URL for SSRF tests");
 
@@ -253,7 +265,12 @@ async function runTests() {
       "/assets/voltz-hero.jpg",
       "/demo-samples/VOLTZ_Energy_Brief.pdf",
       "file:///etc/passwd",
+      `${supaBase}/storage/v1/object/public/${BUCKETS.deliverables}/d0000000-0000-4000-8000-000000000001/clip.mp4?x=1`,
+      `${supaBase}/storage/v1/object/public/${BUCKETS.deliverables}/d0000000-0000-4000-8000-000000000001/clip.mp4#frag`,
     ];
+
+    const strippedSchema = toGeminiJsonSchema(MatchRouteInputSchema);
+    assert.equal("$schema" in strippedSchema, false);
 
     for (const badUrl of attackVectors) {
       assert.equal(
@@ -728,7 +745,51 @@ async function runTests() {
     });
     assert.equal(headImgRes.ok, true);
     assert.ok((headImgRes.headers.get("content-type") ?? "").toLowerCase().startsWith("image/"));
-    console.log("[PASS] cache.ts, voiceover & concept-image tests (gender accuracy + anti-cross-brand + live Storage cache hits)");
+
+    for (let i = 0; i < 25; i++) {
+      const hitVo = await voiceoverPost(
+        new Request("http://localhost:3000/api/voiceover", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-real-ip": "198.51.100.77",
+          },
+          body: JSON.stringify({
+            conceptId: seededConcept.id,
+            creatorId: seededConcept.creatorId,
+            text: seededText,
+          }),
+        }),
+      );
+      assert.equal(hitVo.status, 200);
+      const hitImg = await conceptImagePost(
+        new Request("http://localhost:3000/api/concept-image", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-real-ip": "198.51.100.77",
+          },
+          body: JSON.stringify({
+            campaignId: MOCK_CAMPAIGN_IDS.voltz,
+            conceptId: "concept-1",
+          }),
+        }),
+      );
+      assert.equal(hitImg.status, 200);
+    }
+    assert.equal(
+      allowLiveAiCall(
+        new Request("http://localhost:3000/api/voiceover", {
+          headers: { "x-real-ip": "198.51.100.77" },
+        }),
+        "voiceover",
+        1,
+        60_000,
+      ),
+      true,
+    );
+
+    console.log("[PASS] cache.ts, voiceover & concept-image tests (gender accuracy + anti-cross-brand + cache-before-limit + live Storage cache hits)");
   }
 
   {
