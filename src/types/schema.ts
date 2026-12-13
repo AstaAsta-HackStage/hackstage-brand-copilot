@@ -1,5 +1,5 @@
 /**
- * src/types/schema.ts — THE CONTRACT (owner: P1)
+ * src/types/schema.ts — THE CONTRACT (owner: P2 since Dec 13, ex-P1)
  * ------------------------------------------------------------------
  * Shared between backend (P2/P3) and frontend (P4/P5).
  * FROZEN at Sat 10:45. Any change after 11:00 → announce on Discord
@@ -57,6 +57,11 @@ export const CAMPAIGN_TRANSITIONS: Record<CampaignStatus, CampaignStatus[]> = {
 export const OFFER_STATUSES = ["pending", "sent", "accepted", "declined"] as const;
 export const OfferStatusSchema = z.enum(OFFER_STATUSES);
 export type OfferStatus = z.infer<typeof OfferStatusSchema>;
+
+/** The brand's decision on one proposed creator, taken on the pitch while the campaign is sent_to_brand. */
+export const BRAND_STATUSES = ["pending", "approved", "rejected"] as const;
+export const BrandStatusSchema = z.enum(BRAND_STATUSES);
+export type BrandStatus = z.infer<typeof BrandStatusSchema>;
 
 export const DELIVERABLE_STATUSES = [
   "uploaded",
@@ -269,6 +274,7 @@ export const CampaignCreatorSchema = z.object({
   uniqueReachEst: z.number().int(),
   concepts: z.array(TikTokConceptSchema),
   offerStatus: OfferStatusSchema,
+  brandStatus: BrandStatusSchema.optional(), // absent = "pending"; only approved creators get the offer
   creator: CreatorProfileSchema.optional(), // joined for UI convenience
 });
 export type CampaignCreator = z.infer<typeof CampaignCreatorSchema>;
@@ -425,6 +431,14 @@ export type AdminAccount = {
   lastSignInAt: string | null;
 };
 export type AdminAccountsResponse = { accounts: AdminAccount[] };
+
+// 11. PATCH /api/campaigns/[id]/creators   (P2 → P5) — the signed-in brand accepts or rejects one proposed creator
+export const BrandCreatorDecisionRequestSchema = z.object({
+  creatorId: z.string().uuid(),
+  decision: z.enum(["approved", "rejected"]),
+});
+export type BrandCreatorDecisionRequest = z.infer<typeof BrandCreatorDecisionRequestSchema>;
+export type BrandCreatorDecisionResponse = { creator: CampaignCreator };
 
 /* ================================================================== */
 /* Realtime channel names (P2 lib/realtime.ts uses these)              */

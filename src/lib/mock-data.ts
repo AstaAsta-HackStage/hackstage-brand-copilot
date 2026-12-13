@@ -1043,6 +1043,50 @@ export const MOCK_AUDIT_PASS: VideoAuditReport = {
 };
 
 /**
+ * e…04 (@eliza.glowup): public/demo-samples/lumina-pass-eliza.mp4, 10.0 s.
+ * On screen: „#parteneriat · Lumina Skin” label top 0–10 s, the Lumina Glow Serum bottle held to camera,
+ * no competitor, no before/after shots.
+ */
+export const ELIZA_CLIP_DURATION_SEC = 10;
+
+export const MOCK_AUDIT_LUMINA_PASS: VideoAuditReport = {
+  overallStatus: "pass",
+  anpcCompliant: true,
+  competitorsDetected: [],
+  briefScore: 90,
+  markers: [
+    {
+      timestampSec: 0,
+      category: "anpc",
+      severity: "pass",
+      label: "Eticheta „#parteneriat · Lumina Skin” e vizibilă pe tot clipul (0–10 s)",
+      fixSuggestion: "Nicio modificare necesară.",
+    },
+    {
+      timestampSec: 2,
+      category: "brief",
+      severity: "pass",
+      label: "Lumina Glow Serum e ținut la cameră, cu eticheta lizibilă",
+      fixSuggestion: "Nicio modificare necesară.",
+    },
+    {
+      timestampSec: 5,
+      category: "competitor",
+      severity: "pass",
+      label: "Niciun produs Glowé sau DermaPure în cadru sau în audio",
+      fixSuggestion: "Nicio modificare necesară.",
+    },
+    {
+      timestampSec: 7,
+      category: "brief",
+      severity: "pass",
+      label: "Fără imagini înainte/după și fără afirmații medicale",
+      fixSuggestion: "Opțional: spune „testat dermatologic” în voce, nu doar în descriere.",
+    },
+  ],
+};
+
+/**
  * e…03 (@alex.lifts.cluj): public/demo-samples/voltz-pass-alexandra.mp4, 10.03 s (mvhd 10 027 ms).
  * On screen: small „#parteneriat” label top-left 0–10 s, VOLTZ Zero can held to camera 3–4 s and drunk ~7 s,
  * no competitor, no end card → the responsible-consumption line is missing, so it waits for the agency.
@@ -1097,6 +1141,7 @@ function campaignCreator(
   mixIds: readonly string[],
   concepts: TikTokConcept[],
   offerStatus: CampaignCreator["offerStatus"],
+  brandStatus: NonNullable<CampaignCreator["brandStatus"]>,
 ): CampaignCreator {
   const creator = CREATOR_INDEX.get(creatorId) as CreatorProfile;
   return {
@@ -1107,6 +1152,7 @@ function campaignCreator(
     uniqueReachEst: computeCreatorUniqueReach(creatorId, mixIds),
     concepts: concepts.filter((c) => c.creatorId === creatorId),
     offerStatus,
+    brandStatus,
     creator,
   };
 }
@@ -1125,13 +1171,13 @@ const VOLTZ_DELIVERABLES: DeliverableItem[] = [
   {
     id: "e0000000-0000-4000-8000-000000000002",
     campaignId: MOCK_CAMPAIGN_IDS.voltz,
-    creatorId: C.maraBeats,
+    creatorId: C.raduRespawn,
     videoUrl: "/demo-samples/voltz-pass.mp4",
     durationSec: DEMO_CLIP_DURATION_SEC,
     status: "brand_approved",
     audit: MOCK_AUDIT_PASS,
-    brandFeedback: "Ne-a plăcut mult beatul făcut din sunetul dozei — aprobat ca atare. Te rugăm să-l postezi marți la 19:00.",
-    createdAt: "2026-12-12T09:10:00.000Z",
+    brandFeedback: "Acum #ad se vede de la prima secundă și doza rămâne în cadru — aprobat ca atare. Te rugăm să-l postezi marți la 19:00.",
+    createdAt: "2026-12-12T10:20:00.000Z",
   },
   {
     id: "e0000000-0000-4000-8000-000000000003",
@@ -1142,6 +1188,20 @@ const VOLTZ_DELIVERABLES: DeliverableItem[] = [
     status: "ai_checked",
     audit: MOCK_AUDIT_WARNING,
     createdAt: "2026-12-12T10:05:00.000Z",
+  },
+];
+
+/** Eliza's Lumina clip: approved by the agency, waiting for the brand in the Delivery Room. */
+const LUMINA_DELIVERABLES: DeliverableItem[] = [
+  {
+    id: "e0000000-0000-4000-8000-000000000004",
+    campaignId: MOCK_CAMPAIGN_IDS.lumina,
+    creatorId: C.elizaGlowup,
+    videoUrl: "/demo-samples/lumina-pass-eliza.mp4",
+    durationSec: ELIZA_CLIP_DURATION_SEC,
+    status: "agency_approved",
+    audit: MOCK_AUDIT_LUMINA_PASS,
+    createdAt: "2026-12-12T11:40:00.000Z",
   },
 ];
 
@@ -1159,10 +1219,10 @@ export const MOCK_CAMPAIGNS: CampaignDetail[] = [
     pitchSlug: "voltz-genz-energy",
     createdAt: "2026-12-12T07:30:00.000Z",
     creators: [
-      campaignCreator("f0000000-0000-4000-8000-000000000001", MOCK_CAMPAIGN_IDS.voltz, C.maraBeats, VOLTZ_OPTIMIZED_IDS, MOCK_CONCEPTS_VOLTZ, "accepted"),
-      campaignCreator("f0000000-0000-4000-8000-000000000002", MOCK_CAMPAIGN_IDS.voltz, C.raduRespawn, VOLTZ_OPTIMIZED_IDS, MOCK_CONCEPTS_VOLTZ, "accepted"),
-      campaignCreator("f0000000-0000-4000-8000-000000000003", MOCK_CAMPAIGN_IDS.voltz, C.alexLifts, VOLTZ_OPTIMIZED_IDS, MOCK_CONCEPTS_VOLTZ, "accepted"),
-      campaignCreator("f0000000-0000-4000-8000-000000000004", MOCK_CAMPAIGN_IDS.voltz, C.miciCovrigi, VOLTZ_OPTIMIZED_IDS, MOCK_CONCEPTS_VOLTZ, "sent"),
+      campaignCreator("f0000000-0000-4000-8000-000000000001", MOCK_CAMPAIGN_IDS.voltz, C.maraBeats, VOLTZ_OPTIMIZED_IDS, MOCK_CONCEPTS_VOLTZ, "sent", "approved"),
+      campaignCreator("f0000000-0000-4000-8000-000000000002", MOCK_CAMPAIGN_IDS.voltz, C.raduRespawn, VOLTZ_OPTIMIZED_IDS, MOCK_CONCEPTS_VOLTZ, "accepted", "approved"),
+      campaignCreator("f0000000-0000-4000-8000-000000000003", MOCK_CAMPAIGN_IDS.voltz, C.alexLifts, VOLTZ_OPTIMIZED_IDS, MOCK_CONCEPTS_VOLTZ, "accepted", "approved"),
+      campaignCreator("f0000000-0000-4000-8000-000000000004", MOCK_CAMPAIGN_IDS.voltz, C.miciCovrigi, VOLTZ_OPTIMIZED_IDS, MOCK_CONCEPTS_VOLTZ, "sent", "approved"),
     ],
     deliverables: VOLTZ_DELIVERABLES,
   },
@@ -1172,18 +1232,18 @@ export const MOCK_CAMPAIGNS: CampaignDetail[] = [
     brandName: "Lumina Skin",
     brandUrl: MOCK_BRIEF_LUMINA.brandUrl ?? null,
     budgetEur: 9_000,
-    status: "sent_to_brand",
+    status: "sent_to_creators",
     brief: MOCK_BRIEF_LUMINA,
     risk: MOCK_RISK_LUMINA,
     matchSummary: MOCK_GRAPH_LUMINA,
     pitchSlug: "lumina-skin-glow",
     createdAt: "2026-12-12T08:55:00.000Z",
     creators: [
-      campaignCreator("f0000000-0000-4000-8000-000000000005", MOCK_CAMPAIGN_IDS.lumina, C.elizaGlowup, LUMINA_OPTIMIZED_IDS, MOCK_CONCEPTS_LUMINA, "pending"),
-      campaignCreator("f0000000-0000-4000-8000-000000000006", MOCK_CAMPAIGN_IDS.lumina, C.alexLifts, LUMINA_OPTIMIZED_IDS, MOCK_CONCEPTS_LUMINA, "pending"),
-      campaignCreator("f0000000-0000-4000-8000-000000000007", MOCK_CAMPAIGN_IDS.lumina, C.ioanaZice, LUMINA_OPTIMIZED_IDS, MOCK_CONCEPTS_LUMINA, "pending"),
+      campaignCreator("f0000000-0000-4000-8000-000000000005", MOCK_CAMPAIGN_IDS.lumina, C.elizaGlowup, LUMINA_OPTIMIZED_IDS, MOCK_CONCEPTS_LUMINA, "accepted", "approved"),
+      campaignCreator("f0000000-0000-4000-8000-000000000006", MOCK_CAMPAIGN_IDS.lumina, C.alexLifts, LUMINA_OPTIMIZED_IDS, MOCK_CONCEPTS_LUMINA, "sent", "approved"),
+      campaignCreator("f0000000-0000-4000-8000-000000000007", MOCK_CAMPAIGN_IDS.lumina, C.ioanaZice, LUMINA_OPTIMIZED_IDS, MOCK_CONCEPTS_LUMINA, "sent", "approved"),
     ],
-    deliverables: [],
+    deliverables: LUMINA_DELIVERABLES,
   },
   {
     id: MOCK_CAMPAIGN_IDS.trotix,
@@ -1198,10 +1258,10 @@ export const MOCK_CAMPAIGNS: CampaignDetail[] = [
     pitchSlug: "trotix-campus-ride",
     createdAt: "2026-12-12T09:20:00.000Z",
     creators: [
-      campaignCreator("f0000000-0000-4000-8000-000000000008", MOCK_CAMPAIGN_IDS.trotix, C.nadiaVocals, TROTIX_OPTIMIZED_IDS, MOCK_CONCEPTS_TROTIX, "pending"),
-      campaignCreator("f0000000-0000-4000-8000-000000000009", MOCK_CAMPAIGN_IDS.trotix, C.biancaBytes, TROTIX_OPTIMIZED_IDS, MOCK_CONCEPTS_TROTIX, "pending"),
-      campaignCreator("f0000000-0000-4000-8000-000000000010", MOCK_CAMPAIGN_IDS.trotix, C.sorinSprint, TROTIX_OPTIMIZED_IDS, MOCK_CONCEPTS_TROTIX, "pending"),
-      campaignCreator("f0000000-0000-4000-8000-000000000011", MOCK_CAMPAIGN_IDS.trotix, C.iasiFood, TROTIX_OPTIMIZED_IDS, MOCK_CONCEPTS_TROTIX, "pending"),
+      campaignCreator("f0000000-0000-4000-8000-000000000008", MOCK_CAMPAIGN_IDS.trotix, C.nadiaVocals, TROTIX_OPTIMIZED_IDS, MOCK_CONCEPTS_TROTIX, "pending", "pending"),
+      campaignCreator("f0000000-0000-4000-8000-000000000009", MOCK_CAMPAIGN_IDS.trotix, C.biancaBytes, TROTIX_OPTIMIZED_IDS, MOCK_CONCEPTS_TROTIX, "pending", "pending"),
+      campaignCreator("f0000000-0000-4000-8000-000000000010", MOCK_CAMPAIGN_IDS.trotix, C.sorinSprint, TROTIX_OPTIMIZED_IDS, MOCK_CONCEPTS_TROTIX, "pending", "pending"),
+      campaignCreator("f0000000-0000-4000-8000-000000000011", MOCK_CAMPAIGN_IDS.trotix, C.iasiFood, TROTIX_OPTIMIZED_IDS, MOCK_CONCEPTS_TROTIX, "pending", "pending"),
     ],
     deliverables: [],
   },
@@ -1253,6 +1313,7 @@ export function assertMockData(): void {
   check("MOCK_AUDIT_FAIL", VideoAuditReportSchema, MOCK_AUDIT_FAIL);
   check("MOCK_AUDIT_PASS", VideoAuditReportSchema, MOCK_AUDIT_PASS);
   check("MOCK_AUDIT_WARNING", VideoAuditReportSchema, MOCK_AUDIT_WARNING);
+  check("MOCK_AUDIT_LUMINA_PASS", VideoAuditReportSchema, MOCK_AUDIT_LUMINA_PASS);
   check("MOCK_CAMPAIGNS", z.array(CampaignDetailSchema), MOCK_CAMPAIGNS);
 
   invariant(new Set(MOCK_CREATORS.map((c) => c.id)).size === MOCK_CREATORS.length, "duplicate creator ids");
@@ -1275,10 +1336,14 @@ export function assertMockData(): void {
     for (const cc of camp.creators) {
       const creator = CREATOR_INDEX.get(cc.creatorId);
       invariant(creator && creator.agencyId === camp.agencyId, `${camp.brandName}: creator ${cc.creatorId} not in campaign agency`);
+      invariant(cc.offerStatus === "pending" || cc.brandStatus === "approved", `${camp.brandName}: offer to ${creator?.handle} sent without the brand's approval`);
     }
     for (const d of camp.deliverables) {
       invariant(d.campaignId === camp.id, `deliverable ${d.id} has wrong campaignId`);
-      invariant(camp.creators.some((cc) => cc.creatorId === d.creatorId), `deliverable ${d.id} creator not on campaign`);
+      invariant(
+        camp.creators.some((cc) => cc.creatorId === d.creatorId && cc.offerStatus === "accepted"),
+        `deliverable ${d.id}: its creator has not accepted the offer`,
+      );
     }
   }
   invariant(getDeliverablesForCreator(DEMO_CREATOR_ID, DEMO_CAMPAIGN_ID).length > 0, "DEMO_CREATOR_ID has no deliverable");

@@ -368,8 +368,8 @@ function checkCampaigns(r: Report, d: SeedData) {
     "VOLTZ Energy: Wave, /pitch/voltz-genz-energy, 15 000 €, sent_to_creators",
   );
   r.must(
-    lumina?.pitchSlug === "lumina-skin-glow" && lumina.budgetEur === 9_000 && lumina.status === "sent_to_brand",
-    "Lumina Skin: /pitch/lumina-skin-glow, 9 000 €, sent_to_brand",
+    lumina?.pitchSlug === "lumina-skin-glow" && lumina.budgetEur === 9_000 && lumina.status === "sent_to_creators",
+    "Lumina Skin: /pitch/lumina-skin-glow, 9 000 €, sent_to_creators",
   );
   r.must(
     trotix?.agencyId === AGENCY_IDS.nova &&
