@@ -42,11 +42,10 @@ export async function GET(request: NextRequest) {
       .from("campaign_creators")
       .select("*, campaigns(*)")
       .eq("creator_id", creatorId)
-      // A creator the brand turned down never got an offer, so it doesn't show up.
-      .neq("brand_status", "rejected")
       .abortSignal(dbDeadline());
     if (error) throw error;
-    const rows = (data as OfferRow[]).filter((row) => row.campaigns);
+    // A creator the brand turned down never got an offer, so it doesn't show up.
+    const rows = (data as OfferRow[]).filter((row) => row.campaigns && row.brand_status !== "rejected");
     if (rows.some((row) => !canActAsCreator(user, creatorId, row.campaigns!.agency_id))) {
       return NextResponse.json<ApiError>({ error: "Contul tău nu are acces aici." }, { status: 403 });
     }
@@ -87,14 +86,13 @@ export async function PATCH(request: NextRequest) {
     const supabase = createAdminSupabase();
     const { data: current, error: readError } = await supabase
       .from("campaign_creators")
-      .select("offer_status, campaigns(status)")
+      .select("*, campaigns(status)")
       .eq("campaign_id", campaignId)
       .eq("creator_id", user.creatorId)
-      .neq("brand_status", "rejected")
       .abortSignal(dbDeadline())
       .maybeSingle();
     if (readError) throw readError;
-    if (!current) return NextResponse.json<ApiError>({ error: "Nu ai o ofertă în campania asta." }, { status: 404 });
+    if (!current || current.brand_status === "rejected") return NextResponse.json<ApiError>({ error: "Nu ai o ofertă în campania asta." }, { status: 404 });
 
     const campaignStatus = (current.campaigns as unknown as { status: CampaignStatus } | null)?.status;
     const offerStatus = current.offer_status as OfferStatus;
