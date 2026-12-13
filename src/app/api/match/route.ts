@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { after, NextResponse } from "next/server";
 import { ThinkingLevel, type ThinkingConfig } from "@google/genai";
-import { z } from "zod";
 import { resolveCreatorGender, synthesizeAndCacheVoiceover } from "@/lib/ai/cache";
 import {
   getConceptsModelChain,
@@ -32,6 +31,7 @@ import {
   isValidUuid,
   logP3,
   readCookieFromRequest,
+  toGeminiJsonSchema,
   withTimeout,
 } from "@/lib/ai/schemas";
 import { buildConceptVoiceoverText } from "@/lib/ai/speech";
@@ -273,10 +273,7 @@ async function generateConceptsWithGemini(
   const gemini = getGeminiClient();
   if (!gemini || creators.length === 0) return null;
 
-  const responseJsonSchema = z.toJSONSchema(GeneratedCreatorConceptsSchema) as Record<
-    string,
-    unknown
-  >;
+  const responseJsonSchema = toGeminiJsonSchema(GeneratedCreatorConceptsSchema);
 
   for (const model of getConceptsModelChain()) {
     const settled = await Promise.allSettled(
@@ -343,6 +340,7 @@ async function persistMatchData(params: {
       })
       .eq("id", campaignId)
       .eq("agency_id", agencyId)
+      .eq("status", "draft")
       .select("id")
       .maybeSingle();
 
@@ -495,18 +493,19 @@ export async function POST(req: Request) {
   try {
     rawBody = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    return NextResponse.json({ error: "Corpul cererii nu este JSON valid." }, { status: 400 });
   }
 
   const parsed = MatchRouteInputSchema.safeParse(rawBody);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Invalid match request payload", details: parsed.error.flatten() },
+      { error: "Date invalide pentru calculul mixului.", details: parsed.error.flatten() },
       { status: 400 },
     );
   }
 
   const input = parsed.data;
+  const shouldPersist = input.persist ?? input.includeConcepts;
   const effectiveBudgetEur = input.budgetEur > 0 ? input.budgetEur : 10_000;
   const agencyId = input.agencyId
     ? resolveAgencyId(input.agencyId)
@@ -520,7 +519,7 @@ export async function POST(req: Request) {
     if (db) {
       const { data: campRow, error: campError } = await db
         .from("campaigns")
-        .select("agency_id")
+        .select("agency_id, status")
         .eq("id", input.campaignId)
         .maybeSingle();
       if (campError || !campRow) {
@@ -533,6 +532,12 @@ export async function POST(req: Request) {
         return NextResponse.json(
           { error: "Contul tău nu are acces aici." },
           { status: 403 },
+        );
+      }
+      if (shouldPersist && campRow.status !== "draft") {
+        return NextResponse.json(
+          { error: "Campania a fost deja trimisă; nu mai poți modifica mixul de creatori." },
+          { status: 409 },
         );
       }
     }
@@ -616,7 +621,6 @@ export async function POST(req: Request) {
   }
 
   let persisted = false;
-  const shouldPersist = input.persist ?? input.includeConcepts;
   if (shouldPersist && isValidUuid(input.campaignId)) {
     persisted = await persistMatchData({
       campaignId: input.campaignId,
@@ -658,67 +662,51 @@ export async function POST(req: Request) {
             const voiceTasks = canPrewarmVoice
               ? primaryConcepts.map(
                   ({ creator, concept }) =>
-                    async () => {
-                      const releaseVoice = acquireLiveAiSlot("voiceover");
-                      if (!releaseVoice) return null;
-                      try {
-                        const allowLive = checkLiveAiLimit(
-                          limitReq,
-                          "voiceover",
-                          sessionUser.id,
-                        );
-                        return await synthesizeAndCacheVoiceover({
-                          conceptId: concept.id,
-                          text: buildConceptVoiceoverText(concept),
-                          campaignId,
-                          creatorId: creator.id,
-                          creatorName: creator.fullName,
-                          niche: creator.niche,
-                          industry: input.brief.industry,
-                          allowLive,
-                        });
-                      } finally {
-                        releaseVoice();
-                      }
-                    },
+                    () =>
+                      synthesizeAndCacheVoiceover({
+                        conceptId: concept.id,
+                        text: buildConceptVoiceoverText(concept),
+                        campaignId,
+                        creatorId: creator.id,
+                        creatorName: creator.fullName,
+                        niche: creator.niche,
+                        industry: input.brief.industry,
+                        allowLive: true,
+                        acquireLiveSlot: () =>
+                          checkLiveAiLimit(limitReq, "voiceover", sessionUser.id)
+                            ? acquireLiveAiSlot("voiceover")
+                            : null,
+                      }),
                 )
               : [];
 
             const imageTasks = canPrewarmImage
               ? primaryConcepts.map(
                   ({ creator, concept }) =>
-                    async () => {
-                      const releaseImage = acquireLiveAiSlot("concept-image");
-                      if (!releaseImage) return null;
-                      try {
-                        const allowLive = checkLiveAiLimit(
-                          limitReq,
-                          "concept-image",
-                          sessionUser.id,
-                        );
-                        return await generateAndCacheConceptImage({
-                          campaignId,
-                          creatorId: creator.id,
-                          conceptId: concept.id,
-                          brief: input.brief,
-                          concept: {
-                            title: concept.title,
-                            hook0to3s: concept.hook0to3s,
-                            scriptBeats: concept.scriptBeats,
-                          },
-                          creator: {
-                            id: creator.id,
-                            fullName: creator.fullName,
-                            handle: creator.handle,
-                            niche: creator.niche,
-                            tone: creator.tone,
-                          },
-                          allowLive,
-                        });
-                      } finally {
-                        releaseImage();
-                      }
-                    },
+                    () =>
+                      generateAndCacheConceptImage({
+                        campaignId,
+                        creatorId: creator.id,
+                        conceptId: concept.id,
+                        brief: input.brief,
+                        concept: {
+                          title: concept.title,
+                          hook0to3s: concept.hook0to3s,
+                          scriptBeats: concept.scriptBeats,
+                        },
+                        creator: {
+                          id: creator.id,
+                          fullName: creator.fullName,
+                          handle: creator.handle,
+                          niche: creator.niche,
+                          tone: creator.tone,
+                        },
+                        allowLive: true,
+                        acquireLiveSlot: () =>
+                          checkLiveAiLimit(limitReq, "concept-image", sessionUser.id)
+                            ? acquireLiveAiSlot("concept-image")
+                            : null,
+                      }),
                 )
               : [];
 

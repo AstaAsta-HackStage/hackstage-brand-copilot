@@ -3,6 +3,7 @@ import {
   NICHES,
   OverlapGraphDataSchema,
   type BriefExtracted,
+  type CampaignDetail,
   type CreatorProfile,
   type GraphEdge,
   type GraphNode,
@@ -628,4 +629,51 @@ export function optimizeCreatorMix(params: OptimizeMixParams): OptimizeMixResult
   });
 
   return { graph, optimizedCreators, naiveCreators, overlapOf };
+}
+
+export function mixForBrandChoice(
+  campaign: Pick<CampaignDetail, "creators" | "matchSummary"> & { agencyId?: string },
+): MixMetrics {
+  const nodeById = new Map<string, GraphNode>(
+    (campaign.matchSummary?.nodes ?? []).map((n) => [n.id, n]),
+  );
+
+  const selectedCreators: CreatorProfile[] = campaign.creators
+    .filter((cc) => cc.brandStatus !== "rejected")
+    .map((cc) => {
+      if (cc.creator) {
+        return {
+          ...cc.creator,
+          rateEur:
+            Number.isFinite(cc.allocatedFeeEur) && cc.allocatedFeeEur >= 0
+              ? cc.allocatedFeeEur
+              : cc.creator.rateEur,
+        };
+      }
+      const node = nodeById.get(cc.creatorId);
+      const followers = node?.followers ?? Math.max(0, cc.uniqueReachEst);
+      return {
+        id: cc.creatorId,
+        agencyId: campaign.agencyId ?? "",
+        handle: node?.label ?? cc.creatorId,
+        fullName: node?.label ?? cc.creatorId,
+        niche: node?.niche ?? "music",
+        tone: "",
+        followers,
+        avgViews: Math.round(followers * 0.25),
+        engagementRate: 0,
+        rateEur:
+          Number.isFinite(cc.allocatedFeeEur) && cc.allocatedFeeEur >= 0
+            ? cc.allocatedFeeEur
+            : (node?.rateEur ?? 0),
+        audienceClusters: [],
+        brandSafetyScore: 100,
+      };
+    });
+
+  const { overlapOf } = buildOverlapLookup(
+    campaign.matchSummary?.edges ?? [],
+    selectedCreators,
+  );
+  return computeMixMetrics(selectedCreators, overlapOf);
 }

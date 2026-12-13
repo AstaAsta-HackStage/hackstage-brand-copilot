@@ -9,15 +9,17 @@ import {
   ConceptImageRouteInputSchema,
   acquireLiveAiSlot,
   checkLiveAiLimit,
-  getOptionalSessionUserId,
+  getOptionalSessionUser,
   isP3DemoSafe,
   isValidUuid,
   logP3,
 } from "@/lib/ai/schemas";
+import { canActAsBrand, canActAsCreator, canManageAgency } from "@/lib/auth";
 import {
   AI_LABEL,
   BriefExtractedSchema,
   type BriefExtracted,
+  type CampaignStatus,
   type Niche,
   type ResponseMeta,
 } from "@/types/schema";
@@ -36,6 +38,8 @@ async function hydrateContextFromDb(params: {
   creatorId?: string;
   conceptId: string;
 }): Promise<{
+  agencyId?: string;
+  campaignStatus?: CampaignStatus;
   brief?: BriefExtracted;
   concept?: ConceptImageConceptInput;
   creator?: ConceptImageCreatorInput;
@@ -51,7 +55,7 @@ async function hydrateContextFromDb(params: {
     const [campaignRes, ccRes] = await Promise.all([
       db
         .from("campaigns")
-        .select("brief_json")
+        .select("agency_id, status, brief_json")
         .eq("id", params.campaignId)
         .maybeSingle(),
       db
@@ -59,6 +63,15 @@ async function hydrateContextFromDb(params: {
         .select("creator_id, concepts_json, creators(id, full_name, handle, niche, tone)")
         .eq("campaign_id", params.campaignId),
     ]);
+
+    const agencyId =
+      !campaignRes.error && typeof campaignRes.data?.agency_id === "string"
+        ? campaignRes.data.agency_id
+        : undefined;
+    const campaignStatus =
+      !campaignRes.error && typeof campaignRes.data?.status === "string"
+        ? (campaignRes.data.status as CampaignStatus)
+        : undefined;
 
     let brief: BriefExtracted | undefined;
     if (!campaignRes.error && campaignRes.data?.brief_json) {
@@ -139,7 +152,15 @@ async function hydrateContextFromDb(params: {
       }
     }
 
-    return { brief, concept, creator, resolvedCreatorId, existingImageUrl };
+    return {
+      agencyId,
+      campaignStatus,
+      brief,
+      concept,
+      creator,
+      resolvedCreatorId,
+      existingImageUrl,
+    };
   } catch {
     return {};
   }
@@ -151,19 +172,19 @@ export async function POST(req: Request) {
   try {
     rawBody = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    return NextResponse.json({ error: "Corpul cererii nu este JSON valid." }, { status: 400 });
   }
 
   const parsed = ConceptImageRouteInputSchema.safeParse(rawBody);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Invalid concept-image payload", details: parsed.error.flatten() },
+      { error: "Date invalide pentru generarea imaginii.", details: parsed.error.flatten() },
       { status: 400 },
     );
   }
 
   const input = parsed.data;
-  const userId = await getOptionalSessionUserId();
+  const sessionUser = await getOptionalSessionUser();
   const hydrated =
     input.campaignId && isValidUuid(input.campaignId)
       ? await hydrateContextFromDb({
@@ -172,6 +193,38 @@ export async function POST(req: Request) {
           conceptId: input.conceptId,
         })
       : {};
+
+  const resolvedCreatorId = hydrated.resolvedCreatorId ?? input.creatorId;
+  const hasDbConcept = Boolean(hydrated.concept);
+  const isAgencyOrCreator = Boolean(
+    sessionUser &&
+      hydrated.agencyId &&
+      (canManageAgency(sessionUser, hydrated.agencyId) ||
+        (resolvedCreatorId &&
+          canActAsCreator(sessionUser, resolvedCreatorId, hydrated.agencyId))),
+  );
+  const isAuthorizedForCampaign = Boolean(
+    isAgencyOrCreator ||
+      (sessionUser &&
+        input.campaignId &&
+        isValidUuid(input.campaignId) &&
+        canActAsBrand(sessionUser, input.campaignId)),
+  );
+
+  if (hydrated.agencyId) {
+    if (hydrated.campaignStatus === "draft" && !isAgencyOrCreator) {
+      return NextResponse.json(
+        { error: "Contul tău nu are acces aici." },
+        { status: 403 },
+      );
+    }
+    if (!hasDbConcept && sessionUser && !isAuthorizedForCampaign) {
+      return NextResponse.json(
+        { error: "Contul tău nu are acces aici." },
+        { status: 403 },
+      );
+    }
+  }
 
   if (hydrated.existingImageUrl) {
     const ms = Date.now() - startedAt;
@@ -193,10 +246,17 @@ export async function POST(req: Request) {
     return NextResponse.json(payload, { status: 200 });
   }
 
-  const resolvedCreatorId = hydrated.resolvedCreatorId ?? input.creatorId;
+  const isAgencyAdmin = Boolean(
+    sessionUser &&
+      (sessionUser.role === "super_admin" || sessionUser.role === "agency_admin") &&
+      (!hydrated.agencyId || canManageAgency(sessionUser, hydrated.agencyId)),
+  );
+
+  const canUseCustomPayload = !hasDbConcept && isAgencyAdmin;
+
   const resolvedCreator: ConceptImageCreatorInput | undefined = hydrated.creator
     ? hydrated.creator
-    : userId && input.creator
+    : canUseCustomPayload && input.creator
       ? {
           ...input.creator,
           id: resolvedCreatorId,
@@ -207,7 +267,7 @@ export async function POST(req: Request) {
         : undefined;
 
   const fallbackConceptFromFlat: ConceptImageConceptInput | undefined =
-    userId && (input.title || input.hook || input.action)
+    canUseCustomPayload && (input.title || input.hook || input.action)
       ? {
           title: input.title ?? input.hook ?? "Brand Storyboard",
           hook0to3s: input.hook,
@@ -223,29 +283,29 @@ export async function POST(req: Request) {
       : undefined;
 
   const demoSafe = isP3DemoSafe(req);
-  const canCallLive = Boolean(userId || hydrated.concept);
-  const shouldTryLive =
-    !demoSafe && canCallLive && checkLiveAiLimit(req, "concept-image", userId);
-  const releaseSlot = shouldTryLive ? acquireLiveAiSlot("concept-image") : null;
-  const allowLive = Boolean(releaseSlot);
+  const canCallLive = hasDbConcept || isAgencyAdmin;
+  const userId = sessionUser?.id ?? null;
 
-  let result;
-  try {
-    result = await generateAndCacheConceptImage({
-      campaignId: input.campaignId,
-      creatorId: resolvedCreatorId,
-      conceptId: input.conceptId,
-      brief: hydrated.brief ?? (userId ? input.brief : undefined),
-      brandName: hydrated.brief?.brandName ?? (userId ? input.brandName : undefined),
-      speechText: userId ? input.speechText : undefined,
-      concept: hydrated.concept ?? (userId ? input.concept : undefined) ?? fallbackConceptFromFlat,
-      creator: resolvedCreator,
-      customPrompt: userId ? input.prompt : undefined,
-      allowLive,
-    });
-  } finally {
-    releaseSlot?.();
-  }
+  const result = await generateAndCacheConceptImage({
+    campaignId: input.campaignId,
+    creatorId: resolvedCreatorId,
+    conceptId: input.conceptId,
+    brief: hydrated.brief ?? (canUseCustomPayload ? input.brief : undefined),
+    brandName: hydrated.brief?.brandName ?? (canUseCustomPayload ? input.brandName : undefined),
+    speechText: canUseCustomPayload ? input.speechText : undefined,
+    concept: hydrated.concept ?? (canUseCustomPayload ? input.concept : undefined) ?? fallbackConceptFromFlat,
+    creator: resolvedCreator,
+    customPrompt: canUseCustomPayload ? input.prompt : undefined,
+    allowLive: !demoSafe && canCallLive,
+    syncDb: hasDbConcept,
+    acquireLiveSlot:
+      !demoSafe && canCallLive
+        ? () =>
+            checkLiveAiLimit(req, "concept-image", userId)
+              ? acquireLiveAiSlot("concept-image")
+              : null
+        : undefined,
+  });
 
   const ms = Date.now() - startedAt;
   logP3("concept-image", {
