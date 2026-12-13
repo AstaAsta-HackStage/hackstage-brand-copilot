@@ -166,27 +166,37 @@ async function fetchAgencyCampaignDetail(
 
 export function BrandPortalClient({
   initialAgencySlug,
+  brandCampaignIds,
 }: {
   initialAgencySlug?: string;
+  brandCampaignIds?: string[];
 } = {}) {
   const params = useSearchParams();
   const campaignParam = params.get(QUERY_KEYS.campaign);
   const agencyParam = params.get(QUERY_KEYS.agency);
 
   const agency = resolveAgencyClient(
-    agencyParam ?? initialAgencySlug ?? readAgencyCookieClient(),
+    brandCampaignIds?.length
+      ? (initialAgencySlug ?? readAgencyCookieClient())
+      : (agencyParam ?? initialAgencySlug ?? readAgencyCookieClient()),
   );
   const accentColor = agency.primaryColor || "#2563EB";
 
   const [campaignsByAgency, setCampaignsByAgency] = useState<Record<string, Campaign[]>>({});
   const [detailById, setDetailById] = useState<Record<string, CampaignDetail>>({});
-  const [selectedId, setSelectedId] = useState<string | null>(campaignParam);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    campaignParam ?? (brandCampaignIds?.[0] ?? null),
+  );
   const [expandedCreatorId, setExpandedCreatorId] = useState<string | null>(null);
 
   const fallbackForAgency = getFallbackCampaignsByAgency(agency.id);
   const rawList = campaignsByAgency[agency.id] ?? fallbackForAgency;
-  const nonDraftList = rawList.filter((c) => c.status !== "draft");
-  const baseList = nonDraftList.length > 0 ? nonDraftList : rawList;
+  const brandScopedList =
+    brandCampaignIds && brandCampaignIds.length > 0
+      ? rawList.filter((c) => brandCampaignIds.includes(c.id))
+      : rawList;
+  const nonDraftList = brandScopedList.filter((c) => c.status !== "draft");
+  const baseList = nonDraftList.length > 0 ? nonDraftList : brandScopedList;
   const deliverableScore = (c: Campaign): number => {
     const detail = detailById[c.id] ?? fallbackForAgency.find((f) => f.id === c.id);
     return detail && detail.deliverables.length > 0 ? 40 : 0;
@@ -421,8 +431,8 @@ export function BrandPortalClient({
             </div>
           </div>
 
-          {/* Fluid Pill Campaign Switcher (hidden when scoped to a single ?campaign= client link) */}
-          {!campaignParam && activeDetail && campaignList.length > 0 && (
+          {/* Fluid Pill Campaign Switcher (hidden when scoped to a single ?campaign= or brand session) */}
+          {!campaignParam && !(brandCampaignIds && campaignList.length <= 1) && activeDetail && campaignList.length > 0 && (
             <div className="mt-7 flex flex-wrap items-center gap-2.5">
               <span className="mr-1 font-mono text-xs uppercase tracking-[0.06em] text-white/50">
                 Campanii {agency.name}:
@@ -695,6 +705,7 @@ export function BrandPortalClient({
           key={`${activeDetail.id}-${activeDetail.deliverables.length}-${activeDetail.deliverables.map((d) => d.status).join(",")}`}
           deliverables={activeDetail.deliverables}
           creators={activeDetail.creators}
+          campaignId={activeDetail.id}
           campaignSlug={activeDetail.pitchSlug}
           brandName={activeDetail.brandName}
           accentColor={accentColor}
