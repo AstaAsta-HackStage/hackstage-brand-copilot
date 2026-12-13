@@ -5,11 +5,11 @@ import { createAdminSupabase } from "@/lib/supabase/admin";
 import type { AdminAccount, AdminAccountsResponse, ApiError } from "@/types/schema";
 import { dbDeadline } from "../../campaigns/db-deadline";
 
-const ROLE_ORDER: Record<AccountRole, number> = { super_admin: 0, agency_admin: 1, creator: 2 };
+const ROLE_ORDER: Record<AccountRole, number> = { super_admin: 0, agency_admin: 1, brand: 2, creator: 3 };
 
 const text = (value: unknown) => (typeof value === "string" && value ? value : null);
 
-/** Every account with a role, super admin first, then agency admins, then creators; for the super admin only. */
+/** Every account with a role, super admin first, then agency admins, brands, creators; for the super admin only. */
 export async function GET() {
   const denied = await denyUnless(isSuperAdmin);
   if (denied) return denied;
